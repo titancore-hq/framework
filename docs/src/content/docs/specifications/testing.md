@@ -20,6 +20,7 @@ middleware, and ASGI application.
 | Trusted provider discovery | Implemented | `titanspan.providers` entry points load before test-specific providers |
 | Provider and middleware registration | Implemented | The ordinary Foundation builder composes them |
 | Per-application service replacement | Implemented | Replacement instances register through a provider before Container composition |
+| Application-specific composition hook | Implemented | Sync and async integration tests verify configured builder input, native application validation, and cleanup after composition failure |
 | Request, response, cookie, and file assertions | Delegated | Returned clients use Starlette and HTTPX2 response APIs |
 | Storage, Event, HTTP, and Logging fakes | Delegated | Each component owns its fake and isolation policy |
 | Console testing | Implemented | `ConsoleTester` invokes the native parser and lifecycle |
@@ -35,6 +36,7 @@ middleware, and ASGI application.
 | `client` | Access the client only while the test context is active |
 | `base_path` | Return the resolved application root |
 | `replacements` | Bind test instances through the same application Container |
+| `application_factory` | Complete composition with the configured `ApplicationBuilder` and return its native `Application` |
 
 When no root is supplied, each helper owns a temporary directory. It also
 creates the conventional `routes` directory. An explicit root remains after
@@ -56,6 +58,13 @@ Settings and dotenv input use the selected application root. The helper does
 not rewrite process environment variables. Tests that alter process-wide
 environment state must serialize those changes through their test runner.
 
+The optional `application_factory` receives the canonical builder after the
+helper applies the test root, trusted provider discovery, configuration,
+settings, middleware, and service replacements. It must return a native
+`Application`; the helper retains startup and shutdown ownership. Factory
+errors and invalid return values propagate after helper-owned temporary state
+is finalized.
+
 ## Limitations
 
 The returned clients expose Starlette and HTTPX2 testing APIs. This boundary
@@ -67,5 +76,7 @@ fakes remain managed by their owning components.
 ## Verification
 
 - Real lifecycle, trusted discovery, and service replacement: `tests/integration/testing/`.
+- Factory composition, synchronous and asynchronous overrides, invalid
+  results, and failure cleanup: `tests/integration/testing/test_application_test_contexts.py`.
 - Console lifecycle: `tests/integration/console/`.
 - Component fakes: the owning component test suites.

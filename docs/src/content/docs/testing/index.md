@@ -55,6 +55,35 @@ that builder. `replacements` register in the test application's canonical
 Container before graph composition. They cannot change another Application.
 Component fakes remain owned by their components.
 
+Pass `application_factory` when a test needs the application's normal
+composition hook. The callback receives the builder after the helper applies
+its root, provider discovery, configuration, settings, middleware, and service
+replacements. Return the Application built from that builder; add test routes
+before returning it. Both synchronous and asynchronous helpers use the same
+hook.
+
+```python
+from titanspan.foundation import Application, ApplicationBuilder
+from titanspan.testing import ApplicationTest
+
+
+def create_test_application(builder: ApplicationBuilder) -> Application:
+    """Add routes to the builder configured by the test helper.
+
+    Args:
+        builder: Canonical builder with test configuration already applied.
+
+    Returns:
+        The application that owns the test lifecycle.
+    """
+    application = builder.build()
+    application.router.get("/health", lambda: {"status": "ready"})
+    return application
+
+
+test_application = ApplicationTest(application_factory=create_test_application)
+```
+
 See the [application testing specification](/framework/specifications/testing/)
 for lifecycle and substitution behavior.
 

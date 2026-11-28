@@ -5,18 +5,21 @@ The helpers wrap production Foundation and Container lifecycles.
 
 from importlib.metadata import EntryPoint, EntryPoints
 from pathlib import Path
-from typing import Protocol
+from tempfile import TemporaryDirectory
+from typing import Protocol, cast
 
 import anyio
 import pytest
 
 import titanspan.foundation.builder as builder_module
+import titanspan.testing.application as application_testing
 from titanspan.config import Settings
 from titanspan.container import ContainerClosedError
 from titanspan.contracts.config import ConfigRepository
 from titanspan.contracts.container import ServiceRegistry
 from titanspan.contracts.foundation import ApplicationPaths, ServiceProvider
 from titanspan.contracts.http import HttpRequest, HttpResponse, RequestHandler
+from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.testing import ApplicationTest, AsyncApplicationTest
 
 pytestmark = pytest.mark.integration
@@ -403,3 +406,163 @@ def test_test_applications_keep_roots_config_and_replacements_independent(
         "name": "Second application",
         "root": "second",
     }
+
+
+def test_application_test_passes_configured_builder_to_factory(
+    tmp_path: Path,
+) -> None:
+    """Apply test overrides before the supplied factory builds the app.
+
+    The factory adds routes while Foundation retains lifecycle ownership.
+    """
+    application_root = tmp_path / "factory-app"
+
+    def application_factory(builder: ApplicationBuilder) -> Application:
+        """Complete test-specific route composition on the shared builder.
+
+        Args:
+            builder: Canonical builder with test options already applied.
+
+        Returns:
+            The Application created from that configured builder.
+        """
+        application = builder.build()
+        application.router.get("/identity", _application_identity)
+        return application
+
+    test_app = ApplicationTest(
+        base_path=application_root,
+        config={"app": {"name": "Factory test"}},
+        service_providers=(_LabelProvider(),),
+        http_middleware=(_ResponseHeaderMiddleware,),
+        replacements={_Label: _ReplacementLabel()},
+        application_factory=application_factory,
+    )
+
+    with test_app:
+        response = test_app.client.get("/identity")
+
+    assert response.status_code == _HTTP_OK
+    assert response.json() == {
+        "label": "replacement",
+        "name": "Factory test",
+        "root": "factory-app",
+    }
+    assert response.headers["x-test-application"] == "configured"
+    assert test_app.application.base_path == application_root.resolve()
+
+
+@pytest.mark.anyio
+async def test_async_application_test_uses_configured_application_factory(
+    tmp_path: Path,
+) -> None:
+    """Use the same builder hook with asynchronous request lifecycle.
+
+    Configuration and service substitutions reach the returned Application.
+    """
+    application_root = tmp_path / "async-factory-app"
+
+    def application_factory(builder: ApplicationBuilder) -> Application:
+        """Complete async-test routes on the canonical builder.
+
+        Args:
+            builder: Canonical builder configured by the test helper.
+
+        Returns:
+            The Application created from that configured builder.
+        """
+        application = builder.build()
+        application.router.get("/identity", _application_identity)
+        return application
+
+    test_app = AsyncApplicationTest(
+        base_path=application_root,
+        config={"app": {"name": "Async factory test"}},
+        service_providers=(_LabelProvider(),),
+        replacements={_Label: _ReplacementLabel()},
+        application_factory=application_factory,
+    )
+    async with test_app:
+        response = await test_app.client.get("/identity")
+
+    assert response.status_code == _HTTP_OK
+    assert response.json() == {
+        "label": "replacement",
+        "name": "Async factory test",
+        "root": "async-factory-app",
+    }
+    assert test_app.application.base_path == application_root.resolve()
+
+
+def test_application_test_cleans_up_when_factory_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Propagate factory errors while finalizing temporary test state.
+
+    The helper removes its temporary root when composition fails.
+    """
+    temporary_roots: list[Path] = []
+    original_factory = application_testing.TemporaryDirectory
+
+    def tracked_temporary_directory(*, prefix: str) -> TemporaryDirectory[str]:
+        """Record the helper-owned path while retaining real cleanup behavior.
+
+        Args:
+            prefix: Prefix selected by the test helper.
+
+        Returns:
+            A real TemporaryDirectory whose path is tracked for assertions.
+        """
+        temporary_directory = original_factory(prefix=prefix)
+        temporary_roots.append(Path(temporary_directory.name))
+        return temporary_directory
+
+    monkeypatch.setattr(
+        application_testing,
+        "TemporaryDirectory",
+        tracked_temporary_directory,
+    )
+
+    def application_factory(builder: ApplicationBuilder) -> Application:
+        """Raise a stable error while completing the test composition.
+
+        Args:
+            builder: Configured builder supplied by the test helper.
+
+        Raises:
+            RuntimeError: The intentional composition failure.
+        """
+        _ = builder
+        raise RuntimeError(_TEST_FAILURE)
+
+    with pytest.raises(RuntimeError, match=_TEST_FAILURE):
+        ApplicationTest(application_factory=application_factory)
+    assert len(temporary_roots) == 1
+    assert not temporary_roots[0].exists()
+
+
+def test_application_test_rejects_a_non_application_factory_result(
+    tmp_path: Path,
+) -> None:
+    """Validate the composition hook result before exposing a test app.
+
+    A cast models an untyped factory crossing the runtime boundary.
+    """
+
+    def invalid_factory(builder: ApplicationBuilder) -> Application:
+        """Return an invalid value to exercise runtime factory validation.
+
+        Args:
+            builder: Configured builder supplied by the test helper.
+
+        Returns:
+            An intentionally invalid value cast to the declared return type.
+        """
+        _ = builder
+        return cast("Application", None)
+
+    with pytest.raises(TypeError, match="native Application"):
+        ApplicationTest(
+            base_path=tmp_path / "invalid-factory",
+            application_factory=invalid_factory,
+        )

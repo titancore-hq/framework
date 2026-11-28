@@ -593,6 +593,13 @@ async def test_timestamped_pivot_mutations_refresh_async_transaction_state(
         second = await ThroughTag.create_async({"name": "second"})
         third = await ThroughTag.create_async({"name": "third"})
         rolled_back = await ThroughTag.create_async({"name": "rolled back"})
+        country = await (
+            ThroughCountry.query()
+            .with_("tags")
+            .where("id", country.id)
+            .first_or_fail_async()
+        )
+        assert country.tags == []
         relation = country.relation("tags")
 
         async with DB.transaction_async():
@@ -668,15 +675,22 @@ async def test_timestamped_pivot_mutations_refresh_sync_transaction_state(
         second = await ThroughTag.create_async({"name": "second"})
         third = await ThroughTag.create_async({"name": "third"})
         rolled_back = await ThroughTag.create_async({"name": "rolled back"})
-        relation = country.relation("tags")
 
-        def mutate_relationships() -> None:
+        def mutate_relationships() -> tuple[int, ...]:
             """Exercise repeated writes, savepoints, and rollback in one thread.
 
             Returns:
-                None.
+                Related identifiers retained in the committed ORM cache.
             """
             with DB.transaction():
+                sync_country = (
+                    ThroughCountry.query()
+                    .with_("tags")
+                    .where("id", country.id)
+                    .first_or_fail()
+                )
+                assert sync_country.tags == []
+                relation = sync_country.relation("tags")
                 assert relation.attach(first.id) == (first.id,)
                 assert relation.attach(second.id) == (second.id,)
                 assert relation.attach(first.id) == ()
@@ -723,8 +737,9 @@ async def test_timestamped_pivot_mutations_refresh_sync_transaction_state(
                     )
                     == RelationshipChanges()
                 )
+            return tuple(tag.id for tag in sync_country.tags)
 
-        await anyio.to_thread.run_sync(mutate_relationships)
+        cached_ids = await anyio.to_thread.run_sync(mutate_relationships)
         persisted_ids = await (
             DB.table("through_country_tags")
             .where("country_id", country.id)
@@ -732,7 +747,7 @@ async def test_timestamped_pivot_mutations_refresh_sync_transaction_state(
         )
         assert isinstance(persisted_ids, list)
         assert set(persisted_ids) == {first.id, second.id, third.id}
-        assert {tag.id for tag in country.tags} == set(persisted_ids)
+        assert set(cached_ids) == set(persisted_ids)
 
 
 async def test_many_to_many_pivot_values_follow_async_association_changes(

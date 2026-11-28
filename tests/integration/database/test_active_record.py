@@ -753,10 +753,30 @@ async def test_model_first_create_and_update_or_create_contracts(
                 {"name": "Annie", "email": "annie@example.test"},
             ],
         )
+
+        def create_sync_bulk() -> ModelCollection[User]:
+            """Create a second batch through the sync model API.
+
+            Returns:
+                Persisted models whose automatic timestamps are populated.
+            """
+            return User.create_many(
+                [
+                    {"name": "Lily", "email": "lily@example.test"},
+                    {"name": "Mary", "email": "mary@example.test"},
+                ],
+            )
+
+        sync_bulk_models = await anyio.to_thread.run_sync(create_sync_bulk)
         destroyed = await User.destroy_async(
             [bulk_models[0].id, _MISSING_USER_ID],
         )
         assert len(bulk_models) == _EXPECTED_BULK_MODEL_COUNT
+        assert all(model.created_at is not None for model in bulk_models)
+        assert all(model.updated_at is not None for model in bulk_models)
+        assert len(sync_bulk_models) == _EXPECTED_BULK_MODEL_COUNT
+        assert all(model.created_at is not None for model in sync_bulk_models)
+        assert all(model.updated_at is not None for model in sync_bulk_models)
         assert destroyed == _EXPECTED_DESTROYED_MODEL_COUNT
 
 

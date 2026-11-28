@@ -14,6 +14,7 @@ from titanspan.database.exceptions import (
     DatabaseQueryError,
 )
 from titanspan.database.model_collection import ModelCollection
+from titanspan.database.morph import MorphTo
 from titanspan.facades.database import DB
 
 if TYPE_CHECKING:
@@ -80,6 +81,7 @@ class MorphOne[RelatedT]:
         type_column: Child-model discriminator attribute.
         foreign_key: Child-model attribute referencing the owner key.
         owner_key: Mapped key attribute on the declaring parent model.
+        chaperone: Whether eager loads cache matching parent inverses.
     """
 
     def __init__(
@@ -89,6 +91,7 @@ class MorphOne[RelatedT]:
         foreign_key: str,
         owner_key: str,
         default: Mapping[str, object] | None = None,
+        chaperone: bool = False,
     ) -> None:
         """Store the validated child and mapped relationship attributes.
 
@@ -98,12 +101,14 @@ class MorphOne[RelatedT]:
             foreign_key: Child-model attribute referencing the owner key.
             owner_key: Mapped key attribute on the declaring parent model.
             default: Optional attributes for a transient missing child.
+            chaperone: Whether eager loads cache matching parent inverses.
         """
         self.related_model = related_model
         self.type_column = type_column
         self.foreign_key = foreign_key
         self.owner_key = owner_key
         self.default_attributes = None if default is None else dict(default)
+        self.chaperone = chaperone
         self._relationship_name: str | None = None
 
     def __set_name__(self, _owner: type[object], name: str) -> None:
@@ -155,6 +160,7 @@ class MorphMany[RelatedT]:
         type_column: Child-model discriminator attribute.
         foreign_key: Child-model attribute referencing the owner key.
         owner_key: Mapped key attribute on the declaring parent model.
+        chaperone: Whether eager loads cache matching parent inverses.
     """
 
     def __init__(
@@ -163,6 +169,7 @@ class MorphMany[RelatedT]:
         type_column: str,
         foreign_key: str,
         owner_key: str,
+        chaperone: bool = False,
     ) -> None:
         """Store the validated child and mapped relationship attributes.
 
@@ -171,11 +178,13 @@ class MorphMany[RelatedT]:
             type_column: Child-model discriminator attribute.
             foreign_key: Child-model attribute referencing the owner key.
             owner_key: Mapped key attribute on the declaring parent model.
+            chaperone: Whether eager loads cache this parent on child inverses.
         """
         self.related_model = related_model
         self.type_column = type_column
         self.foreign_key = foreign_key
         self.owner_key = owner_key
+        self.chaperone = chaperone
         self._relationship_name: str | None = None
 
     def __set_name__(self, _owner: type[object], name: str) -> None:
@@ -276,6 +285,63 @@ class _MorphOneOrManyRelation[RelatedT]:
         self._foreign_key = foreign_key
         self._owner_key = owner_key
         self._relationship_name = relationship_name
+        self._chaperone = False
+        for model_type in type(parent).__mro__:
+            descriptor = vars(model_type).get(relationship_name)
+            if isinstance(descriptor, MorphOne | MorphMany):
+                self._chaperone = descriptor.chaperone
+                break
+
+    def _remember_chaperoned_parent(
+        self,
+        service: DatabaseService,
+        alias: str,
+        owner_key: object,
+        related_model: object,
+    ) -> None:
+        """Cache this parent on one explicitly matching MorphTo inverse.
+
+        Args:
+            service: Database service that performed the eager load.
+            alias: Trusted morph alias used to select this parent.
+            owner_key: Parent-side key matched by the child foreign key.
+            related_model: Child whose inverse cache receives this parent.
+
+        Raises:
+            DatabaseConfigurationError: If the child inverse is missing or
+                ambiguous for this parent relationship.
+        """
+        matches: list[MorphTo[object]] = []
+        seen_names: set[str] = set()
+        for model_type in type(related_model).__mro__:
+            for name, candidate in vars(model_type).items():
+                if name in seen_names:
+                    continue
+                seen_names.add(name)
+                if not isinstance(candidate, MorphTo):
+                    continue
+                inverse = cast("MorphTo[object]", candidate)
+                if (
+                    inverse.type_column == self._type_column
+                    and inverse.foreign_key == self._foreign_key
+                    and inverse.owner_key == self._owner_key
+                    and type(self._parent) in inverse.target_models
+                ):
+                    matches.append(inverse)
+        if len(matches) != 1:
+            message = (
+                "Chaperoned polymorphic children require exactly one matching "
+                "MorphTo inverse."
+            )
+            raise DatabaseConfigurationError(message)
+        # Reuse MorphTo's cache so service and key changes invalidate it.
+        relation = matches[0].__get__(related_model, type(related_model))
+        relation.remember_eager_target(
+            service,
+            alias,
+            owner_key,
+            self._parent,
+        )
 
     def query(self) -> ModelQueryBuilder[RelatedT]:
         """Build a child query constrained to this parent and trusted alias.
@@ -674,6 +740,13 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         """
         result = related[0] if related else None
         self._store_eager_result(service, alias, owner_key, result)
+        if self._chaperone and result is not None:
+            self._remember_chaperoned_parent(
+                service,
+                alias,
+                owner_key,
+                result,
+            )
 
 
 class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
@@ -858,6 +931,14 @@ class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
             owner_key,
             ModelCollection(related_models),
         )
+        if self._chaperone:
+            for related_model in related_models:
+                self._remember_chaperoned_parent(
+                    service,
+                    alias,
+                    owner_key,
+                    related_model,
+                )
 
 
 def morph_one[RelatedT](
@@ -867,6 +948,7 @@ def morph_one[RelatedT](
     foreign_key: str,
     owner_key: str = "id",
     default: Mapping[str, object] | None = None,
+    chaperone: bool = False,
 ) -> MorphOne[RelatedT]:
     """Declare an explicit one-to-one relation to a polymorphic child.
 
@@ -876,6 +958,7 @@ def morph_one[RelatedT](
         foreign_key: Child-model key attribute referencing the owner.
         owner_key: Mapped parent attribute selected by that key.
         default: Optional mass-assignable values for a missing child.
+        chaperone: Whether eager loads populate a matching child MorphTo cache.
 
     Returns:
         A descriptor exposing explicit query, resolve, create, and save APIs.
@@ -896,6 +979,7 @@ def morph_one[RelatedT](
         foreign_key,
         owner_key,
         default=default,
+        chaperone=chaperone,
     )
 
 
@@ -905,6 +989,7 @@ def morph_many[RelatedT](
     type_column: str,
     foreign_key: str,
     owner_key: str = "id",
+    chaperone: bool = False,
 ) -> MorphMany[RelatedT]:
     """Declare an explicit one-to-many relation to polymorphic children.
 
@@ -913,6 +998,7 @@ def morph_many[RelatedT](
         type_column: Child-model discriminator attribute.
         foreign_key: Child-model key attribute referencing the owner.
         owner_key: Mapped parent attribute selected by that key.
+        chaperone: Whether eager loads populate a matching child MorphTo cache.
 
     Returns:
         A descriptor exposing explicit query, resolve, create, and save APIs.
@@ -927,7 +1013,13 @@ def morph_many[RelatedT](
         foreign_key,
         owner_key,
     )
-    return MorphMany(related_model, type_column, foreign_key, owner_key)
+    return MorphMany(
+        related_model,
+        type_column,
+        foreign_key,
+        owner_key,
+        chaperone=chaperone,
+    )
 
 
 def _validate_relationship(

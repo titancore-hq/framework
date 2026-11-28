@@ -195,6 +195,7 @@ class PostgreSQLMorphChild(Model):
     score: Mapped[int]
     subject_type: Mapped[str | None]
     subject_id: Mapped[int | None]
+    subject: ClassVar[MorphTo[PostgreSQLMorphOwner]]
 
 
 class PostgreSQLMorphTag(Model):
@@ -232,12 +233,27 @@ class PostgreSQLMorphOwner(Model):
         type_column="subject_type",
         foreign_key="subject_id",
     )
+    chaperoned_children: ClassVar[MorphMany[PostgreSQLMorphChild]] = morph_many(
+        PostgreSQLMorphChild,
+        type_column="subject_type",
+        foreign_key="subject_id",
+        chaperone=True,
+    )
     featured_child: ClassVar[MorphOne[PostgreSQLMorphChild]] = morph_one(
         PostgreSQLMorphChild,
         type_column="subject_type",
         foreign_key="subject_id",
         default={"body": "Guest"},
     )
+
+
+_postgres_subject = morph_to(
+    PostgreSQLMorphOwner,
+    type_column="subject_type",
+    foreign_key="subject_id",
+)
+_postgres_subject.__set_name__(PostgreSQLMorphChild, "subject")
+PostgreSQLMorphChild.subject = _postgres_subject
 
 
 class PostgreSQLMorphManyOwner(Model):
@@ -819,6 +835,20 @@ async def test_postgresql_morph_one_and_many_persist_and_resolve(
             assert resolved_one.id == child.id
             assert child.subject_type == "postgres_owner"
             assert child.subject_id == owner.id
+
+            async with assert_query_count_async(2):
+                loaded_owner = await (
+                    PostgreSQLMorphOwner.query()
+                    .select("label")
+                    .with_("chaperoned_children")
+                    .where("id", owner.id)
+                    .first_or_fail_async()
+                )
+                loaded_children = await (
+                    loaded_owner.chaperoned_children.resolve_async()
+                )
+                inverse = await loaded_children[0].subject.resolve_async()
+            assert inverse is loaded_owner
 
             matching_owners = (
                 await PostgreSQLMorphOwner.query()

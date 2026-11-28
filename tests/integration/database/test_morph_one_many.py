@@ -22,10 +22,12 @@ from titanspan.database import (
     MorphManyRelation,
     MorphOne,
     MorphOneRelation,
+    MorphTo,
     assert_query_count,
     assert_query_count_async,
     morph_many,
     morph_one,
+    morph_to,
 )
 from titanspan.facades.database import DB
 from titanspan.foundation import Application
@@ -68,6 +70,7 @@ class _MorphComment(Model):
     author: Mapped[_MorphAuthor | None] = relationship()
     commentable_type: Mapped[str | None] = mapped_column(nullable=True)
     commentable_id: Mapped[int | None] = mapped_column(nullable=True)
+    commentable: ClassVar[MorphTo[_MorphPost | _MorphVideo]]
 
 
 def _visible_morph_comment_scope() -> ColumnElement[bool]:
@@ -140,6 +143,18 @@ class _MorphPost(Model):
         type_column="commentable_type",
         foreign_key="commentable_id",
     )
+    chaperoned_comments: ClassVar[MorphMany[_MorphComment]] = morph_many(
+        _MorphComment,
+        type_column="commentable_type",
+        foreign_key="commentable_id",
+        chaperone=True,
+    )
+    chaperoned_featured_comment: ClassVar[MorphOne[_MorphComment]] = morph_one(
+        _MorphComment,
+        type_column="commentable_type",
+        foreign_key="commentable_id",
+        chaperone=True,
+    )
     featured_comment: ClassVar[MorphOne[_MorphComment]] = morph_one(
         _MorphComment,
         type_column="commentable_type",
@@ -161,6 +176,14 @@ class _MorphPost(Model):
         _StrictMorphComment,
         type_column="commentable_type",
         foreign_key="commentable_id",
+    )
+    strict_chaperoned_comments: ClassVar[MorphMany[_StrictMorphComment]] = (
+        morph_many(
+            _StrictMorphComment,
+            type_column="commentable_type",
+            foreign_key="commentable_id",
+            chaperone=True,
+        )
     )
     strict_id_comments: ClassVar[MorphMany[_StrictMorphCommentId]] = morph_many(
         _StrictMorphCommentId,
@@ -184,6 +207,22 @@ class _MorphVideo(Model):
         type_column="commentable_type",
         foreign_key="commentable_id",
     )
+    chaperoned_comments: ClassVar[MorphMany[_MorphComment]] = morph_many(
+        _MorphComment,
+        type_column="commentable_type",
+        foreign_key="commentable_id",
+        chaperone=True,
+    )
+
+
+_commentable = morph_to(
+    _MorphPost,
+    _MorphVideo,
+    type_column="commentable_type",
+    foreign_key="commentable_id",
+)
+_commentable.__set_name__(_MorphComment, "commentable")
+_MorphComment.commentable = _commentable
 
 
 class _MorphPostReference(Model):
@@ -549,6 +588,116 @@ async def test_morph_one_many_eager_loading_batches_parent_relations(
             _load_sync_morph_eager_relations,
         )
         assert sync_results == ((2, 1, 0), (2, 1, 0))
+
+
+async def test_morph_many_chaperone_eager_loads_inverse_without_queries(
+    application: Application,
+) -> None:
+    """Hydrate polymorphic child inverses from their loaded parents.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPost.create_async({"title": "Post"})
+        comment = await post.chaperoned_comments.create_async(
+            {"body": "Post comment"},
+        )
+        video = await _MorphVideo.create_async({"title": "Video"})
+        video_comment = await video.chaperoned_comments.create_async(
+            {"body": "Video comment"},
+        )
+
+        async with assert_query_count_async(3):
+            loaded_post = await (
+                _MorphPost.query()
+                .select("title")
+                .with_("chaperoned_comments", "chaperoned_featured_comment")
+                .first_or_fail_async()
+            )
+            loaded_comments = await (
+                loaded_post.chaperoned_comments.resolve_async()
+            )
+            inverse = await loaded_comments[0].commentable.resolve_async()
+
+        assert loaded_comments[0].id == comment.id
+        assert inverse is loaded_post
+
+        async with assert_query_count_async(2):
+            loaded_video = await (
+                _MorphVideo.query()
+                .with_("chaperoned_comments")
+                .first_or_fail_async()
+            )
+            video_comments = await (
+                loaded_video.chaperoned_comments.resolve_async()
+            )
+            video_inverse = await video_comments[0].commentable.resolve_async()
+        assert video_comments[0].id == video_comment.id
+        assert video_inverse is loaded_video
+
+        result = await anyio.to_thread.run_sync(
+            _load_sync_chaperoned_inverse,
+            post.id,
+        )
+        assert result == (comment.id, True)
+
+
+def _load_sync_chaperoned_inverse(parent_id: int) -> tuple[int, bool]:
+    """Verify synchronous chaperone hydration uses the loaded parent object.
+
+    Args:
+        parent_id: Persisted parent identifier loaded by the async test.
+
+    Returns:
+        The related child identifier and whether its inverse uses that parent.
+    """
+    with assert_query_count(2):
+        parent = (
+            _MorphPost.query()
+            .with_("chaperoned_comments")
+            .find(
+                parent_id,
+            )
+        )
+        assert parent is not None
+        children = parent.chaperoned_comments.resolve()
+        inverse = children[0].commentable.resolve()
+    return children[0].id, inverse is parent
+
+
+async def test_morph_chaperone_requires_a_matching_inverse(
+    application: Application,
+) -> None:
+    """Reject opt-in chaperoning when the child has no MorphTo inverse.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        await DB.statement_async(
+            "CREATE TABLE database_morph_one_many_strict_comments ("
+            "id INTEGER PRIMARY KEY, body TEXT NOT NULL, "
+            "commentable_type TEXT NOT NULL, "
+            "commentable_id INTEGER NOT NULL, created_at TIMESTAMP, "
+            "updated_at TIMESTAMP)"
+        )
+        post = await _MorphPost.create_async({"title": "Post"})
+        await post.strict_chaperoned_comments.create_async(
+            {"body": "No inverse"},
+        )
+
+        with pytest.raises(
+            DatabaseConfigurationError,
+            match="exactly one matching MorphTo inverse",
+        ):
+            await (
+                _MorphPost.query()
+                .with_("strict_chaperoned_comments")
+                .get_async()
+            )
 
 
 async def test_morph_one_many_existence_predicates_and_scopes(

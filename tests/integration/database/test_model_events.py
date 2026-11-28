@@ -609,7 +609,10 @@ async def test_failed_async_flush_rolls_back_dirty_model_state(
         second = await EventRecord.create_async({"name": "second"})
 
         async def fail_async_flush() -> None:
-            """Attempt a conflicting update in an async transaction."""
+            """Attempt a conflicting update in an async transaction.
+
+            The owning transaction must roll back the failed flush.
+            """
             async with DB.transaction_async():
                 loaded = await EventRecord.find_async(first.id)
                 assert loaded is not None
@@ -643,7 +646,10 @@ async def test_failed_sync_flush_rolls_back_dirty_model_state(
         second = await EventRecord.create_async({"name": "second"})
 
         def attempt_sync_flush() -> None:
-            """Attempt a conflicting update in a sync transaction."""
+            """Attempt a conflicting update in a sync transaction.
+
+            The owning transaction must roll back the failed flush.
+            """
             with DB.transaction():
                 loaded = EventRecord.find(first.id)
                 duplicate = EventRecord.find(second.id)

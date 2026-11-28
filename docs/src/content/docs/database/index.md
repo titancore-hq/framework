@@ -1007,6 +1007,13 @@ the parent owner key in projected queries. Later calls to `resolve()` and
 posts = await Post.query().with_("comments", "featured_comment").get_async()
 ```
 
+Set `chaperone=True` on a `morph_many()` or `morph_one()` declaration to cache
+the loaded parent on each child's matching `MorphTo` inverse. The child model
+must declare one inverse with the same discriminator, foreign key, and owner
+key, and allow the parent model as a target. After eager loading the parent
+relation, resolving that inverse returns the already-loaded parent without a
+query. This uses the existing `MorphTo` cache and remains opt-in.
+
 MorphOne and MorphMany paths also support `where_has()`,
 `where_doesnt_have()`, `where_relation()`, `with_where()`, and
 `with_where_has()`. Dot paths can continue through mapped child relations.

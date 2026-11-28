@@ -6,6 +6,7 @@ synchronous persistence operations.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, cast
@@ -13,9 +14,10 @@ from uuid import UUID
 
 import anyio
 import pytest
-from sqlalchemy import JSON, ForeignKey, Numeric, Uuid
+from sqlalchemy import JSON, ForeignKey, Numeric, String, Table, Uuid
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 from titanspan.database import (
     DatabaseQueryError,
@@ -27,16 +29,76 @@ from titanspan.database import (
 )
 from titanspan.facades.database import DB
 from titanspan.foundation import Application
+from titanspan.support import Str
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from sqlalchemy.engine import Dialect
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 _EXPECTED_REFRESHED_NAMES = ("second", "first")
 _EXPECTED_CHILD_NAMES = ("second child", "first child")
 _EXPECTED_COUNTER = 4
 _EXPECTED_DECIMAL = "12.3400"
+_UPDATED_DECIMAL = "16.9875"
 _EXPECTED_TOKEN = UUID("9822d89f-3a2c-44c7-9022-8539f6cc9486")
+_EXPECTED_ULID = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+
+@dataclass(frozen=True, slots=True)
+class _Money:
+    """Represent an exact decimal value stored by a custom SQL type.
+
+    Attributes:
+        amount: Decimal value persisted in a fixed precision column.
+    """
+
+    amount: Decimal
+
+
+class _MoneyType(TypeDecorator[_Money]):
+    """Map an application value object through SQLAlchemy's type boundary.
+
+    The adapter keeps conversion within the dependency-owned type system.
+    """
+
+    impl = Numeric(10, 4)
+    cache_ok = True
+
+    def process_bind_param(
+        self,
+        value: _Money | None,
+        dialect: Dialect,
+    ) -> Decimal | None:
+        """Bind the value object's exact Decimal to SQLAlchemy.
+
+        Args:
+            value: Application value supplied for persistence.
+            dialect: Active SQLAlchemy dialect.
+
+        Returns:
+            The exact decimal value or ``None``.
+        """
+        del dialect
+        return None if value is None else value.amount
+
+    def process_result_value(
+        self,
+        value: Decimal | None,
+        dialect: Dialect,
+    ) -> _Money | None:
+        """Rebuild the application value object from a database scalar.
+
+        Args:
+            value: Decimal value returned by the driver.
+            dialect: Active SQLAlchemy dialect.
+
+        Returns:
+            The typed application value or ``None``.
+        """
+        del dialect
+        return None if value is None else _Money(value)
 
 
 class ChangedLineParent(Model):
@@ -356,6 +418,117 @@ async def test_model_serialization_omits_cycles_and_respects_visibility(
         False,
         False,
     )
+
+
+async def test_model_round_trips_custom_value_type_and_ulid_key(
+    application: Application,
+    request: pytest.FixtureRequest,
+) -> None:
+    """Use SQLAlchemy types for app values and textual ULID identifiers.
+
+    Args:
+        application: Application configured with an isolated SQLite database.
+        request: Pytest request that owns the temporary mapped table cleanup.
+    """
+    async with application:
+
+        class _TypedValueRecord(Model):
+            """Persist a value object under a textual ULID identity.
+
+            Both fields use ordinary mapped SQLAlchemy types.
+            """
+
+            table = "changed_line_typed_values"
+            fillable = ("ulid", "price")
+            timestamps = False
+            appends = ("price_amount",)
+
+            ulid: Mapped[str] = mapped_column(String(26), unique=True)
+            price: Mapped[_Money] = mapped_column(_MoneyType())
+
+            @property
+            def price_amount(self) -> Decimal:
+                """Read the amount through a native Python accessor.
+
+                Returns:
+                    Exact decimal amount stored by the custom SQL type.
+                """
+                return self.price.amount
+
+            @price_amount.setter
+            def price_amount(self, value: Decimal) -> None:
+                """Mutate the mapped value object through a typed property.
+
+                Args:
+                    value: Exact decimal amount assigned by application code.
+                """
+                self.price = _Money(value)
+
+        def remove_test_table() -> None:
+            """Keep this test mapping out of later Alembic comparisons.
+
+            The application model metadata is shared across mapped classes.
+            """
+            Model.metadata.remove(cast("Table", _TypedValueRecord.__table__))
+
+        request.addfinalizer(remove_test_table)
+        await DB.statement_async(
+            "CREATE TABLE changed_line_typed_values ("
+            "id INTEGER PRIMARY KEY, ulid VARCHAR(26) UNIQUE NOT NULL, "
+            "price NUMERIC(10, 4) NOT NULL, created_at TIMESTAMP, "
+            "updated_at TIMESTAMP)"
+        )
+        created = await _TypedValueRecord.create_async(
+            {
+                "ulid": _EXPECTED_ULID,
+                "price": _Money(Decimal(_EXPECTED_DECIMAL)),
+            },
+        )
+        loaded = (
+            await _TypedValueRecord.query()
+            .where(
+                "ulid",
+                _EXPECTED_ULID,
+            )
+            .first_async()
+        )
+        assert loaded is not None
+        loaded.price_amount = Decimal(_UPDATED_DECIMAL)
+        assert await loaded.save_async()
+        updated = (
+            await _TypedValueRecord.query()
+            .where(
+                "ulid",
+                _EXPECTED_ULID,
+            )
+            .first_async()
+        )
+        assert updated is not None
+
+        def reload_sync() -> _TypedValueRecord:
+            """Read the custom type through synchronous model hydration.
+
+            Returns:
+                The detached model loaded by the synchronous ORM path.
+            """
+            model = (
+                _TypedValueRecord.query()
+                .where(
+                    "ulid",
+                    _EXPECTED_ULID,
+                )
+                .first()
+            )
+            assert model is not None
+            return model
+
+        sync_loaded = await anyio.to_thread.run_sync(reload_sync)
+
+    assert created.ulid == _EXPECTED_ULID
+    assert Str.is_ulid(created.ulid)
+    assert updated.price == _Money(Decimal(_UPDATED_DECIMAL))
+    assert updated.to_dict()["price_amount"] == _UPDATED_DECIMAL
+    assert sync_loaded.price == _Money(Decimal(_UPDATED_DECIMAL))
 
 
 async def _create_collection_tables() -> None:

@@ -379,6 +379,17 @@ are preserved to avoid double hashing. Direct Query Builder writes bypass model
 casts. Declare other database conversions with SQLAlchemy types or
 `TypeDecorator`, and use ordinary Python properties for model accessors.
 
+Use `Numeric` for exact decimals, timezone-aware `DateTime` for temporal
+values, and SQLAlchemy's `Enum`, `JSON`, and `Uuid` types for their mapped
+values. Map ULID text with a 26-character string column, including
+`Schema.ulid()`. SQLAlchemy `TypeDecorator` is the extension point for custom
+application value objects; Titanspan does not maintain a second cast registry.
+
+Database does not encrypt model attributes. Password hashing remains delegated
+to the canonical Hashing component. A future Encryption component must own key
+management and provide its own SQLAlchemy type integration before applications
+can declare encrypted attributes; Database will not add an interim cipher.
+
 Mass assignment accepts only declared `fillable` columns by default. Use
 `force_fill()` only with trusted application values. Mass-assignment rules do
 not replace authorization. `User.query()` supports typed retrieval,

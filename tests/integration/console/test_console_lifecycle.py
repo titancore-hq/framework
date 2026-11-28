@@ -20,11 +20,13 @@ from titanspan.console import (
     Argument,
     CommandFinished,
     CommandInvocationError,
+    CommandRegistrationError,
     CommandStarting,
     Console,
     ConsoleExitError,
     ConsoleRuntimeError,
     ConsoleServiceProvider,
+    Option,
     TerminalOutput,
 )
 from titanspan.console.testing import ConsoleTester
@@ -45,8 +47,11 @@ _UNEXPECTED_FACTORY_MESSAGE = "Active execution created another app."
 _COMMAND_FAILURE_SENTINEL = "synthetic-command-error-marker"
 _LIFECYCLE_EXIT_CODE = 7
 _INTERRUPT_EXIT_CODE = 130
+_ISOLATION_BUSY_EXIT_CODE = 12
 _PROGRAMMATIC_EXIT_CODE = 17
 _NESTED_COMMAND_COUNT = 2
+_TEMPORARY_COMMAND_FAILURE = "temporary failure"
+_EXPECTED_MIGRATION_ATTEMPTS = 2
 
 
 class _CommandDependency:
@@ -580,6 +585,342 @@ async def test_hidden_alias_supports_programmatic_execution() -> None:
 
     assert await console.execute_async("cache:clear") == 0
     assert calls == ["clear"]
+
+
+def test_isolatable_command_exposes_cli_controls() -> None:
+    """Expose lock controls only on explicitly isolatable commands.
+
+    The parser owns CLI conversion while the handler receives no control keys.
+    """
+    console = Console()
+    calls: list[str] = []
+
+    @console.command("reindex", isolatable=True)
+    def reindex() -> None:
+        """Record one successful isolated invocation.
+
+        The handler has no framework-owned isolation parameters.
+        """
+        calls.append("reindex")
+
+    help_result = ConsoleTester(console).invoke(["reindex", "--help"])
+    run_result = ConsoleTester(console).invoke(
+        [
+            "reindex",
+            "--isolated",
+            "--isolation-exit-code",
+            str(_ISOLATION_BUSY_EXIT_CODE),
+        ]
+    )
+
+    assert help_result.exit_code == 0
+    assert "--isolated" in help_result.stdout
+    assert "--isolation-exit-code" in help_result.stdout
+    assert run_result.exit_code == 0
+    assert calls == ["reindex"]
+
+
+@pytest.mark.anyio
+async def test_isolation_uses_cache_lock_and_command_key() -> None:
+    """Skip same-key work and allow independent keys to proceed.
+
+    Concurrent nested commands share the active application's real Cache.
+    """
+    console = Console()
+    calls: list[str] = []
+    statuses: dict[str, list[int]] = {
+        "first": [],
+        "other": [],
+        "busy": [],
+    }
+    release_first = anyio.Event()
+    first_started = anyio.Event()
+    other_finished = anyio.Event()
+
+    @console.command(
+        "build",
+        isolatable=True,
+        isolation_ttl=60,
+        isolation_key=lambda values: str(values["tenant"]),
+        aliases=("build-alias",),
+    )
+    async def build(tenant: Annotated[str, Argument()]) -> None:
+        """Hold one key while recording independent command executions.
+
+        Args:
+            tenant: Application-owned workload identifier.
+        """
+        calls.append(tenant)
+        if tenant == "shared" and calls.count("shared") == 1:
+            first_started.set()
+            await release_first.wait()
+
+    @console.command("coordinate")
+    async def coordinate(command_host: Console) -> None:
+        """Race one command key against independent and duplicate work.
+
+        Args:
+            command_host: Console sharing the active Application context.
+        """
+
+        async def run_first() -> None:
+            """Hold the shared key until assertions are complete.
+
+            The parent task releases this execution after checking contention.
+            """
+            statuses["first"].append(
+                await command_host.execute_async(
+                    "build",
+                    {"tenant": "shared"},
+                    isolated=True,
+                )
+            )
+
+        async def run_other() -> None:
+            """Run a different key while the first command remains active.
+
+            This task signals when the independent key has completed.
+            """
+            statuses["other"].append(
+                await command_host.execute_async(
+                    "build",
+                    {"tenant": "other"},
+                    isolated=True,
+                )
+            )
+            other_finished.set()
+
+        async with anyio.create_task_group() as task_group:
+            task_group.start_soon(run_first)
+            await first_started.wait()
+            task_group.start_soon(run_other)
+            await other_finished.wait()
+            statuses["busy"].append(
+                await command_host.execute_async(
+                    "build",
+                    {"tenant": "shared"},
+                    isolated=True,
+                    isolation_exit_code=_ISOLATION_BUSY_EXIT_CODE,
+                )
+            )
+            statuses["busy"].append(
+                await command_host.execute_async(
+                    "build-alias",
+                    {"tenant": "shared"},
+                    isolated=True,
+                    isolation_exit_code=_ISOLATION_BUSY_EXIT_CODE,
+                )
+            )
+            release_first.set()
+
+    assert await console.execute_async("coordinate") == 0
+    assert statuses == {
+        "first": [0],
+        "other": [0],
+        "busy": [_ISOLATION_BUSY_EXIT_CODE, _ISOLATION_BUSY_EXIT_CODE],
+    }
+    assert calls == ["shared", "other"]
+
+
+@pytest.mark.anyio
+async def test_isolation_lock_releases_after_handler_failure() -> None:
+    """Release an acquired isolation lock when a handler raises.
+
+    A later invocation can acquire the same application-owned key.
+    """
+    console = Console()
+    statuses: list[int] = []
+    attempts = 0
+
+    @console.command("migrate", isolatable=True)
+    async def migrate() -> None:
+        """Fail once so the test can retry under the same lock key.
+
+        The second attempt verifies release on exceptional exit.
+        """
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError(_TEMPORARY_COMMAND_FAILURE)
+
+    @console.command("retry")
+    async def retry(command_host: Console) -> None:
+        """Run two isolated attempts through one active application.
+
+        Args:
+            command_host: Console sharing the active Application context.
+        """
+        statuses.append(
+            await command_host.execute_async("migrate", isolated=True)
+        )
+        statuses.append(
+            await command_host.execute_async("migrate", isolated=True)
+        )
+
+    assert await console.execute_async("retry") == 0
+    assert statuses == [1, 0]
+    assert attempts == _EXPECTED_MIGRATION_ATTEMPTS
+
+
+@pytest.mark.anyio
+async def test_isolation_lock_releases_after_cancellation() -> None:
+    """Release a Cache lease when an isolated handler is cancelled.
+
+    The same active application can acquire the lock again after cleanup.
+    """
+    console = Console()
+    attempts = 0
+    started = anyio.Event()
+    statuses: list[int] = []
+
+    @console.command("publish", isolatable=True)
+    async def publish() -> None:
+        """Hold the first call until its owner cancels the task.
+
+        A later invocation returns normally to prove lease release.
+        """
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            started.set()
+            await anyio.sleep_forever()
+
+    @console.command("cancel-and-retry")
+    async def cancel_and_retry(command_host: Console) -> None:
+        """Cancel one active call and retry its key in the same application.
+
+        Args:
+            command_host: Console sharing the active Application context.
+        """
+
+        async def run_isolated() -> None:
+            """Start one call that blocks while holding its Cache lease.
+
+            Cancellation must propagate through Console and release the lock.
+            """
+            await command_host.execute_async("publish", isolated=True)
+
+        with anyio.CancelScope() as cancel_scope:
+            async with anyio.create_task_group() as task_group:
+                task_group.start_soon(run_isolated)
+                await started.wait()
+                cancel_scope.cancel()
+        statuses.append(
+            await command_host.execute_async("publish", isolated=True)
+        )
+
+    assert await console.execute_async("cancel-and-retry") == 0
+    assert statuses == [0]
+    assert attempts == _EXPECTED_MIGRATION_ATTEMPTS
+
+
+@pytest.mark.parametrize("ttl", [0, -1, float("inf"), float("nan"), True])
+def test_isolation_requires_a_finite_positive_lease(ttl: float) -> None:
+    """Reject invalid Cache lease durations during registration.
+
+    The framework does not defer an invalid lock policy until command use.
+    """
+    with pytest.raises(CommandRegistrationError):
+        Console().command(
+            "invalid",
+            isolatable=True,
+            isolation_ttl=ttl,
+        )(lambda: None)
+
+
+def test_isolation_requires_application_and_registered_policy() -> None:
+    """Require a Cache-owning app and explicit isolation opt-in.
+
+    Commands without Application composition cannot access the Cache manager.
+    """
+    with pytest.raises(CommandRegistrationError, match="application-aware"):
+        Console().command(
+            "bootstrap",
+            isolatable=True,
+            with_application=False,
+        )(lambda: None)
+    with pytest.raises(CommandRegistrationError, match="isolatable=True"):
+        Console().command(
+            "ordinary",
+            isolation_key=lambda values: str(values),
+        )(lambda: None)
+
+
+@pytest.mark.anyio
+async def test_isolation_validates_programmatic_busy_status() -> None:
+    """Reject process statuses outside the supported shell range.
+
+    Invalid programmatic isolation settings fail before app construction.
+    """
+    console = Console()
+
+    @console.command("sync", isolatable=True)
+    def sync_command() -> None:
+        """Represent a valid isolatable command for invocation validation.
+
+        The handler must not run for an invalid process status.
+        """
+
+    with pytest.raises(CommandInvocationError, match="0 through 255"):
+        await console.execute_async(
+            "sync",
+            isolated=True,
+            isolation_exit_code=256,
+        )
+    with pytest.raises(CommandInvocationError, match="requires isolated"):
+        await console.execute_async("sync", isolation_exit_code=12)
+
+
+def test_isolation_reserves_internal_parser_parameter_names() -> None:
+    """Reject handler names that collide with parser-owned lock options.
+
+    The handler must not receive Console's private invocation metadata.
+    """
+    console = Console()
+
+    def reserved(
+        _titanspan_isolated: Annotated[bool, Option("--enabled")] = False,
+    ) -> None:
+        """Represent a user parameter with a reserved internal name.
+
+        Console must detect this collision before installing parser callbacks.
+        """
+
+    with pytest.raises(CommandRegistrationError, match="reserved Console"):
+        console.command("collision", isolatable=True)(reserved)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["", "x" * 1025])
+async def test_isolation_rejects_empty_or_oversized_keys(key: str) -> None:
+    """Reject custom identities outside the bounded lock-key policy.
+
+    Invalid identities fail before the handler can run.
+    """
+    console = Console()
+    calls: list[str] = []
+
+    @console.command(
+        "index",
+        isolatable=True,
+        isolation_key=lambda values: str(values["key_value"]),
+    )
+    async def index(key_value: Annotated[str, Argument()]) -> None:
+        """Record valid invocations after the identity is checked.
+
+        Args:
+            key_value: Parsed key submitted to the handler.
+        """
+        calls.append(key_value)
+
+    status = await console.execute_async(
+        "index",
+        {"key_value": key},
+        isolated=True,
+    )
+
+    assert status == 1
+    assert calls == []
 
 
 def test_default_factory_uses_conventional_application_bootstrap(

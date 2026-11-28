@@ -5,6 +5,8 @@ public release.
 
 ## Unreleased
 
+- Add opt-in Cache-backed command isolation with custom keys, bounded leases,
+  CLI controls, and programmatic sync and async execution options.
 - Preserve the installed framework and component command catalog when a
   Console uses an application-specific factory.
 - Use the conventional application factory for default Console composition.

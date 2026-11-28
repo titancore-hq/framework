@@ -120,6 +120,51 @@ def refresh_maintenance(output: ConsoleOutput) -> None:
 `command_names` includes hidden commands and aliases because it reports every
 registered path.
 
+## Prevent overlapping command runs
+
+Mark a command isolatable to add an opt-in `--isolated` flag. The command uses
+the active application's configured Cache lock and skips its handler when
+another run holds the same key:
+
+```python
+from typing import Annotated
+
+from titanspan.console import Argument, Console
+from titanspan.contracts import ConsoleOutput
+
+console = Console()
+
+
+@console.command(
+    "reports:build",
+    isolatable=True,
+    isolation_key=lambda values: str(values["tenant"]),
+)
+async def build_report(
+    tenant: Annotated[str, Argument()],
+    output: ConsoleOutput,
+) -> None:
+    """Build a report while its tenant key is exclusively held.
+
+    Args:
+        tenant: Tenant whose report is being built.
+    """
+    output.write(f"Built report for {tenant}.")
+```
+
+The default key uses the command path. Aliases share the primary command's
+lock. An `isolation_key` callback can scope the lock to parsed command inputs;
+its result must be a non-empty string no longer than 1024 characters.
+Titanspan hashes the key before storing it. The lock lease defaults to 3600
+seconds and can be changed with `isolation_ttl`.
+CLI users can set the busy status with `--isolation-exit-code`; Python callers
+can pass `isolated=True` and `isolation_exit_code` to `execute_async()` or
+`execute_sync()`. A contended invocation returns status zero by default.
+
+The Cache backend owns lock acquisition, release, and expiry. The memory
+backend coordinates only within its process. Use a shared lock-capable Cache
+backend, such as Redis, when separate application processes must coordinate.
+
 ## Resolve command services
 
 Functions and command classes use the application Container. Command classes

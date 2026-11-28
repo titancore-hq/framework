@@ -3,7 +3,7 @@
 The contracts expose native Python values and do not depend on a CLI backend.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from typing import Protocol, runtime_checkable
 
@@ -28,13 +28,16 @@ class CommandRegistrar(Protocol):
     on Typer or the concrete Console implementation.
     """
 
-    def register_command(
+    def register_command(  # noqa: PLR0913
         self,
         name: str,
         handler: CommandHandler | type[ConsoleCommand],
         *,
         description: str | None = None,
         with_application: bool = True,
+        isolatable: bool = False,
+        isolation_ttl: float = 3600.0,
+        isolation_key: Callable[[Mapping[str, object]], str] | None = None,
         hidden: bool = False,
         aliases: Sequence[str] = (),
     ) -> None:
@@ -45,6 +48,9 @@ class CommandRegistrar(Protocol):
             handler: Callable or class with an injectable ``handle`` method.
             description: Optional text shown in command help.
             with_application: Whether to use Application startup and cleanup.
+            isolatable: Whether callers can request one active command run.
+            isolation_ttl: Lock lease in seconds; defaults to one hour.
+            isolation_key: Optional identifier derived from typed inputs.
             hidden: Whether to omit the command from generated help.
             aliases: Additional command names for the same handler.
 

@@ -24,6 +24,7 @@ from inspect import (
     isroutine,
     signature,
 )
+from math import isfinite
 from pathlib import Path
 from threading import RLock
 from traceback import format_exception
@@ -41,6 +42,7 @@ from typing import (
 import anyio
 
 from titanspan._application_context import active_application_context
+from titanspan.cache import CacheLockTimeoutError, CacheManager
 from titanspan.console._backends.typer import TyperBridge
 from titanspan.console.events import CommandFinished, CommandStarting
 from titanspan.console.exceptions import (
@@ -84,6 +86,26 @@ _NESTED_SYNC_RUNTIME_ERROR = (
     "Synchronous nested execution requires a Console command handler."
 )
 _INTERRUPTED_EXIT_CODE = 130
+_DEFAULT_ISOLATION_TTL = 3600.0
+_DEFAULT_ISOLATION_EXIT_CODE = 0
+_MAX_ISOLATION_EXIT_CODE = 255
+_MAX_ISOLATION_KEY_LENGTH = 1024
+_ISOLATED_PARAMETER_NAME = "_titanspan_isolated"
+_ISOLATION_EXIT_CODE_PARAMETER_NAME = "_titanspan_isolation_exit_code"
+_ISOLATION_KEY_ERROR = "Command isolation keys must be non-empty strings."
+_ISOLATION_PARAMETERS_ERROR = (
+    "Isolated commands cannot use reserved Console parameter names."
+)
+_ISOLATION_REQUIRED_ERROR = (
+    "Command isolation requires an application-aware command."
+)
+_INVALID_ISOLATION_EXIT_CODE_ERROR = (
+    "Isolation exit codes must be integers from 0 through 255."
+)
+_ISOLATION_DISABLED_ERROR = "This command is not registered as isolatable."
+_ISOLATION_OPTION_ERROR = (
+    "An isolation exit code requires isolated command execution."
+)
 _MAX_EXCEPTION_DETAILS = 8192
 _APPLICATION_BOOTSTRAP_ERROR = "The application bootstrap could not be loaded."
 _APPLICATION_FACTORY_ERROR = (
@@ -94,6 +116,33 @@ _APPLICATION_FACTORY_RESULT_ERROR = (
 )
 _APPLICATION_FACTORY_LOCK = RLock()
 _APPLICATION_MODULE_PREFIX = "_titanspan_application_"
+
+
+@dataclass(frozen=True, slots=True)
+class _CommandIsolation:
+    """Retain the Cache lock policy for one isolatable command.
+
+    The application Cache manager owns the backend lock and its lifecycle.
+    """
+
+    command_path: str
+    ttl: float
+    key: Callable[[Mapping[str, object]], str] | None
+
+
+@dataclass(frozen=True, slots=True)
+class _CommandExecution:
+    """Carry execution policy through one Console dispatch.
+
+    The value keeps application lifecycle and isolation options together.
+    """
+
+    command_path: str
+    with_application: bool
+    silent: bool
+    isolation: _CommandIsolation | None
+    isolated: bool
+    isolation_exit_code: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +157,7 @@ class _RegisteredCommand:
     with_application: bool
     description: str | None
     hidden: bool
+    isolation: _CommandIsolation | None
 
 
 @dataclass(slots=True)
@@ -189,12 +239,15 @@ class Console:
             if framework_console is not self:
                 self._copy_command_catalog(framework_console)
 
-    def command[HandlerT](
+    def command[HandlerT](  # noqa: PLR0913
         self,
         name: str,
         *,
         description: str | None = None,
         with_application: bool = True,
+        isolatable: bool = False,
+        isolation_ttl: float = _DEFAULT_ISOLATION_TTL,
+        isolation_key: Callable[[Mapping[str, object]], str] | None = None,
         hidden: bool = False,
         aliases: Sequence[str] = (),
     ) -> Callable[[HandlerT], HandlerT]:
@@ -204,6 +257,9 @@ class Console:
             name: Command name within the current group.
             description: Optional text shown in command help.
             with_application: Whether to start and stop Foundation per call.
+            isolatable: Whether callers can request one active command run.
+            isolation_ttl: Lock lease in seconds; defaults to one hour.
+            isolation_key: Optional identifier derived from typed inputs.
             hidden: Whether to omit the command from generated help.
             aliases: Additional hidden command names for the same handler.
 
@@ -224,6 +280,9 @@ class Console:
                 _coerce_handler(handler),
                 description=description,
                 with_application=with_application,
+                isolatable=isolatable,
+                isolation_ttl=isolation_ttl,
+                isolation_key=isolation_key,
                 hidden=hidden,
                 aliases=aliases,
             )
@@ -231,13 +290,16 @@ class Console:
 
         return register
 
-    def register_command(
+    def register_command(  # noqa: PLR0913
         self,
         name: str,
         handler: CommandHandler | type[ConsoleCommand],
         *,
         description: str | None = None,
         with_application: bool = True,
+        isolatable: bool = False,
+        isolation_ttl: float = _DEFAULT_ISOLATION_TTL,
+        isolation_key: Callable[[Mapping[str, object]], str] | None = None,
         hidden: bool = False,
         aliases: Sequence[str] = (),
     ) -> None:
@@ -252,6 +314,9 @@ class Console:
             handler: Function, callable object, or class with ``handle``.
             description: Optional text shown in command help.
             with_application: Whether to use Foundation lifecycle handling.
+            isolatable: Whether callers can request one active command run.
+            isolation_ttl: Lock lease in seconds; defaults to one hour.
+            isolation_key: Optional identifier derived from typed inputs.
             hidden: Whether to omit the command from generated help.
             aliases: Additional hidden command names for the same handler.
 
@@ -267,9 +332,23 @@ class Console:
         if command_class and not with_application:
             message = "Command classes require an active Application Container."
             raise CommandRegistrationError(message)
-        parameters = _parser_parameters(target, command_class)
+        handler_parameters = _parser_parameters(target, command_class)
+        parser_parameters = handler_parameters
+        isolation = _command_isolation(
+            command_path=registrations[0][1],
+            isolatable=isolatable,
+            with_application=with_application,
+            ttl=isolation_ttl,
+            key=isolation_key,
+        )
+        if isolation is not None:
+            _validate_isolation_parameters(target)
+            parser_parameters = (
+                *handler_parameters,
+                *_isolation_parser_parameters(),
+            )
         if not with_application:
-            _validate_bootstrap_parameters(target, parameters)
+            _validate_bootstrap_parameters(target, handler_parameters)
         self._validate_command_paths(registrations)
 
         error_path = registrations[0][1]
@@ -281,12 +360,13 @@ class Console:
                     handler,
                     command_path=command_path,
                     with_application=with_application,
+                    isolation=isolation,
                 )
 
                 self._backend.register_command(
                     parser_name,
                     invoke,
-                    parameters,
+                    parser_parameters,
                     description=description,
                     hidden=is_hidden,
                 )
@@ -300,10 +380,11 @@ class Console:
             self._state.command_paths.add(command_path)
             self._state.commands[command_path] = _RegisteredCommand(
                 handler=handler,
-                parameters=parameters,
+                parameters=handler_parameters,
                 with_application=with_application,
                 description=description,
                 hidden=is_hidden,
+                isolation=isolation,
             )
 
     def add_group(
@@ -376,13 +457,34 @@ class Console:
                 description=source._state.group_descriptions.get(path),
             )
         for path, command in source._state.commands.items():
+            isolation = command.isolation
+            if isolation is not None and isolation.command_path != path:
+                continue
             parts = tuple(path.split(" "))
+            aliases: tuple[str, ...] = ()
+            if isolation is not None:
+                aliases = tuple(
+                    alias_path.split(" ")[-1]
+                    for alias_path, alias_command in (
+                        source._state.commands.items()
+                    )
+                    if alias_command.isolation is isolation
+                    and alias_path != path
+                )
             groups[parts[:-1]].register_command(
                 parts[-1],
                 command.handler,
                 description=command.description,
                 with_application=command.with_application,
+                isolatable=command.isolation is not None,
+                isolation_ttl=(
+                    _DEFAULT_ISOLATION_TTL
+                    if isolation is None
+                    else isolation.ttl
+                ),
+                isolation_key=(None if isolation is None else isolation.key),
                 hidden=command.hidden,
+                aliases=aliases,
             )
 
     def discover_commands(
@@ -464,6 +566,8 @@ class Console:
         values: Mapping[str, object] | None = None,
         *,
         silent: bool = False,
+        isolated: bool = False,
+        isolation_exit_code: int = _DEFAULT_ISOLATION_EXIT_CODE,
     ) -> int:
         """Execute one registered command from an existing async runtime.
 
@@ -475,6 +579,8 @@ class Console:
             command_path: Registered command path, with spaces between groups.
             values: Typed values for declared CLI parameters.
             silent: Suppress command output while preserving its status.
+            isolated: Request an exclusive Cache-backed command run.
+            isolation_exit_code: Status returned when another run is active.
 
         Returns:
             A process-style status code from the command handler.
@@ -490,13 +596,21 @@ class Console:
             registration,
             {} if values is None else values,
         )
+        _validate_isolation_request(isolated, isolation_exit_code)
+        if isolated and registration.isolation is None:
+            raise CommandInvocationError(_ISOLATION_DISABLED_ERROR)
         try:
             await self._execute(
                 registration.handler,
                 command_values,
-                command_path,
-                registration.with_application,
-                silent,
+                _CommandExecution(
+                    command_path=command_path,
+                    with_application=registration.with_application,
+                    silent=silent,
+                    isolation=registration.isolation,
+                    isolated=isolated,
+                    isolation_exit_code=isolation_exit_code,
+                ),
             )
         except ConsoleExitError as exit_request:
             return exit_request.code
@@ -516,6 +630,8 @@ class Console:
         values: Mapping[str, object] | None = None,
         *,
         silent: bool = False,
+        isolated: bool = False,
+        isolation_exit_code: int = _DEFAULT_ISOLATION_EXIT_CODE,
     ) -> int:
         """Execute a nested command from a synchronous command handler.
 
@@ -527,6 +643,8 @@ class Console:
             command_path: Registered command path, with spaces between groups.
             values: Typed values for declared command arguments and options.
             silent: Suppress command output while preserving its status.
+            isolated: Request an exclusive Cache-backed command run.
+            isolation_exit_code: Status returned when another run is active.
 
         Returns:
             A process-style status code from the command handler.
@@ -541,6 +659,8 @@ class Console:
                     command_path,
                     values,
                     silent=silent,
+                    isolated=isolated,
+                    isolation_exit_code=isolation_exit_code,
                 ),
             )
         except anyio.NoEventLoopError as error:
@@ -572,6 +692,7 @@ class Console:
         command_path: str,
         *,
         with_application: bool,
+        isolation: _CommandIsolation | None,
     ) -> None:
         """Run a command and map native failures to process exit statuses.
 
@@ -580,16 +701,38 @@ class Console:
             values: Parsed CLI values passed by parameter name.
             command_path: Full group and command path for diagnostics.
             with_application: Whether Foundation owns command execution.
+            isolation: Optional Cache lock policy for this command.
         """
         try:
             _ensure_process_runtime()
+            command_values = dict(values)
+            isolated = False
+            isolation_exit_code = _DEFAULT_ISOLATION_EXIT_CODE
+            if isolation is not None:
+                isolated = cast(
+                    "bool",
+                    command_values.pop(_ISOLATED_PARAMETER_NAME, False),
+                )
+                isolation_exit_code = cast(
+                    "int",
+                    command_values.pop(
+                        _ISOLATION_EXIT_CODE_PARAMETER_NAME,
+                        _DEFAULT_ISOLATION_EXIT_CODE,
+                    ),
+                )
+                _validate_isolation_request(isolated, isolation_exit_code)
             anyio.run(
                 self._execute,
                 handler,
-                dict(values),
-                command_path,
-                with_application,
-                False,
+                command_values,
+                _CommandExecution(
+                    command_path=command_path,
+                    with_application=with_application,
+                    silent=False,
+                    isolation=isolation,
+                    isolated=isolated,
+                    isolation_exit_code=isolation_exit_code,
+                ),
             )
         except ConsoleExitError as exit_request:
             self._backend.exit(exit_request.code)
@@ -623,27 +766,21 @@ class Console:
         self,
         handler: CommandHandler | type[ConsoleCommand],
         values: dict[str, object],
-        command_path: str,
-        with_application: bool,
-        silent: bool,
+        execution: _CommandExecution,
     ) -> None:
         """Run one command with context-local Console output selection.
 
         Args:
             handler: Function, callable object, or injectable command class.
             values: Parsed command values keyed by parameter name.
-            command_path: Full group and command path for diagnostics.
-            with_application: Whether Foundation owns command execution.
-            silent: Whether to suppress output from this command.
+            execution: Application, output, and isolation policy for this call.
         """
         token = _ACTIVE_CONSOLE.set(self)
         try:
             await self._execute_command(
                 handler,
                 values,
-                command_path,
-                with_application,
-                silent,
+                execution,
             )
         finally:
             _ACTIVE_CONSOLE.reset(token)
@@ -652,20 +789,16 @@ class Console:
         self,
         handler: CommandHandler | type[ConsoleCommand],
         values: dict[str, object],
-        command_path: str,
-        with_application: bool,
-        silent: bool,
+        execution: _CommandExecution,
     ) -> None:
         """Resolve injected values and execute through Foundation lifecycle.
 
         Args:
             handler: Registered callable or command class.
             values: Parsed command values keyed by parameter name.
-            command_path: Full group and command path for exception reports.
-            with_application: Whether the command uses an Application.
-            silent: Whether to suppress output from this command.
+            execution: Application, output, and isolation policy for this call.
         """
-        if not with_application:
+        if not execution.with_application:
             await self._execute_without_application(handler, values)
             return
 
@@ -677,12 +810,14 @@ class Console:
             Foundation owns application context and resource cleanup.
             """
             dispatcher = application.container.make(EventDispatcher)
-            await dispatcher.dispatch_async(CommandStarting(command_path))
+            await dispatcher.dispatch_async(
+                CommandStarting(execution.command_path)
+            )
             exit_code: int | None = 0
             exception_type: str | None = None
             try:
                 async with AsyncExitStack() as stack:
-                    if silent:
+                    if execution.silent:
                         await stack.enter_async_context(
                             application.container.override(
                                 {
@@ -691,6 +826,15 @@ class Console:
                                     ),
                                 }
                             )
+                        )
+                    if execution.isolation is not None and execution.isolated:
+                        return await self._invoke_isolated(
+                            application,
+                            handler,
+                            values,
+                            execution.command_path,
+                            execution.isolation,
+                            execution.isolation_exit_code,
                         )
                     return await self._invoke_handler(
                         application,
@@ -709,7 +853,10 @@ class Console:
                 exception_type = type(error).__name__
                 application.report_exception(
                     error,
-                    context={"component": "console", "command": command_path},
+                    context={
+                        "component": "console",
+                        "command": execution.command_path,
+                    },
                 )
                 raise
             except BaseException as error:
@@ -720,7 +867,7 @@ class Console:
                 with anyio.CancelScope(shield=True):
                     await dispatcher.dispatch_async(
                         CommandFinished(
-                            command_path,
+                            execution.command_path,
                             exit_code,
                             exception_type,
                         )
@@ -730,6 +877,68 @@ class Console:
             await application.run(operation)
         else:
             await operation()
+
+    async def _invoke_isolated(
+        self,
+        application: Application,
+        handler: CommandHandler | type[ConsoleCommand],
+        values: dict[str, object],
+        command_path: str,
+        isolation: _CommandIsolation,
+        isolation_exit_code: int,
+    ) -> object:
+        """Run one handler while holding its application Cache lock.
+
+        Args:
+            application: Active Application that owns Cache and output.
+            handler: Registered function, callable object, or command class.
+            values: Explicit CLI values before dependency injection.
+            command_path: Trusted command path used for the default key.
+            isolation: Lease duration and optional input-derived identity.
+            isolation_exit_code: Status returned when the lock is already held.
+
+        Returns:
+            The handler result when this invocation acquires the lock.
+
+        Raises:
+            ConsoleExitError: If another invocation owns the isolation key.
+            CommandInvocationError: If the identity is invalid.
+        """
+        identity: object = (
+            command_path if isolation.key is None else isolation.key(values)
+        )
+        if (
+            type(identity) is not str
+            or not identity
+            or len(identity) > _MAX_ISOLATION_KEY_LENGTH
+        ):
+            raise CommandInvocationError(_ISOLATION_KEY_ERROR)
+        digest = sha256(
+            f"{isolation.command_path}\0{identity}".encode(
+                "utf-8",
+                errors="surrogatepass",
+            )
+        ).hexdigest()
+        cache = await application.container.make_async(CacheManager)
+        lock = cache.lock(
+            f"console:isolation:{digest}",
+            ttl=isolation.ttl,
+        )
+        acquired = False
+        try:
+            async with lock.block_async(0):
+                acquired = True
+                return await self._invoke_handler(
+                    application,
+                    handler,
+                    values,
+                )
+        except CacheLockTimeoutError:
+            if acquired:
+                raise
+            output = application.container.make(ConsoleOutput)
+            output.write(f"Command [{command_path}] is already running.")
+            raise ConsoleExitError(isolation_exit_code) from None
 
     async def _invoke_handler(
         self,
@@ -1116,6 +1325,130 @@ def _handler_target(
         message = "Command handlers must be callable."
         raise CommandRegistrationError(message)
     return handler, False
+
+
+def _command_isolation(
+    *,
+    command_path: str,
+    isolatable: bool,
+    with_application: bool,
+    ttl: float,
+    key: Callable[[Mapping[str, object]], str] | None,
+) -> _CommandIsolation | None:
+    """Validate and retain one Cache-backed command isolation policy.
+
+    Args:
+        command_path: Canonical path shared by aliases of this command.
+        isolatable: Whether callers may request an exclusive run.
+        with_application: Whether Foundation provides Cache services.
+        ttl: Maximum lock lease in seconds.
+        key: Optional identity derived from typed command inputs.
+
+    Returns:
+        The immutable policy, or ``None`` for ordinary commands.
+
+    Raises:
+        CommandRegistrationError: If the policy cannot use Cache safely.
+    """
+    if not isolatable:
+        if key is not None or ttl != _DEFAULT_ISOLATION_TTL:
+            message = "Isolation settings require isolatable=True."
+            raise CommandRegistrationError(message)
+        return None
+    if not with_application:
+        raise CommandRegistrationError(_ISOLATION_REQUIRED_ERROR)
+    if type(ttl) not in (int, float) or not isfinite(ttl) or ttl <= 0:
+        message = "Isolation lock duration must be a finite positive number."
+        raise CommandRegistrationError(message)
+    return _CommandIsolation(command_path, float(ttl), key)
+
+
+def _validate_isolation_parameters(
+    target: Callable[..., object],
+) -> None:
+    """Reserve parser parameter names used for isolation controls.
+
+    Args:
+        target: Handler signature inspected during registration.
+
+    Raises:
+        CommandRegistrationError: If a handler declares an internal name.
+    """
+    reserved = {
+        _ISOLATED_PARAMETER_NAME,
+        _ISOLATION_EXIT_CODE_PARAMETER_NAME,
+    }
+    if reserved.intersection(signature(target).parameters):
+        raise CommandRegistrationError(_ISOLATION_PARAMETERS_ERROR)
+
+
+def _isolation_parser_parameters() -> tuple[
+    tuple[Parameter, Argument | Option],
+    tuple[Parameter, Argument | Option],
+]:
+    """Describe the parser-only lock controls for isolatable commands.
+
+    Returns:
+        An optional isolation flag and its busy exit-status override.
+    """
+    return (
+        (
+            Parameter(
+                _ISOLATED_PARAMETER_NAME,
+                Parameter.KEYWORD_ONLY,
+                default=False,
+                annotation=bool,
+            ),
+            Option(
+                "--isolated",
+                description=(
+                    "Skip execution when the command is already active."
+                ),
+            ),
+        ),
+        (
+            Parameter(
+                _ISOLATION_EXIT_CODE_PARAMETER_NAME,
+                Parameter.KEYWORD_ONLY,
+                default=_DEFAULT_ISOLATION_EXIT_CODE,
+                annotation=int,
+            ),
+            Option(
+                "--isolation-exit-code",
+                description="Set the status when another run owns the lock.",
+            ),
+        ),
+    )
+
+
+def _validate_isolation_exit_code(exit_code: int) -> None:
+    """Require a valid process status for a contended isolation lock.
+
+    Args:
+        exit_code: Status returned when an active command owns the lock.
+
+    Raises:
+        CommandInvocationError: If the status is outside the process range.
+    """
+    if type(exit_code) is not int or not 0 <= exit_code <= (
+        _MAX_ISOLATION_EXIT_CODE
+    ):
+        raise CommandInvocationError(_INVALID_ISOLATION_EXIT_CODE_ERROR)
+
+
+def _validate_isolation_request(isolated: bool, exit_code: int) -> None:
+    """Validate one invocation's lock request and busy status.
+
+    Args:
+        isolated: Whether the invocation requests a Cache lock.
+        exit_code: Status returned when a different run owns the lock.
+
+    Raises:
+        CommandInvocationError: If the status is invalid or unused.
+    """
+    _validate_isolation_exit_code(exit_code)
+    if not isolated and exit_code != _DEFAULT_ISOLATION_EXIT_CODE:
+        raise CommandInvocationError(_ISOLATION_OPTION_ERROR)
 
 
 def _parser_parameters(

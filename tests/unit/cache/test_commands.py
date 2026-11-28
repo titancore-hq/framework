@@ -1,7 +1,7 @@
 """Verify cache command behavior with the shared registration contract.
 """  # fmt: skip
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from typing import cast
 
@@ -29,19 +29,30 @@ class RecordingRegistrar:
         """  # fmt: skip
         self.handlers: dict[str, CommandHandler] = {}
 
-    def register_command(
+    def register_command(  # noqa: PLR0913
         self,
         name: str,
         handler: CommandHandler | type[ConsoleCommand],
         *,
         description: str | None = None,
         with_application: bool = True,
+        isolatable: bool = False,
+        isolation_ttl: float = 3600.0,
+        isolation_key: Callable[[Mapping[str, object]], str] | None = None,
         hidden: bool = False,
         aliases: Sequence[str] = (),
     ) -> None:
         """Retain the command and enforce the shared registrar type.
         """  # fmt: skip
-        _ = description, with_application, hidden, aliases
+        _ = (
+            description,
+            with_application,
+            isolatable,
+            isolation_ttl,
+            isolation_key,
+            hidden,
+            aliases,
+        )
         if isinstance(handler, type):
             raise TypeError(_COMMAND_CLASS_ERROR)
         self.handlers[name] = handler

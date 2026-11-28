@@ -32,6 +32,7 @@ application composition and resource cleanup.
 | Silent nested execution | Implemented | `test_silent_sync_nested_command_hides_output_and_preserves_status` and `test_silent_async_nested_command_hides_failure_output` |
 | Command lifecycle events | Implemented for application-aware commands | `test_command_lifecycle_events_bracket_nested_execution`; standalone commands do not initialize application events |
 | Hidden commands and aliases | Implemented | Production parser and programmatic invocation tests in `tests/integration/console/test_console_lifecycle.py` |
+| Cache-backed isolatable commands | Implemented | Real Cache lock contention, independent keys, failure cleanup, and parser option tests in `tests/integration/console/test_console_lifecycle.py` |
 | Parser-backed command tests | Implemented | `ConsoleTester` delegates to the production parser |
 | Configuration commands | Implemented | `tests/unit/config/test_config_cli.py` |
 | Framework information command | Implemented | `about` reports Titanspan and Python versions without starting an application |
@@ -46,14 +47,14 @@ application composition and resource cleanup.
 | --- | --- |
 | `Console(...)` | Create one command registry and parser adapter |
 | `Console(show_exception_details=False)` | Show only command and exception class unless detailed diagnostics are enabled |
-| `command(name, hidden=False, aliases=(), ...)` | Register a handler, optionally hide it from help, and add hidden aliases |
-| `register_command(name, handler, hidden=False, aliases=(), ...)` | Register a function or command class and optional hidden aliases |
+| `command(name, hidden=False, aliases=(), isolatable=False, ...)` | Register a handler, optionally hide it from help, add hidden aliases, or opt into Cache lock isolation |
+| `register_command(name, handler, hidden=False, aliases=(), isolatable=False, ...)` | Register a function or command class and optional hidden aliases or Cache lock isolation |
 | `add_group(name, ...)` | Create a nested registry sharing command-path state |
 | `discover_commands(group=...)` | Load trusted installed entry points once |
 | `run()` | Parse process arguments and execute one command |
 | `invoke(arguments, stdin=...)` | Run the real parser with captured streams |
-| `execute_async(command_path, values=None, silent=False)` | Run a registered command from Python; silent calls suppress output and retain the status |
-| `execute_sync(command_path, values=None, silent=False)` | Run a nested command from a synchronous handler in the current Application |
+| `execute_async(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a registered command from Python; silent calls suppress output and retain status |
+| `execute_sync(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a nested command from a synchronous handler in the current Application |
 | `output` | Return the configured `ConsoleOutput` implementation |
 | `command_names` | Return registered command paths in sorted order |
 | `Argument(...)`, `Option(...)` | Mark typed parameters as CLI values |
@@ -143,6 +144,17 @@ commands without importing Typer.
 Hidden commands remain executable by their explicit names. Aliases execute
 the same handler and stay out of help output; `command_names` includes every
 registered path, including hidden aliases.
+
+An isolatable command adds `--isolated` and `--isolation-exit-code` parser
+options. Programmatic execution uses `isolated` and
+`isolation_exit_code`. Cache locks are acquired without waiting and released
+after handler completion, failure, or cancellation. Command aliases share the
+primary command's lock. The default lease is 3600 seconds. An optional key
+callback receives only parsed command values; Console hashes its result with
+the command path before asking Cache for a lock.
+The memory Cache backend coordinates only within its process, so applications
+that need exclusion across processes must configure a shared lock-capable
+backend such as Redis.
 
 ## Execution and errors
 

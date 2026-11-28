@@ -108,8 +108,9 @@ with native `db:seed` and `make:seeder` commands.
   trusted MorphTo existence predicates are implemented. MorphTo eager loading
   supports mixed targets and target-specific nested relationships in sync and
   async retrieval and bounded streaming. MorphOne and MorphMany relations
-  support transactional child batches, batch eager loading, nested existence
-  predicates, conditional eager loading, and direct relation aggregates.
+  support transient MorphOne defaults, transactional child batches, batch
+  eager loading, nested existence predicates, conditional eager loading, and
+  direct relation aggregates.
   Model queries can filter by related belongs-to and many-to-many model
   instances.
   Polymorphic many-to-many relations use explicit pivot writes. Sync and async

@@ -980,6 +980,10 @@ through the model lifecycle. `dissociate(child)` clears both child columns in
 memory; save the child normally to persist that change. Dissociation requires
 nullable mapped columns.
 
+`morph_one()` may accept a `default` mapping. When `resolve()` finds no child,
+it returns a transient model filled from that mapping. The default does not
+set polymorphic keys or write a row.
+
 MorphMany relations provide `create_many()` and `save_many()` plus their async
 forms. Each batch uses one transaction on the related model's configured
 connection; a failed child write rolls back the batch.

@@ -88,6 +88,7 @@ class MorphOne[RelatedT]:
         type_column: str,
         foreign_key: str,
         owner_key: str,
+        default: Mapping[str, object] | None = None,
     ) -> None:
         """Store the validated child and mapped relationship attributes.
 
@@ -96,11 +97,13 @@ class MorphOne[RelatedT]:
             type_column: Child-model discriminator attribute.
             foreign_key: Child-model attribute referencing the owner key.
             owner_key: Mapped key attribute on the declaring parent model.
+            default: Optional attributes for a transient missing child.
         """
         self.related_model = related_model
         self.type_column = type_column
         self.foreign_key = foreign_key
         self.owner_key = owner_key
+        self.default_attributes = None if default is None else dict(default)
         self._relationship_name: str | None = None
 
     def __set_name__(self, _owner: type[object], name: str) -> None:
@@ -133,7 +136,7 @@ class MorphOne[RelatedT]:
         if instance is None:
             message = "A polymorphic relation requires a model instance."
             raise AttributeError(message)
-        return MorphOneRelation(
+        relation = MorphOneRelation(
             instance,
             self.related_model,
             type_column=self.type_column,
@@ -141,6 +144,7 @@ class MorphOne[RelatedT]:
             owner_key=self.owner_key,
             relationship_name=self._relationship_name or "",
         )
+        return relation.with_default(self.default_attributes)
 
 
 class MorphMany[RelatedT]:
@@ -588,6 +592,41 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
     Database access occurs only through explicit query and resolution methods.
     """
 
+    _default_attributes: Mapping[str, object] | None = None
+
+    def with_default(
+        self,
+        default_attributes: Mapping[str, object] | None,
+    ) -> Self:
+        """Set transient attributes used when this relation has no child.
+
+        Args:
+            default_attributes: Optional values for a missing child model.
+
+        Returns:
+            This relation with the requested default configuration.
+        """
+        self._default_attributes = (
+            None if default_attributes is None else dict(default_attributes)
+        )
+        return self
+
+    def _default_or_related(
+        self,
+        related: RelatedT | None,
+    ) -> RelatedT | None:
+        """Create the configured transient model only when no row exists.
+
+        Args:
+            related: Persisted child found for this relation, if any.
+
+        Returns:
+            The persisted child or an unsaved configured default.
+        """
+        if related is not None or self._default_attributes is None:
+            return related
+        return self._new_related_model(self._default_attributes)
+
     def resolve(self) -> RelatedT | None:
         """Synchronously load the first matching child.
 
@@ -595,13 +634,13 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
             The related child or ``None`` when no parent key or row exists.
         """
         if getattr(self._parent, self._owner_key) is None:
-            return None
+            return self._default_or_related(None)
         service = DB.resolve_service()
         alias, key = self._association_values(service)
         cached, result = self._cached_eager_result(service, alias, key)
         if cached:
-            return cast("RelatedT | None", result)
-        return self.query().first()
+            return self._default_or_related(cast("RelatedT | None", result))
+        return self._default_or_related(self.query().first())
 
     async def resolve_async(self) -> RelatedT | None:
         """Asynchronously load the first matching child.
@@ -610,13 +649,13 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
             The related child or ``None`` when no parent key or row exists.
         """
         if getattr(self._parent, self._owner_key) is None:
-            return None
+            return self._default_or_related(None)
         service = DB.resolve_service()
         alias, key = self._association_values(service)
         cached, result = self._cached_eager_result(service, alias, key)
         if cached:
-            return cast("RelatedT | None", result)
-        return await self.query().first_async()
+            return self._default_or_related(cast("RelatedT | None", result))
+        return self._default_or_related(await self.query().first_async())
 
     def remember_eager_results(
         self,
@@ -827,6 +866,7 @@ def morph_one[RelatedT](
     type_column: str,
     foreign_key: str,
     owner_key: str = "id",
+    default: Mapping[str, object] | None = None,
 ) -> MorphOne[RelatedT]:
     """Declare an explicit one-to-one relation to a polymorphic child.
 
@@ -835,6 +875,7 @@ def morph_one[RelatedT](
         type_column: Child-model discriminator attribute.
         foreign_key: Child-model key attribute referencing the owner.
         owner_key: Mapped parent attribute selected by that key.
+        default: Optional mass-assignable values for a missing child.
 
     Returns:
         A descriptor exposing explicit query, resolve, create, and save APIs.
@@ -849,7 +890,13 @@ def morph_one[RelatedT](
         foreign_key,
         owner_key,
     )
-    return MorphOne(related_model, type_column, foreign_key, owner_key)
+    return MorphOne(
+        related_model,
+        type_column,
+        foreign_key,
+        owner_key,
+        default=default,
+    )
 
 
 def morph_many[RelatedT](

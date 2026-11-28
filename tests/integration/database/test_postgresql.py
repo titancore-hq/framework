@@ -236,6 +236,7 @@ class PostgreSQLMorphOwner(Model):
         PostgreSQLMorphChild,
         type_column="subject_type",
         foreign_key="subject_id",
+        default={"body": "Guest"},
     )
 
 
@@ -781,6 +782,16 @@ async def test_postgresql_morph_one_and_many_persist_and_resolve(
             another_owner = await PostgreSQLMorphOwner.create_async(
                 {"label": "another owner"},
             )
+            default_owner = await PostgreSQLMorphOwner.create_async(
+                {"label": "default owner"},
+            )
+            default_child = await default_owner.featured_child.resolve_async()
+            assert default_child is not None
+            assert default_child.body == "Guest"
+            assert not default_child.exists
+            assert default_child.subject_type is None
+            assert default_child.subject_id is None
+            assert await DB.table("postgres_morph_children").count_async() == 0
 
             child = await owner.children.create_async(
                 {

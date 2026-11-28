@@ -201,6 +201,24 @@ class _MorphPostReference(Model):
     post: Mapped[_MorphPost] = relationship()
 
 
+class _MorphPostWithDefault(Model):
+    """Represent a parent whose missing one-to-one child has a default.
+
+    The default remains transient until the relation explicitly creates a row.
+    """
+
+    table = "database_morph_one_many_default_posts"
+    fillable = ("title",)
+
+    title: Mapped[str]
+    featured_comment: ClassVar[MorphOne[_MorphComment]] = morph_one(
+        _MorphComment,
+        type_column="commentable_type",
+        foreign_key="commentable_id",
+        default={"body": "Guest comment"},
+    )
+
+
 @pytest.fixture
 def application(tmp_path: Path) -> Application:
     """Create an isolated app with a trusted parent-type map.
@@ -224,6 +242,7 @@ def application(tmp_path: Path) -> Application:
                 },
                 "morph_map": {
                     "post": _MorphPost,
+                    "post_default": _MorphPostWithDefault,
                     "video": _MorphVideo,
                 },
             },
@@ -295,6 +314,61 @@ async def test_morph_many_and_one_query_and_persist_associations(
         post.comments.dissociate(first)
         await first.save_async()
         assert await post.featured_comment.resolve_async() is None
+
+
+async def test_morph_one_returns_transient_default_models(
+    application: Application,
+) -> None:
+    """Return configured defaults without persisting or associating them.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPostWithDefault.create_async({"title": "Post"})
+        default = await post.featured_comment.resolve_async()
+        assert default is not None
+        assert default.body == "Guest comment"
+        assert not default.exists
+        assert default.commentable_type is None
+        assert default.commentable_id is None
+        assert (
+            await DB.table("database_morph_one_many_comments").count_async()
+            == 0
+        )
+
+        created = await post.featured_comment.create_async({"body": "Saved"})
+        resolved = await post.featured_comment.resolve_async()
+        assert resolved is not None
+        assert resolved.id == created.id
+        assert resolved.body == "Saved"
+
+        sync_post = await _MorphPostWithDefault.create_async(
+            {"title": "Sync post"},
+        )
+        sync_default = await anyio.to_thread.run_sync(
+            _resolve_sync_default_morph_one,
+            sync_post.id,
+        )
+        assert sync_default == ("Guest comment", False)
+
+
+def _resolve_sync_default_morph_one(
+    post_id: int,
+) -> tuple[str, bool]:
+    """Resolve a transient default using synchronous model APIs.
+
+    Args:
+        post_id: Persisted parent used by the worker-thread query.
+
+    Returns:
+        Default body and persistence state.
+    """
+    post = _MorphPostWithDefault.query().where("id", post_id).first_or_fail()
+    default = post.featured_comment.resolve()
+    assert default is not None
+    return default.body, default.exists
 
 
 async def test_morph_many_create_and_save_batches_are_atomic(
@@ -1220,6 +1294,11 @@ async def _create_schema() -> None:
     await DB.statement_async(
         "CREATE TABLE database_morph_one_many_posts ("
         "id INTEGER PRIMARY KEY, title TEXT NOT NULL, public_key INTEGER, "
+        "created_at TIMESTAMP, updated_at TIMESTAMP)"
+    )
+    await DB.statement_async(
+        "CREATE TABLE database_morph_one_many_default_posts ("
+        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
         "created_at TIMESTAMP, updated_at TIMESTAMP)"
     )
     await DB.statement_async(

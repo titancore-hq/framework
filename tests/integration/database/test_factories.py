@@ -48,6 +48,10 @@ _EXPECTED_FACTORY_PARENT_COUNT = 2
 _EXPECTED_FACTORY_PIVOT_COUNT = 3
 _EXPECTED_SYNC_FACTORY_PARENT_COUNT = 3
 _EXPECTED_SYNC_FACTORY_PIVOT_COUNT = 4
+_EXPECTED_COLLECTION_RECYCLED_PARENT_COUNT = 2
+_EXPECTED_COLLECTION_RECYCLED_PIVOT_COUNT = 4
+_EXPECTED_SYNC_COLLECTION_RECYCLED_PARENT_COUNT = 3
+_EXPECTED_SYNC_COLLECTION_RECYCLED_PIVOT_COUNT = 6
 _SYNC_BATCH_COUNT = 2
 _ROLLBACK_MESSAGE = "factory rollback"
 
@@ -433,6 +437,54 @@ async def test_factory_builds_persists_and_recycles_related_models(
             ).make()
 
 
+async def test_factory_builds_fresh_belongs_to_model_graph(
+    application: Application,
+) -> None:
+    """Build and persist a fresh scalar relationship as one factory graph.
+
+    Args:
+        application: Application with an isolated SQLite database.
+    """
+    async with application:
+        async with Schema.create("factory_parents") as table:
+            table.id()
+            table.string("name", length=120)
+            table.timestamps()
+        async with Schema.create("factory_children") as table:
+            table.id()
+            table.foreign_id("parent_id").references("factory_parents")
+            table.string("label", length=120)
+            table.timestamps()
+
+        parent_ids: list[int] = []
+        child_ids: list[int] = []
+        parent_factory = FactoryParent.factory().after_creating(
+            lambda parent: parent_ids.append(parent.id),
+        )
+        child_factory = (
+            FactoryChild.factory()
+            .after_creating(lambda child: child_ids.append(child.id))
+            .relationship("parent", parent_factory)
+        )
+
+        transient = child_factory.make()
+        assert not transient.exists
+        assert not transient.parent.exists
+        assert parent_ids == []
+        assert child_ids == []
+        assert await DB.table("factory_parents").count_async() == 0
+        assert await DB.table("factory_children").count_async() == 0
+
+        created = await child_factory.create_async()
+        assert created.exists
+        assert created.parent.exists
+        assert created.parent_id == created.parent.id
+        assert parent_ids == [created.parent.id]
+        assert child_ids == [created.id]
+        assert await DB.table("factory_parents").count_async() == 1
+        assert await DB.table("factory_children").count_async() == 1
+
+
 async def test_factory_builds_and_recycles_many_to_many_models(
     application: Application,
 ) -> None:
@@ -524,6 +576,140 @@ async def test_factory_builds_and_recycles_many_to_many_models(
         )
         assert await DB.table("factory_parent_tags").count_async() == (
             _EXPECTED_SYNC_FACTORY_PIVOT_COUNT
+        )
+
+
+async def test_factory_recycles_many_to_many_model_sequences(
+    application: Application,
+) -> None:
+    """Reuse persisted model sequences in sync and async factory graphs.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        async with Schema.create("factory_parents") as table:
+            table.id()
+            table.string("name", length=120)
+            table.timestamps()
+        async with Schema.create("factory_tags") as table:
+            table.id()
+            table.string("name", length=120).unique()
+            table.timestamps()
+        await DB.statement_async(
+            "CREATE TABLE factory_parent_tags ("
+            "parent_id INTEGER NOT NULL REFERENCES factory_parents(id), "
+            "tag_id INTEGER NOT NULL REFERENCES factory_tags(id), "
+            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+            "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+            "PRIMARY KEY(parent_id, tag_id))"
+        )
+
+        tag_factory = FactoryTag.factory().state(
+            {"name": lambda index: f"Tag {index}"},
+        )
+        created_parent = (
+            await FactoryParent.factory()
+            .relationship(
+                "tags",
+                tag_factory,
+                count=_EXPECTED_FACTORY_TAG_COUNT,
+            )
+            .create_async()
+        )
+        recycled_tags = tuple(created_parent.tags)
+        expected_recycled_tag_ids = sorted(tag.id for tag in recycled_tags)
+
+        with pytest.raises(DatabaseFactoryError, match="persisted model"):
+            FactoryParent.factory().relationship(
+                "tags",
+                (*recycled_tags, FactoryTag.factory().make()),
+            )
+        with pytest.raises(DatabaseFactoryError, match="compatible mapped"):
+            FactoryParent.factory().relationship("tags", (created_parent,))
+        with pytest.raises(DatabaseFactoryError, match="count must match"):
+            FactoryParent.factory().relationship(
+                "tags",
+                recycled_tags,
+                count=1,
+            )
+        with pytest.raises(
+            DatabaseFactoryError,
+            match="requires a collection relationship",
+        ):
+            FactoryChild.factory().relationship("parent", (created_parent,))
+
+        recycled_collection_factory = FactoryParent.factory().relationship(
+            "tags",
+            recycled_tags,
+        )
+        transient_parent = recycled_collection_factory.make()
+        assert not transient_parent.exists
+        assert [tag.id for tag in transient_parent.tags] == (
+            [tag.id for tag in recycled_tags]
+        )
+        assert await DB.table("factory_parent_tags").count_async() == (
+            _EXPECTED_FACTORY_TAG_COUNT
+        )
+
+        collection_parent = await recycled_collection_factory.create_async()
+        assert collection_parent.exists
+        assert [tag.id for tag in collection_parent.tags] == (
+            [tag.id for tag in recycled_tags]
+        )
+        persisted_pivots = await (
+            DB.table("factory_parent_tags")
+            .select("tag_id")
+            .where("parent_id", collection_parent.id)
+            .order_by("tag_id")
+            .get_async()
+        )
+        assert persisted_pivots == [
+            {"tag_id": identifier} for identifier in expected_recycled_tag_ids
+        ]
+        assert await DB.table("factory_parents").count_async() == (
+            _EXPECTED_COLLECTION_RECYCLED_PARENT_COUNT
+        )
+        assert await DB.table("factory_tags").count_async() == (
+            _EXPECTED_FACTORY_TAG_COUNT
+        )
+        assert await DB.table("factory_parent_tags").count_async() == (
+            _EXPECTED_COLLECTION_RECYCLED_PIVOT_COUNT
+        )
+
+        def create_sync_recycled_collection_parent() -> FactoryParent:
+            """Persist a parent that reuses loaded tags synchronously.
+
+            The synchronous Database session runs in an AnyIO worker thread.
+            """
+            return (
+                FactoryParent.factory()
+                .relationship("tags", recycled_tags, count=len(recycled_tags))
+                .create()
+            )
+
+        sync_parent = await anyio.to_thread.run_sync(
+            create_sync_recycled_collection_parent,
+        )
+        assert sync_parent.exists
+        assert [tag.id for tag in sync_parent.tags] == [
+            tag.id for tag in recycled_tags
+        ]
+        persisted_sync_pivots = await (
+            DB.table("factory_parent_tags")
+            .select("tag_id")
+            .where("parent_id", sync_parent.id)
+            .order_by("tag_id")
+            .get_async()
+        )
+        assert persisted_sync_pivots == [
+            {"tag_id": identifier} for identifier in expected_recycled_tag_ids
+        ]
+        assert await DB.table("factory_parents").count_async() == (
+            _EXPECTED_SYNC_COLLECTION_RECYCLED_PARENT_COUNT
+        )
+        assert await DB.table("factory_parent_tags").count_async() == (
+            _EXPECTED_SYNC_COLLECTION_RECYCLED_PIVOT_COUNT
         )
 
 

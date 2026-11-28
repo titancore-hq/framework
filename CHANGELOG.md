@@ -24,7 +24,8 @@ public release.
   transactions, synchronous operations, and Number utilities.
 - Add schema and table inspection, guarded cleanup, fresh migrations, and
   model and migration generators to Database Console. Compose related model
-  factories through mapped relationships and recycle existing model values.
+  factories through mapped relationships and recycle persisted models or
+  sequences into many-to-many relations.
 - Expose deterministic factory attribute resolution without model construction
   or database access.
 - Add `model:show` to inspect mapped columns and relationships without opening

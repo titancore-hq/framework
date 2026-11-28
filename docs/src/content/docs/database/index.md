@@ -512,13 +512,32 @@ attributes = (
 Use `relationship()` to assign a related factory. The mapped relationship
 determines whether the result is a single object or a collection. Supply
 `count` for factory-built collections. A persisted model can be recycled for
-a single-valued relation or as one entry in a writable many-to-many relation;
-collection recycling requires `count=1`. Recycled models are reused and are
-not copied or created again. Nested factory graphs remain transient until the
-root factory persists them through SQLAlchemy's Unit of Work and relationship
-cascade. Related `after_creating()` callbacks run only after the owning
-transaction commits. Direct secondary relationships use their table defaults
-for pivot columns that the factory does not set.
+a single-valued relation or as one entry in a writable many-to-many relation.
+Pass a sequence of persisted models to reuse several collection members. Its
+length determines the collection size, and an explicit `count` must match it.
+Recycled models are reused and are not copied or created again. Nested factory
+graphs remain transient until the root factory persists them through
+SQLAlchemy's Unit of Work and relationship cascade. Related
+`after_creating()` callbacks run only after the owning transaction commits.
+Direct secondary relationships use their table defaults for pivot columns
+that the factory does not set.
+
+Inside an active application context, load persisted tags and recycle both
+into a new post:
+
+```python
+from app.models import Post, Tag
+
+
+async def create_post_with_existing_tags() -> Post:
+    """Create a post that reuses two persisted tags."""
+    first_tag = await Tag.query().where("id", 1).first_or_fail_async()
+    second_tag = await Tag.query().where("id", 2).first_or_fail_async()
+    return await Post.factory().relationship(
+        "tags",
+        (first_tag, second_tag),
+    ).create_async()
+```
 
 Map an association object when pivot rows need application attributes. Its
 factory can build a related target as another nested relationship:

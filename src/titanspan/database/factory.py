@@ -7,7 +7,7 @@ their Unit of Work and transaction.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, TypeGuard, cast
 
@@ -86,6 +86,12 @@ _FACTORY_RELATIONSHIP_ERROR = (
 )
 _FACTORY_RELATIONSHIP_COUNT_ERROR = (
     "Scalar or recycled factory relationships require a count of one."
+)
+_FACTORY_RELATIONSHIP_SEQUENCE_COUNT_ERROR = (
+    "A recycled relationship count must match its supplied collection."
+)
+_FACTORY_RELATIONSHIP_SEQUENCE_CARDINALITY_ERROR = (
+    "A recycled model sequence requires a collection relationship."
 )
 _FACTORY_RECYCLED_MODEL_ERROR = (
     "A recycled factory relationship requires a persisted model."
@@ -244,55 +250,77 @@ class ModelFactory[ModelT: _FactoryModel]:
     def relationship[RelatedT: _FactoryModel](
         self,
         name: str,
-        related: ModelFactory[RelatedT] | RelatedT,
+        related: ModelFactory[RelatedT] | RelatedT | Sequence[RelatedT],
         *,
-        count: int = 1,
+        count: int | None = None,
     ) -> ModelFactory[ModelT]:
         """Build one mapped related value or a collection of related models.
 
         A related factory creates fresh models for each parent. A persisted
-        model can be supplied for a single-valued relation or one writable
-        many-to-many collection entry.
+        model can be supplied for a single-valued relation. A sequence of
+        persisted models can populate a writable many-to-many relation.
 
         Args:
             name: Mapped relationship on this factory's model.
-            related: Related-model factory or an existing mapped model.
-            count: Number of models for a collection relationship.
+            related: Related factory, mapped model, or persisted model sequence.
+            count: Number of factory-built related models. A recycled
+                sequence supplies its own collection length.
 
         Returns:
             A new factory with the related graph attached during ``make``.
 
         Raises:
-            DatabaseFactoryError: If the relationship or related type is
-                invalid, or the count conflicts with its mapped cardinality.
+            DatabaseFactoryError: If the relationship, related type, or count
+                conflicts with its mapped cardinality.
         """
-        _validate_count(count)
+        if count is not None:
+            _validate_count(count)
         mapped_relationship = _resolve_mapped_relationship(
             self._model_class,
             name,
         )
-        if not mapped_relationship.uselist and count != 1:
+        if not mapped_relationship.uselist and count not in (None, 1):
             raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_COUNT_ERROR)
         if isinstance(related, ModelFactory):
             relationship = self._factory_relationship(
                 name,
                 mapped_relationship,
                 related,
-                count,
+                1 if count is None else count,
             )
-        else:
-            if mapped_relationship.uselist and count != 1:
+        elif isinstance(related, mapped_relationship.mapper.class_):
+            if mapped_relationship.uselist and count not in (None, 1):
                 raise DatabaseFactoryError(
                     _FACTORY_RELATIONSHIP_COUNT_ERROR,
                 )
-            if not isinstance(related, mapped_relationship.mapper.class_):
-                raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
             relationship = _recycled_relationship(
                 self._model_class,
                 name,
                 mapped_relationship,
-                related,
+                cast("_FactoryModel", related),
             )
+        elif isinstance(related, Sequence):
+            related_models = tuple(related)
+            if not mapped_relationship.uselist:
+                raise DatabaseFactoryError(
+                    _FACTORY_RELATIONSHIP_SEQUENCE_CARDINALITY_ERROR,
+                )
+            if count is not None and count != len(related_models):
+                raise DatabaseFactoryError(
+                    _FACTORY_RELATIONSHIP_SEQUENCE_COUNT_ERROR,
+                )
+            if not all(
+                isinstance(model, mapped_relationship.mapper.class_)
+                for model in related_models
+            ):
+                raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+            relationship = _recycled_collection_relationship(
+                name,
+                mapped_relationship,
+                cast("Sequence[_FactoryModel]", related_models),
+            )
+        else:
+            raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
         return self._copy(
             replace(
                 self._options,
@@ -759,7 +787,7 @@ def _recycled_relationship(
         return _recycled_collection_relationship(
             name,
             mapped_relationship,
-            related,
+            (related,),
         )
     related_type = type(related)
     owner_mapper = sa_inspect(owner_type)
@@ -830,14 +858,14 @@ def _recycled_relationship(
 def _recycled_collection_relationship(
     name: str,
     mapped_relationship: RelationshipProperty[object],
-    related: _FactoryModel,
+    related_models: Sequence[_FactoryModel],
 ) -> _FactoryRelationship:
-    """Build safe behavior for one reused many-to-many collection member.
+    """Build safe behavior for reused many-to-many collection members.
 
     Args:
         name: Relationship attribute name on the owner model.
         mapped_relationship: SQLAlchemy's mapped relationship property.
-        related: Persisted related model selected by the caller.
+        related_models: Persisted related models selected by the caller.
 
     Returns:
         Construction behavior for the existing collection member.
@@ -850,23 +878,24 @@ def _recycled_collection_relationship(
         or mapped_relationship.viewonly
     ):
         raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+    if not all(related.exists for related in related_models):
+        raise DatabaseFactoryError(_FACTORY_RECYCLED_MODEL_ERROR)
 
     def make_related(index: int) -> _FactoryModel:
-        """Reuse the selected model without copying or constructing it.
+        """Reuse persisted collection members without constructing models.
 
         Args:
-            index: Unused factory item index.
+            index: Deterministic index within a repeated parent factory.
 
         Returns:
-            The existing model selected by the caller.
+            One selected related model, repeated for each generated parent.
         """
-        del index
-        return related
+        return related_models[index % len(related_models)]
 
     return _FactoryRelationship(
         name=name,
         collection=True,
-        count=1,
+        count=len(related_models),
         recycled=True,
         populate_foreign_keys=None,
         make_related=make_related,

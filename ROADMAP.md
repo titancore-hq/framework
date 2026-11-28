@@ -46,8 +46,9 @@ transaction callbacks. Query-backed assertions reuse the existing Testing
 lifecycle. Native Query Builder upserts use SQLAlchemy's SQLite and PostgreSQL
 conflict statements with live integration coverage. Factories build nested
 association objects and recycle persisted models into writable many-to-many
-collections. Broader advanced relationships, scoped or automatic binding,
-and model URL generation remain in progress. Seeders support sync and async
+collections, including supplied model sequences. Broader relationship-factory
+coverage, scoped or automatic binding, and model URL generation remain in
+progress. Seeders support sync and async
 execution through Container-owned instances and Database transactions
 with native `db:seed` and `make:seeder` commands.
 
@@ -107,7 +108,7 @@ with native `db:seed` and `make:seeder` commands.
   trusted MorphTo existence predicates are implemented.
   Polymorphic many-to-many relations use explicit pivot writes. Sync and async
   Database test transactions provide rollback isolation. Factory support
-  includes nested association objects and recycled many-to-many members;
+  includes nested association objects and recycled many-to-many collections;
   broader relationship-factory coverage remains in progress.
 - Structured concurrency, CPU parallelism, and bounded streaming pipelines.
 

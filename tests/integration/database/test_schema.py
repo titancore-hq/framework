@@ -117,6 +117,27 @@ async def test_async_schema_view_and_table_descriptions(
             await Schema.describe_table_async("missing_rows")
 
 
+async def test_table_comments_fail_explicitly_on_unsupported_sqlite(
+    application: Application,
+) -> None:
+    """Reject table comments when SQLite cannot apply the DDL operation.
+
+    Args:
+        application: Isolated application fixture.
+    """
+    async with application:
+        table = Schema.create("unsupported_table_comments")
+        table.id()
+        table.comment("Unsupported comment")
+        with pytest.raises(
+            DatabaseSchemaError,
+            match="does not support table comments",
+        ):
+            await table.apply_async()
+
+        assert not await Schema.has_table_async("unsupported_table_comments")
+
+
 async def test_drop_all_tables_respects_foreign_key_order(
     application: Application,
 ) -> None:

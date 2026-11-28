@@ -1230,12 +1230,18 @@ async def create_user_schema() -> None:
         table.string("email", length=320).unique()
         table.boolean("active").default(True)
         table.timestamps()
+        table.comment("Application user accounts.")
 ```
 
 The current schema API creates, alters, and drops tables; defines common
 columns and constraints; and inspects tables, views, columns, indexes, and
 foreign keys through SQLAlchemy. SQLite alterations use Alembic batch
 operations.
+Use `Blueprint.comment()` when creating or altering a table, and
+`Blueprint.drop_comment()` to remove its comment. Table comments require a
+dialect that advertises comment DDL support; unsupported table comment changes
+raise `DatabaseSchemaError`. Column comments are applied by SQLAlchemy on
+supporting dialects.
 Dialect-specific operations fail explicitly when the selected backend cannot
 provide them.
 

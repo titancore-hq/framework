@@ -58,6 +58,8 @@ public release.
   ModelCollection members without changing model-class defaults.
 - Preserve model-specific operations across ModelCollection subsets, ordering,
   partitioning, and chunk groups.
+- Set, update, and remove table comments through Schema blueprints on supported
+  database dialects.
 - Recycle persisted models into writable many-to-many factory relations and
   build nested mapped association objects through factories.
 - Add `with_where_has()` to filter parent models and eager-load matching rows

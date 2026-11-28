@@ -18,6 +18,7 @@ from tests.integration.database.postgresql_support import (
 )
 
 from titanspan.database import (
+    DatabaseSchemaError,
     DatabaseServiceProvider,
     DatabaseTransactionError,
     MigrationManager,
@@ -46,6 +47,9 @@ _EXPECTED_UPSERTED_SCORE = 2
 _EXPECTED_INCREMENT_VALUES = [1, 2]
 _UNKNOWN_ROWCOUNT = -1
 _ROLLBACK_MARKER = "rollback marker"
+_TABLE_COMMENT_NAME = "postgres_schema_comments"
+_INITIAL_TABLE_COMMENT = "Stores the initial table description."
+_UPDATED_TABLE_COMMENT = "Stores the revised table description."
 _POSTGRESQL_MORPH_TAGGABLES = Table(
     "postgres_morph_taggables",
     Model.metadata,
@@ -295,6 +299,72 @@ def application(tmp_path: Path) -> Application:
         },
         service_providers=(DatabaseServiceProvider(),),
     )
+
+
+async def test_postgresql_table_comments_support_sync_and_async_changes(
+    application: Application,
+) -> None:
+    """Create, replace, and remove comments through the Schema API.
+
+    Args:
+        application: Isolated application fixture for PostgreSQL.
+    """
+    async with application:
+        with pytest.raises(DatabaseSchemaError, match="creating or altering"):
+            Schema.drop(_TABLE_COMMENT_NAME).comment("invalid")
+        with pytest.raises(DatabaseSchemaError, match="while altering"):
+            Schema.create(_TABLE_COMMENT_NAME).drop_comment()
+        async with Schema.drop_if_exists(_TABLE_COMMENT_NAME):
+            pass
+
+        try:
+
+            def create_table() -> None:
+                """Create a commented table through sync DDL.
+
+                Returns:
+                    None.
+                """
+                with Schema.create(_TABLE_COMMENT_NAME) as table:
+                    table.id()
+                    table.comment(_INITIAL_TABLE_COMMENT)
+
+            await anyio.to_thread.run_sync(create_table)
+            initial = await DB.execute_async(
+                "SELECT obj_description(CAST(:table_name AS regclass)) "
+                "AS table_comment",
+                {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
+            )
+            assert initial.rows[0]["table_comment"] == (_INITIAL_TABLE_COMMENT)
+
+            async with Schema.alter(_TABLE_COMMENT_NAME) as table:
+                table.comment(_UPDATED_TABLE_COMMENT)
+            updated = await DB.execute_async(
+                "SELECT obj_description(CAST(:table_name AS regclass)) "
+                "AS table_comment",
+                {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
+            )
+            assert updated.rows[0]["table_comment"] == (_UPDATED_TABLE_COMMENT)
+
+            def remove_table_comment() -> None:
+                """Remove the table comment through sync DDL.
+
+                Returns:
+                    None.
+                """
+                with Schema.alter(_TABLE_COMMENT_NAME) as table:
+                    table.drop_comment()
+
+            await anyio.to_thread.run_sync(remove_table_comment)
+            removed = await DB.execute_async(
+                "SELECT obj_description(CAST(:table_name AS regclass)) "
+                "AS table_comment",
+                {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
+            )
+            assert removed.rows[0]["table_comment"] is None
+        finally:
+            async with Schema.drop_if_exists(_TABLE_COMMENT_NAME):
+                pass
 
 
 async def test_postgresql_transactions_and_concurrent_sessions(

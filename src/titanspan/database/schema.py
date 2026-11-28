@@ -141,6 +141,9 @@ _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
 _SCHEMA_PARTS = 2
 _DEFAULT_INDEX_PREFIX = "ix"
 _TABLE_DESCRIPTION_NOT_FOUND = "The selected database table does not exist."
+_TABLE_COMMENT_UNSUPPORTED = (
+    "The selected database dialect does not support table comments."
+)
 _MIGRATION_OPERATIONS: ContextVar[Operations | None] = ContextVar(
     "titanspan_database_migration_operations",
     default=None,
@@ -875,6 +878,50 @@ class Blueprint:
         self._drop_constraints: list[tuple[str, str]] = []
         self._rename_columns: list[tuple[str, str]] = []
         self._alterations: list[_Alteration] = []
+        self._table_comment: str | None = None
+        self._drop_table_comment = False
+
+    def comment(self, value: str) -> Blueprint:
+        """Set a table comment during creation or alteration.
+
+        Args:
+            value: Comment text authored by the application developer.
+
+        Returns:
+            This blueprint.
+
+        Raises:
+            DatabaseSchemaError: If this operation cannot set a comment.
+        """
+        if self._operation not in (
+            "create",
+            "create_if_missing",
+            "alter",
+        ):
+            message = (
+                "Table comments can only be set when creating or altering."
+            )
+            raise DatabaseSchemaError(message)
+        self._table_comment = value
+        self._drop_table_comment = False
+        return self
+
+    def drop_comment(self) -> Blueprint:
+        """Remove a table comment while altering the table.
+
+        Returns:
+            This blueprint.
+
+        Raises:
+            DatabaseSchemaError: If comments cannot be removed by this
+                operation.
+        """
+        if self._operation != "alter":
+            message = "Table comments can only be removed while altering."
+            raise DatabaseSchemaError(message)
+        self._table_comment = None
+        self._drop_table_comment = True
+        return self
 
     def __enter__(self) -> Blueprint:
         """Return the builder for synchronous schema declarations.
@@ -1518,6 +1565,7 @@ class Blueprint:
                 unique=unique,
                 schema=self._schema,
             )
+        self._apply_table_comment(operations)
 
     def _apply_alter(self, operations: Operations) -> None:
         """Apply declared column and index changes to an existing table.
@@ -1574,6 +1622,32 @@ class Blueprint:
                 self._table_name,
                 list(column_names),
                 unique=unique,
+                schema=self._schema,
+            )
+        self._apply_table_comment(operations)
+
+    def _apply_table_comment(self, operations: Operations) -> None:
+        """Apply comment changes through Alembic's dialect-aware API.
+
+        Args:
+            operations: Alembic operations bound to the owned SQL connection.
+
+        Raises:
+            DatabaseSchemaError: If the dialect does not support comments.
+        """
+        if not (self._table_comment is not None or self._drop_table_comment):
+            return
+        if operations.get_bind().dialect.supports_comments is not True:
+            raise DatabaseSchemaError(_TABLE_COMMENT_UNSUPPORTED)
+        if self._table_comment is not None:
+            operations.create_table_comment(
+                self._table_name,
+                self._table_comment,
+                schema=self._schema,
+            )
+        elif self._drop_table_comment:
+            operations.drop_table_comment(
+                self._table_name,
                 schema=self._schema,
             )
 

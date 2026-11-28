@@ -52,7 +52,8 @@ public release.
 - Batch eager loading for direct MorphTo relationships during sync and async
   retrieval and bounded streaming.
 - Filter MorphTo relationships with sync and async existence predicates over
-  explicit trusted target types and per-type query constraints.
+  explicit trusted target types, per-type query constraints, and mapped-column
+  comparisons.
 - Refresh ModelCollection members in place through their sync or async model
   lifecycle APIs.
 - Convert ModelCollection members into an ownership-checked ORM query.

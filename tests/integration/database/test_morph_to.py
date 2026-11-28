@@ -625,6 +625,69 @@ async def test_morph_to_existence_queries_use_trusted_target_types(
             "Orphaned asset",
         }
 
+        column_matches = (
+            await _MorphedAsset.query()
+            .where_morph_relation(
+                "imageable",
+                None,
+                "title",
+                "Published",
+            )
+            .get_async()
+        )
+        column_missing = (
+            await _MorphedAsset.query()
+            .where_morph_doesnt_have_relation(
+                "imageable",
+                None,
+                "title",
+                "Published",
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in column_matches} == {
+            "Post asset",
+            "Video asset",
+        }
+        assert {asset.title for asset in column_missing} == {
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        or_column_matches = await (
+            _MorphedAsset.query()
+            .where("title", "Orphaned asset")
+            .or_where_morph_relation(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+                "title",
+                "=",
+                "Published",
+            )
+            .get_async()
+        )
+        or_column_missing = await (
+            _MorphedAsset.query()
+            .where("title", "Video asset")
+            .or_where_morph_doesnt_have_relation(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+                "title",
+                "Published",
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in or_column_matches} == {
+            "Post asset",
+            "Video asset",
+            "Orphaned asset",
+        }
+        assert {asset.title for asset in or_column_missing} == {
+            "Video asset",
+            "Unassociated",
+            "Orphaned asset",
+        }
+
         disjunction = await (
             _MorphedAsset.query()
             .where("title", "Unassociated")

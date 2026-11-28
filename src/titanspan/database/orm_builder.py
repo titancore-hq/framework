@@ -727,6 +727,126 @@ class ModelQueryBuilder[ModelT]:
             constraint,
         )
 
+    def where_morph_relation(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        column_name: str,
+        operator_or_value: object,
+        value: object = _MISSING,
+    ) -> Self:
+        """Filter declared morph targets by one mapped column comparison.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            column_name: Mapped target column to compare.
+            operator_or_value: Equality value or comparison operator.
+            value: Comparison value when an operator is supplied.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        constraint = self._morph_column_constraint(
+            column_name,
+            operator_or_value,
+            value,
+        )
+        return self.where_has_morph(relationship, target_types, constraint)
+
+    def or_where_morph_relation(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        column_name: str,
+        operator_or_value: object,
+        value: object = _MISSING,
+    ) -> Self:
+        """Add an OR filter for one mapped polymorphic target column.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            column_name: Mapped target column to compare.
+            operator_or_value: Equality value or comparison operator.
+            value: Comparison value when an operator is supplied.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        constraint = self._morph_column_constraint(
+            column_name,
+            operator_or_value,
+            value,
+        )
+        return self.or_where_has_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
+    def where_morph_doesnt_have_relation(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        column_name: str,
+        operator_or_value: object,
+        value: object = _MISSING,
+    ) -> Self:
+        """Exclude sources with matching target-column values.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            column_name: Mapped target column to compare.
+            operator_or_value: Equality value or comparison operator.
+            value: Comparison value when an operator is supplied.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        constraint = self._morph_column_constraint(
+            column_name,
+            operator_or_value,
+            value,
+        )
+        return self.where_doesnt_have_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
+    def or_where_morph_doesnt_have_relation(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        column_name: str,
+        operator_or_value: object,
+        value: object = _MISSING,
+    ) -> Self:
+        """Add an OR exclusion for matching target-column values.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            column_name: Mapped target column to compare.
+            operator_or_value: Equality value or comparison operator.
+            value: Comparison value when an operator is supplied.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        constraint = self._morph_column_constraint(
+            column_name,
+            operator_or_value,
+            value,
+        )
+        return self.or_where_doesnt_have_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
     def where_relation(
         self,
         relationship: str,
@@ -2502,6 +2622,43 @@ class ModelQueryBuilder[ModelT]:
 
         combined = or_(*predicates)
         return not_(combined) if missing else combined
+
+    def _morph_column_constraint(
+        self,
+        column_name: str,
+        operator_or_value: object,
+        value: object,
+    ) -> Callable[[ModelQueryBuilder[object], type[object]], object]:
+        """Build a type-agnostic mapped-column constraint for MorphTo.
+
+        Args:
+            column_name: Mapped target column to compare.
+            operator_or_value: Equality value or comparison operator.
+            value: Comparison value or the internal missing sentinel.
+
+        Returns:
+            A callback that applies the same mapped-column comparison to each
+            declared target query.
+        """
+
+        def apply_constraint(
+            query: ModelQueryBuilder[object],
+            _target_type: type[object],
+        ) -> object:
+            """Apply a mapped-column comparison to one target query.
+
+            Args:
+                query: Per-type model query receiving the comparison.
+                _target_type: Declared type provided by the MorphTo predicate.
+
+            Returns:
+                The mutated target query.
+            """
+            if value is _MISSING:
+                return query.where(column_name, operator_or_value)
+            return query.where(column_name, operator_or_value, value)
+
+        return apply_constraint
 
     def _loader_option(self, path: str) -> ExecutableOption:
         """Build a nested SQLAlchemy select-in loading option.

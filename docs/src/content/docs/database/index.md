@@ -881,7 +881,9 @@ assets = await Asset.query().where_has_morph(
 `where_doesnt_have_morph()` selects sources without a matching target.
 `or_where_has_morph()` and `or_where_doesnt_have_morph()` add the matching
 conditions with SQL `OR`. The target classes must be declared by the relation
-and configured in the trusted morph map.
+and configured in the trusted morph map. Use `where_morph_relation()` and
+`where_morph_doesnt_have_relation()` for mapped-column comparisons without a
+custom callback; their OR variants are also available.
 
 ### Polymorphic one-to-one and one-to-many relations
 

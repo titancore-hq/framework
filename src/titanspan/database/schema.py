@@ -10,7 +10,7 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, Unpack
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -135,6 +135,19 @@ class _Alteration(TypedDict):
     type_: TypeEngine[Any] | None
     nullable: bool | None
     server_default: str | TextClause | None
+    comment: str | None | Literal[False]
+    existing_comment: str | None
+
+
+class _ColumnCommentOptions(TypedDict, total=False):
+    """Type the optional comment settings accepted by column alterations.
+    """  # fmt: skip
+
+    comment: str | None
+    existing_comment: str | None
+
+
+_COLUMN_COMMENT_OPTIONS = frozenset(("comment", "existing_comment"))
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
@@ -143,6 +156,9 @@ _DEFAULT_INDEX_PREFIX = "ix"
 _TABLE_DESCRIPTION_NOT_FOUND = "The selected database table does not exist."
 _TABLE_COMMENT_UNSUPPORTED = (
     "The selected database dialect does not support table comments."
+)
+_COLUMN_COMMENT_UNSUPPORTED = (
+    "The selected database dialect does not support column comments."
 )
 _MIGRATION_OPERATIONS: ContextVar[Operations | None] = ContextVar(
     "titanspan_database_migration_operations",
@@ -1467,6 +1483,7 @@ class Blueprint:
         type_: TypeEngine[Any] | None = None,
         nullable: bool | None = None,
         server_default: str | TextClause | None = None,
+        **options: Unpack[_ColumnCommentOptions],
     ) -> Blueprint:
         """Alter a column using Alembic's dialect-specific implementation.
 
@@ -1476,12 +1493,19 @@ class Blueprint:
             type_: Optional replacement SQLAlchemy type.
             nullable: Optional replacement nullability.
             server_default: Trusted SQL default expression or ``None``.
+            options: Optional column comment update. Set ``comment`` to text,
+                or ``None`` to remove it. Supply ``existing_comment`` when a
+                dialect needs the old value while changing other attributes.
 
         Returns:
             This blueprint for further declarations.
         """
         self._require_operation("alter")
         _validate_identifier(name)
+        unexpected_options = options.keys() - _COLUMN_COMMENT_OPTIONS
+        if unexpected_options:
+            message = "Unsupported column alteration option."
+            raise DatabaseSchemaError(message)
         self._alterations.append(
             _Alteration(
                 name=name,
@@ -1489,6 +1513,8 @@ class Blueprint:
                 type_=type_,
                 nullable=nullable,
                 server_default=server_default,
+                comment=options.get("comment", False),
+                existing_comment=options.get("existing_comment"),
             ),
         )
         return self
@@ -1600,6 +1626,11 @@ class Blueprint:
                 schema=self._schema,
             )
         for alteration in self._alterations:
+            if alteration["comment"] is not False:
+                self._require_comment_support(
+                    operations,
+                    _COLUMN_COMMENT_UNSUPPORTED,
+                )
             operations.alter_column(
                 self._table_name,
                 alteration["name"],
@@ -1607,6 +1638,8 @@ class Blueprint:
                 type_=alteration["type_"],
                 nullable=alteration["nullable"],
                 server_default=alteration["server_default"],
+                comment=alteration["comment"],
+                existing_comment=alteration["existing_comment"],
                 schema=self._schema,
             )
         for column_name in self._drop_columns:
@@ -1637,8 +1670,10 @@ class Blueprint:
         """
         if not (self._table_comment is not None or self._drop_table_comment):
             return
-        if operations.get_bind().dialect.supports_comments is not True:
-            raise DatabaseSchemaError(_TABLE_COMMENT_UNSUPPORTED)
+        self._require_comment_support(
+            operations,
+            _TABLE_COMMENT_UNSUPPORTED,
+        )
         if self._table_comment is not None:
             operations.create_table_comment(
                 self._table_name,
@@ -1650,6 +1685,23 @@ class Blueprint:
                 self._table_name,
                 schema=self._schema,
             )
+
+    @staticmethod
+    def _require_comment_support(
+        operations: Operations,
+        message: str,
+    ) -> None:
+        """Require the selected SQLAlchemy dialect to support comments.
+
+        Args:
+            operations: Alembic operations bound to the owned SQL connection.
+            message: Typed schema error used when comments are unsupported.
+
+        Raises:
+            DatabaseSchemaError: If the dialect does not advertise comments.
+        """
+        if operations.get_bind().dialect.supports_comments is not True:
+            raise DatabaseSchemaError(message)
 
     def _apply_drop(self, operations: Operations) -> None:
         """Drop the selected table, respecting conditional-drop semantics.

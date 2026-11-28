@@ -1241,7 +1241,10 @@ Use `Blueprint.comment()` when creating or altering a table, and
 `Blueprint.drop_comment()` to remove its comment. Table comments require a
 dialect that advertises comment DDL support; unsupported table comment changes
 raise `DatabaseSchemaError`. Column comments are applied by SQLAlchemy on
-supporting dialects.
+supporting dialects. Use `Blueprint.alter_column(..., comment=...)` to change
+an existing column comment; pass `None` to remove it. Omit `comment` to leave
+it unchanged, and provide `existing_comment` when the dialect needs the prior
+value during another column alteration.
 Dialect-specific operations fail explicitly when the selected backend cannot
 provide them.
 

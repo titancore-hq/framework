@@ -5,10 +5,11 @@ These tests apply real DDL to isolated application-owned SQLite databases.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import anyio
 import pytest
+from sqlalchemy import String
 
 from titanspan.database import DatabaseServiceProvider, Schema
 from titanspan.database.exceptions import DatabaseSchemaError
@@ -16,6 +17,7 @@ from titanspan.facades.database import DB
 from titanspan.foundation import Application
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -136,6 +138,62 @@ async def test_table_comments_fail_explicitly_on_unsupported_sqlite(
             await table.apply_async()
 
         assert not await Schema.has_table_async("unsupported_table_comments")
+
+
+async def test_column_comment_changes_fail_explicitly_on_unsupported_sqlite(
+    application: Application,
+) -> None:
+    """Reject unsupported column comment alterations before issuing DDL.
+
+    Args:
+        application: Isolated application fixture.
+    """
+    async with application:
+        async with Schema.create("unsupported_column_comments") as table:
+            table.id()
+            table.string("name", length=32)
+
+        alteration = Schema.alter("unsupported_column_comments")
+        alteration.alter_column(
+            "name",
+            existing_type=String(32),
+            comment="Unsupported column comment",
+        )
+        with pytest.raises(
+            DatabaseSchemaError,
+            match="does not support column comments",
+        ):
+            await alteration.apply_async()
+
+        assert await Schema.has_column_async(
+            "unsupported_column_comments",
+            "name",
+        )
+
+
+async def test_column_alteration_rejects_unknown_runtime_options(
+    application: Application,
+) -> None:
+    """Reject unexpected kwargs supplied by untyped application code.
+
+    Args:
+        application: Isolated application fixture.
+    """
+    async with application:
+        # Emulate dynamic kwargs that bypass the TypedDict type check.
+        alter_column = cast(
+            "Callable[..., object]",
+            Schema.alter("uncreated_table").alter_column,
+        )
+        with pytest.raises(
+            DatabaseSchemaError,
+            match="Unsupported column alteration option",
+        ):
+            alter_column(
+                "name",
+                existing_type=String(32),
+                unknown="value",
+            )
 
 
 async def test_drop_all_tables_respects_foreign_key_order(

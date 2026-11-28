@@ -50,6 +50,8 @@ _ROLLBACK_MARKER = "rollback marker"
 _TABLE_COMMENT_NAME = "postgres_schema_comments"
 _INITIAL_TABLE_COMMENT = "Stores the initial table description."
 _UPDATED_TABLE_COMMENT = "Stores the revised table description."
+_INITIAL_COLUMN_COMMENT = "The original display label."
+_UPDATED_COLUMN_COMMENT = "The revised display label."
 _POSTGRESQL_MORPH_TAGGABLES = Table(
     "postgres_morph_taggables",
     Model.metadata,
@@ -301,6 +303,30 @@ def application(tmp_path: Path) -> Application:
     )
 
 
+async def _postgres_column_comment(column_name: str) -> object:
+    """Read one PostgreSQL column comment from system catalogs.
+
+    Args:
+        column_name: Column whose comment will be returned.
+
+    Returns:
+        The stored text or ``None`` when no comment exists.
+    """
+    result = await DB.execute_async(
+        "SELECT pg_catalog.col_description("
+        "CAST(:table_name AS regclass), "
+        "(SELECT attnum FROM pg_catalog.pg_attribute "
+        "WHERE attrelid = CAST(:table_name AS regclass) "
+        "AND attname = :column_name AND NOT attisdropped)"
+        ") AS column_comment",
+        {
+            "table_name": f"public.{_TABLE_COMMENT_NAME}",
+            "column_name": column_name,
+        },
+    )
+    return result.rows[0]["column_comment"]
+
+
 async def test_postgresql_table_comments_support_sync_and_async_changes(
     application: Application,
 ) -> None:
@@ -327,6 +353,9 @@ async def test_postgresql_table_comments_support_sync_and_async_changes(
                 """
                 with Schema.create(_TABLE_COMMENT_NAME) as table:
                     table.id()
+                    table.string("label", length=80).comment(
+                        _INITIAL_COLUMN_COMMENT,
+                    )
                     table.comment(_INITIAL_TABLE_COMMENT)
 
             await anyio.to_thread.run_sync(create_table)
@@ -336,15 +365,48 @@ async def test_postgresql_table_comments_support_sync_and_async_changes(
                 {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
             )
             assert initial.rows[0]["table_comment"] == (_INITIAL_TABLE_COMMENT)
+            assert await _postgres_column_comment("label") == (
+                _INITIAL_COLUMN_COMMENT
+            )
 
             async with Schema.alter(_TABLE_COMMENT_NAME) as table:
                 table.comment(_UPDATED_TABLE_COMMENT)
+                table.alter_column(
+                    "label",
+                    existing_type=String(80),
+                    comment=_UPDATED_COLUMN_COMMENT,
+                    existing_comment=_INITIAL_COLUMN_COMMENT,
+                )
             updated = await DB.execute_async(
                 "SELECT obj_description(CAST(:table_name AS regclass)) "
                 "AS table_comment",
                 {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
             )
             assert updated.rows[0]["table_comment"] == (_UPDATED_TABLE_COMMENT)
+            assert await _postgres_column_comment("label") == (
+                _UPDATED_COLUMN_COMMENT
+            )
+
+            def alter_column_without_changing_comment() -> None:
+                """Change column nullability while retaining its comment.
+
+                Returns:
+                    None.
+                """
+                with Schema.alter(_TABLE_COMMENT_NAME) as table:
+                    table.alter_column(
+                        "label",
+                        existing_type=String(80),
+                        nullable=True,
+                        existing_comment=_UPDATED_COLUMN_COMMENT,
+                    )
+
+            await anyio.to_thread.run_sync(
+                alter_column_without_changing_comment
+            )
+            assert await _postgres_column_comment("label") == (
+                _UPDATED_COLUMN_COMMENT
+            )
 
             def remove_table_comment() -> None:
                 """Remove the table comment through sync DDL.
@@ -354,6 +416,12 @@ async def test_postgresql_table_comments_support_sync_and_async_changes(
                 """
                 with Schema.alter(_TABLE_COMMENT_NAME) as table:
                     table.drop_comment()
+                    table.alter_column(
+                        "label",
+                        existing_type=String(80),
+                        comment=None,
+                        existing_comment=_UPDATED_COLUMN_COMMENT,
+                    )
 
             await anyio.to_thread.run_sync(remove_table_comment)
             removed = await DB.execute_async(
@@ -362,6 +430,7 @@ async def test_postgresql_table_comments_support_sync_and_async_changes(
                 {"table_name": f"public.{_TABLE_COMMENT_NAME}"},
             )
             assert removed.rows[0]["table_comment"] is None
+            assert await _postgres_column_comment("label") is None
         finally:
             async with Schema.drop_if_exists(_TABLE_COMMENT_NAME):
                 pass

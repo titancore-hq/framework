@@ -105,7 +105,12 @@ with native `db:seed` and `make:seeder` commands.
   Sync and async query-count
   assertions are implemented. Trusted morph maps, explicit polymorphic
   belongs-to access, parent-side morph-one and morph-many relations, and
-  trusted MorphTo existence predicates are implemented.
+  trusted MorphTo existence predicates are implemented. MorphTo eager loading
+  supports mixed targets and target-specific nested relationships in sync and
+  async retrieval and bounded streaming. MorphOne and MorphMany relations
+  support batch eager loading, nested existence predicates, conditional
+  eager loading, and direct relation aggregates. Model queries can filter by
+  related belongs-to and many-to-many model instances.
   Polymorphic many-to-many relations use explicit pivot writes. Sync and async
   Database test transactions provide rollback isolation. Factory support
   includes nested association objects and recycled many-to-many collections;

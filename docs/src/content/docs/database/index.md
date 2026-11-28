@@ -879,6 +879,20 @@ streaming:
 assets = await Asset.query().with_("subject").get_async()
 ```
 
+Use `with_morph()` to load different nested relationship paths for each
+declared target class. Target queries preserve their own global scopes, and
+the loader batches target keys during retrieval and bounded streaming:
+
+```python
+assets = await Asset.query().with_morph(
+    "subject",
+    {
+        Article: ("author",),
+        Video: ("channel",),
+    },
+).get_async()
+```
+
 Filter a `MorphTo` relationship with its declared target classes. Passing
 `None` checks all classes declared by the relation. The optional constraint
 receives a target query and its mapped class, so each type can use different
@@ -959,16 +973,41 @@ database_config = {
 }
 ```
 
-As with `morph_to()`, call `resolve()` or `resolve_async()` to load results
-explicitly. The relation's `query()` method returns the native model query
-builder. `create()` and `save()` set trusted discriminator and owner-key
-values before persisting through the model lifecycle. `dissociate(child)`
-clears both child columns in memory; save the child normally to persist that
-change. Dissociation requires nullable mapped columns.
+Call `resolve()` or `resolve_async()` to load a result explicitly. The
+relation's `query()` method returns the native model query builder. `create()`
+and `save()` set trusted discriminator and owner-key values before persisting
+through the model lifecycle. `dissociate(child)` clears both child columns in
+memory; save the child normally to persist that change. Dissociation requires
+nullable mapped columns.
 
-Morph-one and morph-many relations do not perform implicit I/O or eager
-polymorphic loading. A morph-one relation selects the first matching child;
-use a database uniqueness constraint when the schema requires one child.
+Pass MorphOne and MorphMany attributes to `with_()` to batch-load their child
+rows during sync or async retrieval and bounded streaming. The loader retains
+the parent owner key in projected queries. Later calls to `resolve()` and
+`resolve_async()` use the loaded result without another query:
+
+```python
+posts = await Post.query().with_("comments", "featured_comment").get_async()
+```
+
+MorphOne and MorphMany paths also support `where_has()`,
+`where_doesnt_have()`, `where_relation()`, `with_where()`, and
+`with_where_has()`. Dot paths can continue through mapped child relations.
+Existence predicates and eager loaders preserve the trusted parent alias and
+the child model's scopes. `with_count()`, `with_exists()`, `with_sum()`,
+`with_avg()`, `with_min()`, `with_max()`, and deferred `load_aggregate()` work
+with direct MorphOne or MorphMany paths:
+
+```python
+posts = await (
+    Post.query()
+    .with_count("comments")
+    .with_exists("comments")
+    .get_async()
+)
+```
+
+A morph-one relation selects the first matching child; use a database
+uniqueness constraint when the schema requires one child.
 
 ### Polymorphic many-to-many relationships
 
@@ -1148,6 +1187,25 @@ async def users_with_titled_posts() -> ModelCollection[User]:
         titled_posts,
     ).get_async()
 ```
+
+Filter models by related instances with `where_belongs_to()` or
+`where_attached_to()`. Both methods accept a model or a finite sequence or
+`ModelCollection` of models. Titanspan infers the relation when exactly one
+matching relation exists; pass its name when the model has multiple matches.
+Empty collections require an explicit relation name and return no rows.
+
+```python
+posts = await Post.query().where_belongs_to(author).get_async()
+posts = await Post.query().where_belongs_to(
+    authors,
+    "author",
+).get_async()
+posts = await Post.query().where_attached_to(tags).get_async()
+```
+
+Use `or_where_belongs_to()` and `or_where_attached_to()` to add their
+predicates with SQL `OR`. The related model query preserves target scopes and
+requires mapped targets with non-null primary keys.
 
 Load a relationship count through a typed SQLAlchemy query expression:
 

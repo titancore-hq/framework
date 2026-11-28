@@ -12,17 +12,19 @@ from collections.abc import (
     Generator,
     Iterator,
     Mapping,
+    Sequence,
 )
 from contextlib import asynccontextmanager, contextmanager
 from copy import copy
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, NoReturn, Self, cast
+from typing import TYPE_CHECKING, Literal, NoReturn, Self, cast
 
 import anyio
 from sqlalchemy import and_, false, func, literal, not_, or_, select, true
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import (
     MappedSQLExpression,
+    RelationshipDirection,
     aliased,
     load_only,
     raiseload,
@@ -45,6 +47,7 @@ from titanspan.database.exceptions import (
 from titanspan.database.model_collection import ModelCollection
 from titanspan.database.model_state import remember_service_graph
 from titanspan.database.morph import MorphTo
+from titanspan.database.morph_one_many import MorphMany, MorphOne
 from titanspan.database.pagination import (
     CursorPaginator,
     LengthAwarePaginator,
@@ -53,7 +56,7 @@ from titanspan.database.pagination import (
 from titanspan.database.query_builder import QueryBuilder
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable
     from typing import Protocol
 
     from sqlalchemy.engine import ScalarResult
@@ -102,6 +105,44 @@ if TYPE_CHECKING:
                 alias: Trusted polymorphic discriminator.
                 target_key: Target identifier stored by the source model.
                 target: Loaded target model, or ``None`` for no row.
+            """
+            ...
+
+    class _MorphOneManyEagerRelation(Protocol):
+        """Describe parent-side polymorphic eager-loading operations.
+
+        The mapped descriptor owns per-instance result caching through
+        SQLAlchemy's instrumentation state.
+        """
+
+        def target_for_eager_loading(
+            self,
+            service: DatabaseService,
+        ) -> tuple[str, object] | None:
+            """Resolve the trusted owner alias and key.
+
+            Args:
+                service: Database service that owns the morph map.
+
+            Returns:
+                Owner alias and key, or ``None`` for an unset owner key.
+            """
+            ...
+
+        def remember_eager_results(
+            self,
+            service: DatabaseService,
+            alias: str,
+            owner_key: object,
+            related: tuple[object, ...],
+        ) -> None:
+            """Cache child rows loaded for this parent model.
+
+            Args:
+                service: Database service that performed the query.
+                alias: Trusted parent alias used to filter child rows.
+                owner_key: Parent key used to filter child rows.
+                related: Matching child rows in query order.
             """
             ...
 
@@ -175,6 +216,12 @@ class ModelQueryBuilder[ModelT]:
         self._apply_scope_conditions()
         self._eager_paths: list[str] = []
         self._morph_eager_paths: list[str] = []
+        self._morph_one_many_eager_paths: list[str] = []
+        self._morph_one_many_nested_paths: dict[str, tuple[str, ...]] = {}
+        self._morph_eager_relations: dict[
+            str,
+            dict[type[object], tuple[str, ...]],
+        ] = {}
         self._eager_constraints: dict[str, ColumnElement[bool]] = {}
         self._relationship_counts: dict[str, ColumnElement[object]] = {}
         self._prevent_lazy = False
@@ -471,6 +518,104 @@ class ModelQueryBuilder[ModelT]:
         condition = self._relationship_predicate(relationship, constraint)
         self._query.where_predicate(condition)
         return self
+
+    def where_belongs_to[RelatedT](
+        self,
+        related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+        relationship: str | None = None,
+    ) -> Self:
+        """Filter rows whose mapped belongs-to relation matches models.
+
+        Args:
+            related: One mapped target or a finite collection of targets.
+            relationship: Optional relation name when inference is ambiguous.
+
+        Returns:
+            This builder for further model query composition.
+
+        Raises:
+            DatabaseQueryError: If target models or the relation do not match.
+        """
+        return self._where_related_instances(
+            related,
+            relationship,
+            RelationshipDirection.MANYTOONE,
+            "and",
+        )
+
+    def or_where_belongs_to[RelatedT](
+        self,
+        related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+        relationship: str | None = None,
+    ) -> Self:
+        """Add an OR condition for matching belongs-to model instances.
+
+        Args:
+            related: One mapped target or a finite collection of targets.
+            relationship: Optional relation name when inference is ambiguous.
+
+        Returns:
+            This builder for further model query composition.
+
+        Raises:
+            DatabaseQueryError: If target models or the relation do not match.
+        """
+        return self._where_related_instances(
+            related,
+            relationship,
+            RelationshipDirection.MANYTOONE,
+            "or",
+        )
+
+    def where_attached_to[RelatedT](
+        self,
+        related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+        relationship: str | None = None,
+    ) -> Self:
+        """Filter rows attached to target models through a mapped pivot.
+
+        Args:
+            related: One mapped target or a finite collection of targets.
+            relationship: Optional relation name when inference is ambiguous.
+
+        Returns:
+            This builder for further model query composition.
+
+        Raises:
+            DatabaseQueryError: If the targets or many-to-many relation do
+                not match the queried model.
+        """
+        return self._where_related_instances(
+            related,
+            relationship,
+            RelationshipDirection.MANYTOMANY,
+            "and",
+        )
+
+    def or_where_attached_to[RelatedT](
+        self,
+        related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+        relationship: str | None = None,
+    ) -> Self:
+        """Add an OR condition for models attached through a mapped pivot.
+
+        Args:
+            related: One mapped target or a finite collection of targets.
+            relationship: Optional relation name when inference is ambiguous.
+
+        Returns:
+            This builder for further model query composition.
+
+        Raises:
+            DatabaseQueryError: If the targets or many-to-many relation do
+                not match the queried model.
+        """
+        return self._where_related_instances(
+            related,
+            relationship,
+            RelationshipDirection.MANYTOMANY,
+            "or",
+        )
 
     def or_where_has(
         self,
@@ -1209,10 +1354,82 @@ class ModelQueryBuilder[ModelT]:
         """
         for path in paths:
             if _morph_to_descriptor(self._model, path) is not None:
-                self._morph_eager_paths.append(path)
+                if path not in self._morph_eager_paths:
+                    self._morph_eager_paths.append(path)
             else:
-                self._validate_relationship_path(path)
-                self._eager_paths.append(path)
+                relation_name, separator, nested_path = path.partition(".")
+                descriptor = _morph_one_many_descriptor(
+                    self._model,
+                    relation_name,
+                )
+                if descriptor is None:
+                    self._validate_relationship_path(path)
+                    if path not in self._eager_paths:
+                        self._eager_paths.append(path)
+                    continue
+                if relation_name not in self._morph_one_many_eager_paths:
+                    self._morph_one_many_eager_paths.append(relation_name)
+                if separator:
+                    related_query = ModelQueryBuilder(
+                        descriptor.related_model,
+                        self._service,
+                    )
+                    related_query._validate_relationship_path(nested_path)
+                    current = self._morph_one_many_nested_paths.get(
+                        relation_name,
+                        (),
+                    )
+                    self._morph_one_many_nested_paths[relation_name] = tuple(
+                        dict.fromkeys((*current, nested_path)),
+                    )
+        return self
+
+    def with_morph(
+        self,
+        path: str,
+        relations: Mapping[type[object], Sequence[str] | str],
+    ) -> Self:
+        """Eager-load mapped relations for each declared MorphTo target.
+
+        Args:
+            path: Direct attribute for a declared ``MorphTo`` descriptor.
+            relations: Target classes mapped to nested relation paths.
+
+        Returns:
+            This builder with the polymorphic target and nested paths loaded.
+
+        Raises:
+            DatabaseQueryError: If the path, target, or nested relation is
+                not declared by the mapped model graph.
+        """
+        descriptor = _morph_to_descriptor(self._model, path)
+        if descriptor is None:
+            _raise_invalid_relationship()
+
+        selected: dict[type[object], tuple[str, ...]] = {}
+        for target_type, requested_paths in relations.items():
+            if target_type not in descriptor.target_models:
+                message = (
+                    "MorphTo eager-load targets must be declared by the "
+                    "relationship."
+                )
+                raise DatabaseQueryError(message)
+            paths = (
+                (requested_paths,)
+                if isinstance(requested_paths, str)
+                else tuple(requested_paths)
+            )
+            target_query = ModelQueryBuilder(target_type, self._service)
+            for nested_path in paths:
+                target_query._validate_relationship_path(nested_path)
+            selected[target_type] = tuple(dict.fromkeys(paths))
+
+        self.with_(path)
+        configured = self._morph_eager_relations.setdefault(path, {})
+        for target_type, paths in selected.items():
+            configured[target_type] = tuple(
+                dict.fromkeys((*configured.get(target_type, ()), *paths)),
+            )
         return self
 
     def with_count(
@@ -1400,11 +1617,30 @@ class ModelQueryBuilder[ModelT]:
             DatabaseQueryError: If the path is invalid or its callback
                 replaces the related query builder.
         """
-        self._validate_relationship_path(path)
+        names = path.split(".")
+        morph_descriptor = _morph_one_many_descriptor(
+            self._model,
+            names[0],
+        )
         related_model = cast("type[object]", self._model)
-        for name in path.split("."):
-            relationship = _mapper(related_model).relationships[name]
-            related_model = cast("type[object]", relationship.mapper.class_)
+        if morph_descriptor is not None:
+            related_model = morph_descriptor.related_model
+            for name in names[1:]:
+                relationship = _mapper(related_model).relationships.get(name)
+                if relationship is None:
+                    _raise_invalid_relationship()
+                related_model = cast(
+                    "type[object]",
+                    relationship.mapper.class_,
+                )
+        else:
+            self._validate_relationship_path(path)
+            for name in names:
+                relationship = _mapper(related_model).relationships[name]
+                related_model = cast(
+                    "type[object]",
+                    relationship.mapper.class_,
+                )
         query = cast(
             "ModelQueryBuilder[RelatedT]",
             ModelQueryBuilder(related_model, self._service),
@@ -1418,8 +1654,7 @@ class ModelQueryBuilder[ModelT]:
             self._eager_constraints[path] = (
                 condition if previous is None else and_(previous, condition)
             )
-        if path not in self._eager_paths:
-            self._eager_paths.append(path)
+        self.with_(path)
         return self
 
     def with_where_has[RelatedT](
@@ -1586,6 +1821,16 @@ class ModelQueryBuilder[ModelT]:
         cloned._morph_eager_paths = (  # noqa: SLF001
             self._morph_eager_paths.copy()
         )
+        cloned._morph_one_many_eager_paths = (  # noqa: SLF001
+            self._morph_one_many_eager_paths.copy()
+        )
+        cloned._morph_one_many_nested_paths = (  # noqa: SLF001
+            self._morph_one_many_nested_paths.copy()
+        )
+        cloned._morph_eager_relations = {  # noqa: SLF001
+            path: related.copy()
+            for path, related in self._morph_eager_relations.items()
+        }
         cloned._eager_constraints = (  # noqa: SLF001
             self._eager_constraints.copy()
         )
@@ -1634,6 +1879,12 @@ class ModelQueryBuilder[ModelT]:
                 selected_names.extend(
                     (descriptor.type_column, descriptor.foreign_key),
                 )
+            for path in self._morph_one_many_eager_paths:
+                descriptor = cast(
+                    "MorphOne[object] | MorphMany[object]",
+                    _morph_one_many_descriptor(self._model, path),
+                )
+                selected_names.append(descriptor.owner_key)
             selected_names = list(dict.fromkeys(selected_names))
             selected = [
                 cast(
@@ -1677,7 +1928,12 @@ class ModelQueryBuilder[ModelT]:
             DatabaseQueryError: If the relationship, column, or result is
                 not a supported mapped attribute.
         """
-        self._validate_relationship_path(relationship_name)
+        morph_descriptor = _morph_one_many_descriptor(
+            self._model,
+            relationship_name,
+        )
+        if morph_descriptor is None:
+            self._validate_relationship_path(relationship_name)
         expression_attribute = _mapper(self._model).attrs.get(
             result_attribute,
         )
@@ -1687,14 +1943,113 @@ class ModelQueryBuilder[ModelT]:
                 f"attribute: {result_attribute}."
             )
             raise DatabaseQueryError(msg)
-        self._relationship_counts[result_attribute] = (
-            self._relationship_aggregate_expression(
+        if morph_descriptor is None:
+            expression = self._relationship_aggregate_expression(
                 relationship_name,
                 aggregate,
                 column_name,
             )
-        )
+        else:
+            expression = self._morph_one_many_aggregate_expression(
+                morph_descriptor,
+                aggregate,
+                column_name,
+            )
+        self._relationship_counts[result_attribute] = expression
         return self
+
+    def _morph_one_many_aggregate_expression(
+        self,
+        descriptor: MorphOne[object] | MorphMany[object],
+        aggregate: str,
+        column_name: str | None,
+    ) -> ColumnElement[object]:
+        """Build one alias-scoped aggregate over a polymorphic child table.
+
+        Args:
+            descriptor: Declared parent-side MorphOne or MorphMany relation.
+            aggregate: Count, exists, sum, average, minimum, or maximum.
+            column_name: Mapped child column for value aggregates.
+
+        Returns:
+            Scalar aggregate correlated to the mapped parent model.
+
+        Raises:
+            DatabaseConfigurationError: If the parent has no trusted alias.
+            DatabaseQueryError: If a value aggregate column is not mapped.
+        """
+        alias = self._service.morph_alias_for(
+            cast("type[object]", self._model),
+        )
+        if alias is None:
+            message = "The parent has no trusted morph alias in this app."
+            raise DatabaseConfigurationError(message)
+        child_entity = cast(
+            "AliasedClass[object]",
+            aliased(
+                descriptor.related_model,
+                name="morph_one_many_aggregate",
+            ),
+        )
+        child_table = sa_inspect(child_entity).selectable
+        if aggregate == "exists":
+            selected = cast("ColumnElement[object]", literal(1))
+        elif aggregate == "count":
+            selected = cast("ColumnElement[object]", func.count())
+        else:
+            if column_name is None or not _is_mapped_column(
+                descriptor.related_model,
+                column_name,
+            ):
+                message = f"Aggregate column is not mapped: {column_name}."
+                raise DatabaseQueryError(message)
+            value = cast(
+                "ColumnElement[object]",
+                getattr(child_entity, column_name),
+            )
+            selected = cast(
+                "ColumnElement[object]",
+                getattr(func, aggregate)(value),
+            )
+        conditions: list[ColumnElement[bool]] = [
+            cast(
+                "ColumnElement[object]",
+                getattr(child_entity, descriptor.type_column),
+            )
+            == alias,
+            cast(
+                "ColumnElement[object]",
+                getattr(child_entity, descriptor.foreign_key),
+            )
+            == cast(
+                "ColumnElement[object]",
+                getattr(self._model, descriptor.owner_key),
+            ),
+        ]
+        child_filter = (
+            ModelQueryBuilder(
+                descriptor.related_model,
+                self._service,
+            )
+            .to_statement()
+            .whereclause
+        )
+        if child_filter is not None:
+            conditions.append(
+                cast(
+                    "ColumnElement[bool]",
+                    ClauseAdapter(child_table).traverse(child_filter),
+                ),
+            )
+        statement = (
+            select(selected)
+            .select_from(child_table)
+            .where(*conditions)
+            .correlate(_mapper(self._model).local_table)
+        )
+        if aggregate == "exists":
+            return cast("ColumnElement[object]", statement.exists())
+        return cast("ColumnElement[object]", statement.scalar_subquery())
 
     def _relationship_aggregate_expression(
         self,
@@ -1772,6 +2127,7 @@ class ModelQueryBuilder[ModelT]:
                     self._connection_name,
                 )
             self._eager_load_morph_targets(results)
+            self._eager_load_morph_one_many(results)
             return ModelCollection(results)
 
     async def get_async(self) -> ModelCollection[ModelT]:
@@ -1795,6 +2151,7 @@ class ModelQueryBuilder[ModelT]:
                     self._connection_name,
                 )
             await self._eager_load_morph_targets_async(models)
+            await self._eager_load_morph_one_many_async(models)
             return ModelCollection(models)
 
     @contextmanager
@@ -1829,7 +2186,9 @@ class ModelQueryBuilder[ModelT]:
 
                 SQLAlchemy retains identity tracking only for this scope.
                 """
-                if not self._morph_eager_paths:
+                if not self._morph_eager_paths and not (
+                    self._morph_one_many_eager_paths
+                ):
                     for model in results:
                         remember_service_graph(
                             model,
@@ -1847,6 +2206,7 @@ class ModelQueryBuilder[ModelT]:
                             self._connection_name,
                         )
                     self._eager_load_morph_targets(models)
+                    self._eager_load_morph_one_many(models)
                     yield from models
 
             try:
@@ -1888,7 +2248,9 @@ class ModelQueryBuilder[ModelT]:
 
                 SQLAlchemy retains identity tracking only for this scope.
                 """
-                if not self._morph_eager_paths:
+                if not self._morph_eager_paths and not (
+                    self._morph_one_many_eager_paths
+                ):
                     async for model in results:
                         remember_service_graph(
                             model,
@@ -1906,6 +2268,7 @@ class ModelQueryBuilder[ModelT]:
                             self._connection_name,
                         )
                     await self._eager_load_morph_targets_async(models)
+                    await self._eager_load_morph_one_many_async(models)
                     for model in models:
                         yield model
 
@@ -2382,6 +2745,33 @@ class ModelQueryBuilder[ModelT]:
             )
         return descriptor.owner_key, groups
 
+    def _morph_target_query(
+        self,
+        path: str,
+        target_type: type[object],
+        owner_key: str,
+        keys: Sequence[object],
+    ) -> ModelQueryBuilder[object]:
+        """Build one trusted target batch with type-specific relation paths.
+
+        Args:
+            path: Declared polymorphic attribute on the source model.
+            target_type: Trusted target class selected for this batch.
+            owner_key: Mapped target column matched against source keys.
+            keys: Bounded identifiers required by the source batch.
+
+        Returns:
+            A target query constrained to its source keys and nested paths.
+        """
+        query = ModelQueryBuilder(target_type, self._service)
+        relation_paths = self._morph_eager_relations.get(path, {}).get(
+            target_type,
+            (),
+        )
+        if relation_paths:
+            query.with_(*relation_paths)
+        return query.where_in(owner_key, keys)
+
     def _eager_load_morph_targets(
         self,
         models: Sequence[ModelT],
@@ -2398,11 +2788,12 @@ class ModelQueryBuilder[ModelT]:
                 targets_by_key: dict[object, object] = {}
                 for start in range(0, len(keys), _MORPH_EAGER_LOAD_CHUNK_SIZE):
                     chunk = keys[start : start + _MORPH_EAGER_LOAD_CHUNK_SIZE]
-                    targets = (
-                        ModelQueryBuilder(target_type, self._service)
-                        .where_in(owner_key, chunk)
-                        .get()
-                    )
+                    targets = self._morph_target_query(
+                        path,
+                        target_type,
+                        owner_key,
+                        chunk,
+                    ).get()
                     for target in targets:
                         targets_by_key[getattr(target, owner_key)] = target
                 for key, relation, alias in entries:
@@ -2429,11 +2820,12 @@ class ModelQueryBuilder[ModelT]:
                 targets_by_key: dict[object, object] = {}
                 for start in range(0, len(keys), _MORPH_EAGER_LOAD_CHUNK_SIZE):
                     chunk = keys[start : start + _MORPH_EAGER_LOAD_CHUNK_SIZE]
-                    targets = await (
-                        ModelQueryBuilder(target_type, self._service)
-                        .where_in(owner_key, chunk)
-                        .get_async()
-                    )
+                    targets = await self._morph_target_query(
+                        path,
+                        target_type,
+                        owner_key,
+                        chunk,
+                    ).get_async()
                     for target in targets:
                         targets_by_key[getattr(target, owner_key)] = target
                 for key, relation, alias in entries:
@@ -2442,6 +2834,151 @@ class ModelQueryBuilder[ModelT]:
                         alias,
                         key,
                         targets_by_key.get(key),
+                    )
+
+    def _morph_one_many_groups(
+        self,
+        models: Sequence[ModelT],
+        path: str,
+    ) -> tuple[
+        MorphOne[object] | MorphMany[object],
+        dict[
+            str,
+            list[tuple[object, _MorphOneManyEagerRelation]],
+        ],
+    ]:
+        """Collect trusted parent keys for one morph-one or morph-many path.
+
+        Args:
+            models: Bounded parent models fetched by the current operation.
+            path: Declared parent-side polymorphic relation attribute.
+
+        Returns:
+            Descriptor and parent rows grouped by trusted morph alias.
+        """
+        descriptor = cast(
+            "MorphOne[object] | MorphMany[object]",
+            _morph_one_many_descriptor(self._model, path),
+        )
+        groups: dict[
+            str,
+            list[tuple[object, _MorphOneManyEagerRelation]],
+        ] = {}
+        for model in models:
+            relation = cast(
+                "_MorphOneManyEagerRelation",
+                getattr(model, path),
+            )
+            association = relation.target_for_eager_loading(self._service)
+            if association is None:
+                continue
+            alias, owner_key = association
+            groups.setdefault(alias, []).append((owner_key, relation))
+        return descriptor, groups
+
+    def _morph_one_many_related_query(
+        self,
+        path: str,
+        descriptor: MorphOne[object] | MorphMany[object],
+        alias: str,
+        keys: Sequence[object],
+    ) -> ModelQueryBuilder[object]:
+        """Build a scoped child query for one bounded owner-key batch.
+
+        Args:
+            path: Declared parent-side morph relation name.
+            descriptor: Validated relation descriptor for the child model.
+            alias: Trusted parent discriminator selected by the app map.
+            keys: Owner keys in this query batch.
+
+        Returns:
+            A child query with direct and nested eager constraints applied.
+        """
+        query = (
+            ModelQueryBuilder(descriptor.related_model, self._service)
+            .where(descriptor.type_column, alias)
+            .where_in(descriptor.foreign_key, keys)
+        )
+        direct_constraint = self._eager_constraints.get(path)
+        if direct_constraint is not None:
+            query._query.where_predicate(  # noqa: SLF001  # Same builder.
+                direct_constraint,
+            )
+        for nested_path in self._morph_one_many_nested_paths.get(path, ()):
+            query.with_(nested_path)
+            nested_constraint = self._eager_constraints.get(
+                f"{path}.{nested_path}",
+            )
+            if nested_constraint is not None:
+                query._eager_constraints[nested_path] = (  # noqa: SLF001
+                    nested_constraint
+                )
+        return query
+
+    def _eager_load_morph_one_many(
+        self,
+        models: Sequence[ModelT],
+    ) -> None:
+        """Batch child rows for explicit MorphOne and MorphMany descriptors.
+
+        Args:
+            models: Parent rows hydrated by the active sync query session.
+        """
+        for path in self._morph_one_many_eager_paths:
+            descriptor, groups = self._morph_one_many_groups(models, path)
+            for alias, entries in groups.items():
+                keys = list(dict.fromkeys(key for key, _ in entries))
+                related_by_key: dict[object, list[object]] = {}
+                for start in range(0, len(keys), _MORPH_EAGER_LOAD_CHUNK_SIZE):
+                    chunk = keys[start : start + _MORPH_EAGER_LOAD_CHUNK_SIZE]
+                    related = self._morph_one_many_related_query(
+                        path,
+                        descriptor,
+                        alias,
+                        chunk,
+                    ).get()
+                    for child in related:
+                        child_key = getattr(child, descriptor.foreign_key)
+                        related_by_key.setdefault(child_key, []).append(child)
+                for key, relation in entries:
+                    relation.remember_eager_results(
+                        self._service,
+                        alias,
+                        key,
+                        tuple(related_by_key.get(key, ())),
+                    )
+
+    async def _eager_load_morph_one_many_async(
+        self,
+        models: Sequence[ModelT],
+    ) -> None:
+        """Batch child rows for explicit morph relations asynchronously.
+
+        Args:
+            models: Parent rows hydrated by the active async query session.
+        """
+        for path in self._morph_one_many_eager_paths:
+            descriptor, groups = self._morph_one_many_groups(models, path)
+            for alias, entries in groups.items():
+                keys = list(dict.fromkeys(key for key, _ in entries))
+                related_by_key: dict[object, list[object]] = {}
+                for start in range(0, len(keys), _MORPH_EAGER_LOAD_CHUNK_SIZE):
+                    chunk = keys[start : start + _MORPH_EAGER_LOAD_CHUNK_SIZE]
+                    related = await self._morph_one_many_related_query(
+                        path,
+                        descriptor,
+                        alias,
+                        chunk,
+                    ).get_async()
+                    for child in related:
+                        child_key = getattr(child, descriptor.foreign_key)
+                        related_by_key.setdefault(child_key, []).append(child)
+                for key, relation in entries:
+                    relation.remember_eager_results(
+                        self._service,
+                        alias,
+                        key,
+                        tuple(related_by_key.get(key, ())),
                     )
 
     def _validate_relationship_path(self, path: str) -> None:
@@ -2477,56 +3014,305 @@ class ModelQueryBuilder[ModelT]:
         Returns:
             A SQLAlchemy EXISTS predicate with nested relations correlated.
         """
-        self._validate_relationship_path(path)
-        chain: list[tuple[type[object], RelationshipProperty[object]]] = []
-        current = cast("type[object]", self._model)
-        for name in path.split("."):
-            relationship = cast(
-                "RelationshipProperty[object]",
-                _mapper(current).relationships[name],
+        chain, current, morph_path = self._relationship_prefix(path)
+        if morph_path is not None:
+            if not chain:
+                return self._morph_one_many_predicate(
+                    morph_path,
+                    constraint,
+                )
+            nested_query = ModelQueryBuilder(current, self._service)
+            nested = nested_query._morph_one_many_predicate(
+                morph_path,
+                constraint,
             )
-            chain.append((current, relationship))
-            current = relationship.mapper.class_
+            nested_query._query.where_predicate(nested)
+            predicate = nested_query.to_statement().whereclause
+            if predicate is None:
+                _raise_invalid_relationship()
+            return self._wrap_relationship_chain(chain, predicate)
 
         related_query = ModelQueryBuilder(current, self._service)
         if constraint is not None:
             constraint(related_query)
         predicate = related_query.to_statement().whereclause
+        return self._wrap_relationship_chain(chain, predicate)
+
+    def _relationship_prefix(
+        self,
+        path: str,
+    ) -> tuple[
+        list[tuple[type[object], RelationshipProperty[object]]],
+        type[object],
+        str | None,
+    ]:
+        """Resolve mapped segments before an optional explicit morph edge.
+
+        Args:
+            path: Relationship path beginning at this builder's model.
+
+        Returns:
+            Mapped relationship chain, current model, and morph suffix.
+
+        Raises:
+            DatabaseQueryError: If an ordinary mapped segment is invalid.
+        """
+        names = path.split(".")
+        chain: list[tuple[type[object], RelationshipProperty[object]]] = []
+        current = cast("type[object]", self._model)
+        for index, name in enumerate(names):
+            if not name:
+                _raise_invalid_relationship()
+            if _morph_one_many_descriptor(current, name) is not None:
+                return chain, current, ".".join(names[index:])
+            relationship = _mapper(current).relationships.get(name)
+            if relationship is None:
+                _raise_invalid_relationship()
+            chain.append((current, relationship))
+            current = cast("type[object]", relationship.mapper.class_)
+        return chain, current, None
+
+    def _wrap_relationship_chain(
+        self,
+        chain: Sequence[tuple[type[object], RelationshipProperty[object]]],
+        predicate: ColumnElement[bool] | None,
+    ) -> ColumnElement[bool]:
+        """Correlate a terminal predicate through mapped relationship edges.
+
+        Args:
+            chain: Mapped relations from the query root to the terminal model.
+            predicate: Predicate expressed against the terminal model.
+
+        Returns:
+            Nested SQLAlchemy ``any`` and ``has`` relationship predicates.
+        """
         for index in range(len(chain) - 1, -1, -1):
             parent, relationship = chain[index]
             if index < len(chain) - 1:
-                intermediate_type = relationship.mapper.class_
-                scope = _soft_delete_condition(intermediate_type)
-                if scope is not None:
-                    predicate = (
-                        scope if predicate is None else and_(scope, predicate)
+                intermediate = relationship.mapper.class_
+                scopes = [
+                    scope
+                    for scope in (
+                        _soft_delete_condition(intermediate),
+                        *_resolve_global_scopes(intermediate).values(),
                     )
-                for scope in _resolve_global_scopes(
-                    intermediate_type,
-                ).values():
+                    if scope is not None
+                ]
+                if scopes:
                     predicate = (
-                        scope if predicate is None else and_(scope, predicate)
+                        and_(*scopes)
+                        if predicate is None
+                        else and_(predicate, *scopes)
                     )
             attribute = cast(
                 "QueryableAttribute[object]",
                 getattr(parent, relationship.key),
             )
             if relationship.uselist:
-                expression = (
+                predicate = (
                     attribute.any()
                     if predicate is None
                     else attribute.any(predicate)
                 )
             else:
-                expression = (
+                predicate = (
                     attribute.has()
                     if predicate is None
                     else attribute.has(predicate)
                 )
-            predicate = expression
         if predicate is None:
             _raise_invalid_relationship()
         return predicate
+
+    def _morph_one_many_predicate(
+        self,
+        path: str,
+        constraint: Callable[[ModelQueryBuilder[object]], object] | None,
+    ) -> ColumnElement[bool]:
+        """Build a correlated existence predicate for an explicit morph.
+
+        Args:
+            path: Morph descriptor and optional nested mapped relation path.
+            constraint: Optional final related-model query mutation.
+
+        Returns:
+            A scoped EXISTS predicate correlated to the parent model.
+
+        Raises:
+            DatabaseConfigurationError: If the parent lacks a trusted alias.
+            DatabaseQueryError: If the descriptor or nested path is invalid.
+        """
+        names = path.split(".")
+        descriptor = cast(
+            "MorphOne[object] | MorphMany[object]",
+            _morph_one_many_descriptor(self._model, names[0]),
+        )
+        related_query = ModelQueryBuilder(
+            descriptor.related_model,
+            self._service,
+        )
+        if len(names) > 1:
+            nested = related_query._relationship_predicate(
+                ".".join(names[1:]),
+                constraint,
+            )
+            related_query._query.where_predicate(nested)
+        elif constraint is not None:
+            constraint(related_query)
+        related_filter = related_query.to_statement().whereclause
+        alias = self._service.morph_alias_for(
+            cast("type[object]", self._model),
+        )
+        if alias is None:
+            message = "The parent has no trusted morph alias in this app."
+            raise DatabaseConfigurationError(message)
+        related_entity = cast(
+            "AliasedClass[object]",
+            aliased(
+                descriptor.related_model,
+                name="morph_one_many_related",
+            ),
+        )
+        related_table = sa_inspect(related_entity).selectable
+        conditions: list[ColumnElement[bool]] = [
+            cast(
+                "ColumnElement[object]",
+                getattr(related_entity, descriptor.type_column),
+            )
+            == alias,
+            cast(
+                "ColumnElement[object]",
+                getattr(related_entity, descriptor.foreign_key),
+            )
+            == cast(
+                "ColumnElement[object]",
+                getattr(self._model, descriptor.owner_key),
+            ),
+        ]
+        if related_filter is not None:
+            conditions.append(
+                cast(
+                    "ColumnElement[bool]",
+                    ClauseAdapter(related_table).traverse(related_filter),
+                ),
+            )
+        return cast(
+            "ColumnElement[bool]",
+            select(literal(1))
+            .select_from(related_table)
+            .where(*conditions)
+            .correlate(self._table)
+            .exists(),
+        )
+
+    def _where_related_instances[RelatedT](
+        self,
+        related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+        relationship_name: str | None,
+        direction: RelationshipDirection,
+        boolean: Literal["and", "or"],
+    ) -> Self:
+        """Filter through one mapped relation using target primary keys.
+
+        Args:
+            related: One mapped target or a finite collection of targets.
+            relationship_name: Explicit relation name, if needed.
+            direction: Required SQLAlchemy relationship direction.
+            boolean: Whether to combine the predicate with AND or OR.
+
+        Returns:
+            This builder for further model query composition.
+
+        Raises:
+            DatabaseQueryError: If the relation, target, or model keys are
+                invalid for the requested operation.
+        """
+        related_models = _normalize_related_models(related)
+        name, target_type = self._related_relationship(
+            related_models,
+            relationship_name,
+            direction,
+        )
+        key_name = _primary_key_name(target_type)
+        identifiers = tuple(
+            getattr(model, key_name, None) for model in related_models
+        )
+        if any(identifier is None for identifier in identifiers):
+            message = "Related models must have non-null primary keys."
+            raise DatabaseQueryError(message)
+
+        def constrain(query: ModelQueryBuilder[object]) -> object:
+            """Match any supplied mapped target identifier.
+
+            Args:
+                query: Builder for the relation's mapped target class.
+
+            Returns:
+                The target query constrained by the supplied keys.
+            """
+            return query.where_in(key_name, identifiers)
+
+        predicate = self._relationship_predicate(name, constrain)
+        self._query.where_predicate(predicate, boolean=boolean)
+        return self
+
+    def _related_relationship(
+        self,
+        related: Sequence[object],
+        relationship_name: str | None,
+        direction: RelationshipDirection,
+    ) -> tuple[str, type[object]]:
+        """Resolve a matching mapped relationship for related instances.
+
+        Args:
+            related: Supplied mapped target objects.
+            relationship_name: Explicit relation name, if provided.
+            direction: Required SQLAlchemy relationship direction.
+
+        Returns:
+            Relation name and its mapped target class.
+
+        Raises:
+            DatabaseQueryError: If inference is ambiguous or the relation,
+                direction, or supplied target classes do not match.
+        """
+        mapper = _mapper(cast("type[object]", self._model))
+        if relationship_name is None:
+            if not related:
+                message = (
+                    "An explicit relationship is required for an empty "
+                    "related-model collection."
+                )
+                raise DatabaseQueryError(message)
+            first_type = type(related[0])
+            candidates = [
+                (name, relation)
+                for name, relation in mapper.relationships.items()
+                if relation.direction is direction
+                and isinstance(related[0], relation.mapper.class_)
+            ]
+            if len(candidates) != 1:
+                relation_kind = _relationship_direction_name(direction)
+                message = (
+                    f"A unique {relation_kind} relationship for the "
+                    f"related model type {first_type.__name__} is required."
+                )
+                raise DatabaseQueryError(message)
+            relationship_name, relation = candidates[0]
+        else:
+            relation = mapper.relationships.get(relationship_name)
+            if relation is None:
+                _raise_invalid_relationship()
+        if relation.direction is not direction:
+            relation_kind = _relationship_direction_name(direction)
+            message = f"The relationship must be {relation_kind}."
+            raise DatabaseQueryError(message)
+
+        target_type = cast("type[object]", relation.mapper.class_)
+        if any(not isinstance(model, target_type) for model in related):
+            message = "Related models must match the relationship target type."
+            raise DatabaseQueryError(message)
+        return relationship_name, target_type
 
     def _morph_relationship_predicate(
         self,
@@ -2980,6 +3766,26 @@ def _morph_to_descriptor(
     return None
 
 
+def _morph_one_many_descriptor(
+    model: type[object],
+    name: str,
+) -> MorphOne[object] | MorphMany[object] | None:
+    """Find a parent-side polymorphic relation without invoking its getter.
+
+    Args:
+        model: Mapped class whose inheritance graph is inspected.
+        name: Candidate direct relationship attribute.
+
+    Returns:
+        The declared MorphOne or MorphMany descriptor, when present.
+    """
+    for parent in model.__mro__:
+        descriptor = vars(parent).get(name)
+        if isinstance(descriptor, MorphOne | MorphMany):
+            return cast("MorphOne[object] | MorphMany[object]", descriptor)
+    return None
+
+
 def _is_mapped_column(model: type[object], name: str) -> bool:
     """Check a requested projection against mapped column attributes.
 
@@ -3011,6 +3817,46 @@ def _primary_key_name(model: type[object]) -> str:
         msg = "This model query requires a single-column primary key."
         raise DatabaseQueryError(msg)
     return keys[0].key
+
+
+def _normalize_related_models[RelatedT](
+    related: (RelatedT | Sequence[RelatedT] | ModelCollection[RelatedT]),
+) -> tuple[RelatedT, ...]:
+    """Normalize a model or finite model collection for relationship filters.
+
+    Args:
+        related: One mapped object, a Python sequence, or a model collection.
+
+    Returns:
+        A tuple whose members can be validated against one mapped relation.
+    """
+    if isinstance(related, ModelCollection):
+        # Runtime generic collection checks erase their element parameter.
+        return tuple(cast("ModelCollection[RelatedT]", related))
+    if isinstance(related, Sequence) and not isinstance(
+        related,
+        (str, bytes),
+    ):
+        return tuple(cast("Sequence[RelatedT]", related))
+    return (cast("RelatedT", related),)
+
+
+def _relationship_direction_name(
+    direction: RelationshipDirection,
+) -> str:
+    """Describe a required SQLAlchemy relation in native API language.
+
+    Args:
+        direction: Direction checked by a related-instance query method.
+
+    Returns:
+        Stable Titanspan wording for the supported direction.
+    """
+    if direction is RelationshipDirection.MANYTOONE:
+        return "belongs-to"
+    if direction is RelationshipDirection.MANYTOMANY:
+        return "many-to-many"
+    return "supported"
 
 
 def _sole_model[ResultT](models: Sequence[ResultT]) -> ResultT:

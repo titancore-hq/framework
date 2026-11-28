@@ -12,7 +12,7 @@ import anyio
 import pytest
 from sqlalchemy import Column, ForeignKey, Integer, String, Table
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 from tests.integration.database.postgresql_support import (
     configured_postgres_url,
 )
@@ -46,6 +46,11 @@ _STALE_TIMESTAMP_YEAR = 2000
 _CONCURRENT_TASK_COUNT = 2
 _EXPECTED_UPSERTED_SCORE = 2
 _EXPECTED_INCREMENT_VALUES = [1, 2]
+_EXPECTED_MORPH_CHILD_COUNT = 2
+_EXPECTED_MORPH_CHILD_SUM = 15
+_EXPECTED_MORPH_CHILD_AVERAGE = 7.5
+_EXPECTED_MORPH_CHILD_MINIMUM = 5
+_EXPECTED_MORPH_CHILD_MAXIMUM = 10
 _UNKNOWN_ROWCOUNT = -1
 _ROLLBACK_MARKER = "rollback marker"
 _TABLE_COMMENT_NAME = "postgres_schema_comments"
@@ -184,9 +189,10 @@ class PostgreSQLMorphChild(Model):
 
     table = "postgres_morph_children"
     timestamps = False
-    fillable = ("body",)
+    fillable = ("body", "score")
 
     body: Mapped[str]
+    score: Mapped[int]
     subject_type: Mapped[str | None]
     subject_id: Mapped[int | None]
 
@@ -215,6 +221,12 @@ class PostgreSQLMorphOwner(Model):
     fillable = ("label",)
 
     label: Mapped[str]
+    children_count: Mapped[int | None] = query_expression()
+    children_exist: Mapped[bool | None] = query_expression()
+    children_sum: Mapped[int | None] = query_expression()
+    children_avg: Mapped[float | None] = query_expression()
+    children_min: Mapped[int | None] = query_expression()
+    children_max: Mapped[int | None] = query_expression()
     children: ClassVar[MorphMany[PostgreSQLMorphChild]] = morph_many(
         PostgreSQLMorphChild,
         type_column="subject_type",
@@ -759,29 +771,88 @@ async def test_postgresql_morph_one_and_many_persist_and_resolve(
             await DB.statement_async(
                 "CREATE TABLE postgres_morph_children ("
                 "id SERIAL PRIMARY KEY, body TEXT NOT NULL, "
-                "subject_type TEXT, subject_id INTEGER, "
+                "score INTEGER NOT NULL, subject_type TEXT, "
+                "subject_id INTEGER, "
                 "created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)"
             )
             owner = await PostgreSQLMorphOwner.create_async(
                 {"label": "owner"},
             )
+            another_owner = await PostgreSQLMorphOwner.create_async(
+                {"label": "another owner"},
+            )
 
             child = await owner.children.create_async(
                 {
                     "body": "related",
+                    "score": 10,
                     "subject_type": "spoofed",
                     "subject_id": 999,
                 },
+            )
+            second_child = await owner.children.create_async(
+                {"body": "other", "score": 5},
+            )
+            await another_owner.children.create_async(
+                {"body": "related", "score": 99},
             )
 
             resolved_children = await owner.children.resolve_async()
             resolved_one = await owner.featured_child.resolve_async()
 
-            assert resolved_children.model_keys() == (child.id,)
+            assert resolved_children.model_keys() == (
+                child.id,
+                second_child.id,
+            )
             assert resolved_one is not None
             assert resolved_one.id == child.id
             assert child.subject_type == "postgres_owner"
             assert child.subject_id == owner.id
+
+            matching_owners = (
+                await PostgreSQLMorphOwner.query()
+                .where_relation(
+                    "children",
+                    "body",
+                    "related",
+                )
+                .get_async()
+            )
+            assert matching_owners.model_keys() == (
+                owner.id,
+                another_owner.id,
+            )
+            constrained_owners = await (
+                PostgreSQLMorphOwner.query()
+                .with_where_has(
+                    "children",
+                    lambda query: query.where("body", "related"),
+                )
+                .where("id", owner.id)
+                .get_async()
+            )
+            assert constrained_owners.model_keys() == (owner.id,)
+            assert (
+                await constrained_owners[0].children.resolve_async()
+            ).model_keys() == (child.id,)
+
+            aggregates = await (
+                PostgreSQLMorphOwner.query()
+                .with_count("children")
+                .with_exists("children", attribute="children_exist")
+                .with_sum("children", "score", attribute="children_sum")
+                .with_avg("children", "score", attribute="children_avg")
+                .with_min("children", "score", attribute="children_min")
+                .with_max("children", "score", attribute="children_max")
+                .where("id", owner.id)
+                .get_async()
+            )
+            assert aggregates[0].children_count == _EXPECTED_MORPH_CHILD_COUNT
+            assert aggregates[0].children_exist is True
+            assert aggregates[0].children_sum == _EXPECTED_MORPH_CHILD_SUM
+            assert aggregates[0].children_avg == _EXPECTED_MORPH_CHILD_AVERAGE
+            assert aggregates[0].children_min == _EXPECTED_MORPH_CHILD_MINIMUM
+            assert aggregates[0].children_max == _EXPECTED_MORPH_CHILD_MAXIMUM
         finally:
             await DB.statement_async(
                 "DROP TABLE IF EXISTS postgres_morph_children",

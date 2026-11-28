@@ -19,6 +19,7 @@ from titanspan.facades.database import DB
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from titanspan.contracts.database import DatabaseService
     from titanspan.database.orm_builder import ModelQueryBuilder
 
     class _MorphModel[ModelT](Protocol):
@@ -64,6 +65,10 @@ if TYPE_CHECKING:
             ...
 
 
+_MORPH_ONE_MANY_CACHE_KEY = "titanspan_morph_one_many_results"
+type _MorphOneManyCacheEntry = tuple[object, str, object, object]
+
+
 class MorphOne[RelatedT]:
     """Declare an explicit polymorphic one-to-one relationship.
 
@@ -93,6 +98,16 @@ class MorphOne[RelatedT]:
         self.type_column = type_column
         self.foreign_key = foreign_key
         self.owner_key = owner_key
+        self._relationship_name: str | None = None
+
+    def __set_name__(self, _owner: type[object], name: str) -> None:
+        """Remember the parent attribute used to cache eager results.
+
+        Args:
+            _owner: Parent class supplied by the descriptor protocol.
+            name: Python attribute mapped to this relation.
+        """
+        self._relationship_name = name
 
     def __get__(
         self,
@@ -121,6 +136,7 @@ class MorphOne[RelatedT]:
             type_column=self.type_column,
             foreign_key=self.foreign_key,
             owner_key=self.owner_key,
+            relationship_name=self._relationship_name or "",
         )
 
 
@@ -153,6 +169,16 @@ class MorphMany[RelatedT]:
         self.type_column = type_column
         self.foreign_key = foreign_key
         self.owner_key = owner_key
+        self._relationship_name: str | None = None
+
+    def __set_name__(self, _owner: type[object], name: str) -> None:
+        """Remember the parent attribute used to cache eager results.
+
+        Args:
+            _owner: Parent class supplied by the descriptor protocol.
+            name: Python attribute mapped to this relation.
+        """
+        self._relationship_name = name
 
     def __get__(
         self,
@@ -181,6 +207,7 @@ class MorphMany[RelatedT]:
             type_column=self.type_column,
             foreign_key=self.foreign_key,
             owner_key=self.owner_key,
+            relationship_name=self._relationship_name or "",
         )
 
 
@@ -198,6 +225,7 @@ class _MorphOneOrManyRelation[RelatedT]:
         type_column: str,
         foreign_key: str,
         owner_key: str,
+        relationship_name: str = "",
     ) -> None:
         """Validate mapper attributes and retain their owning model objects.
 
@@ -207,6 +235,7 @@ class _MorphOneOrManyRelation[RelatedT]:
             type_column: Child-model discriminator attribute.
             foreign_key: Child-model attribute referencing the owner key.
             owner_key: Mapped key attribute on the declaring parent model.
+            relationship_name: Parent attribute used for eager result state.
 
         Raises:
             DatabaseConfigurationError: If a declared field is unmapped.
@@ -239,6 +268,7 @@ class _MorphOneOrManyRelation[RelatedT]:
         self._type_column = type_column
         self._foreign_key = foreign_key
         self._owner_key = owner_key
+        self._relationship_name = relationship_name
 
     def query(self) -> ModelQueryBuilder[RelatedT]:
         """Build a child query constrained to this parent and trusted alias.
@@ -364,6 +394,7 @@ class _MorphOneOrManyRelation[RelatedT]:
         if not _is_nullable_column(self._related_model, self._foreign_key):
             message = "The polymorphic foreign key must be nullable to detach."
             raise DatabaseConfigurationError(message)
+        self._clear_eager_result()
         setattr(model, self._type_column, None)
         setattr(model, self._foreign_key, None)
 
@@ -400,11 +431,18 @@ class _MorphOneOrManyRelation[RelatedT]:
             message = "The polymorphic child has an incompatible model type."
             raise DatabaseConfigurationError(message)
         alias, key = self._association_values()
+        self._clear_eager_result()
         setattr(model, self._type_column, alias)
         setattr(model, self._foreign_key, key)
 
-    def _association_values(self) -> tuple[str, object]:
+    def _association_values(
+        self,
+        service: DatabaseService | None = None,
+    ) -> tuple[str, object]:
         """Return this parent's trusted discriminator and mapped key.
+
+        Args:
+            service: Optional application service already selected by a query.
 
         Returns:
             The configured alias and non-null owner key.
@@ -413,7 +451,8 @@ class _MorphOneOrManyRelation[RelatedT]:
             DatabaseConfigurationError: If the active app lacks an alias.
             DatabaseQueryError: If the owner key has not been assigned.
         """
-        alias = DB.resolve_service().morph_alias_for(type(self._parent))
+        active_service = service or DB.resolve_service()
+        alias = active_service.morph_alias_for(type(self._parent))
         if alias is None:
             message = "The parent has no trusted morph alias in this app."
             raise DatabaseConfigurationError(message)
@@ -422,6 +461,117 @@ class _MorphOneOrManyRelation[RelatedT]:
             message = "The polymorphic owner requires a non-null owner key."
             raise DatabaseQueryError(message)
         return alias, key
+
+    def target_for_eager_loading(
+        self,
+        service: DatabaseService,
+    ) -> tuple[str, object] | None:
+        """Return this relation's trusted alias and key for batched loading.
+
+        Args:
+            service: Database service that owns the application morph map.
+
+        Returns:
+            Trusted parent alias and owner key, or ``None`` for a null key.
+
+        Raises:
+            DatabaseConfigurationError: If the parent has no trusted alias.
+        """
+        owner_key = getattr(self._parent, self._owner_key)
+        if owner_key is None:
+            return None
+        alias = service.morph_alias_for(type(self._parent))
+        if alias is None:
+            message = "The parent has no trusted morph alias in this app."
+            raise DatabaseConfigurationError(message)
+        return alias, owner_key
+
+    def _store_eager_result(
+        self,
+        service: DatabaseService,
+        alias: str,
+        owner_key: object,
+        result: object,
+    ) -> None:
+        """Cache related rows loaded for this parent and app service.
+
+        Args:
+            service: Database service that performed the target query.
+            alias: Trusted morph discriminator for this parent class.
+            owner_key: Parent key used by the batched child query.
+            result: Relation value assembled from the matching child rows.
+        """
+        if not self._relationship_name:
+            return
+        info = cast("dict[str, object]", sa_inspect(self._parent).info)
+        cache_value = info.setdefault(_MORPH_ONE_MANY_CACHE_KEY, {})
+        cache = cast(
+            "dict[str, _MorphOneManyCacheEntry]",
+            cache_value,
+        )
+        cache[self._relationship_name] = (
+            service,
+            alias,
+            owner_key,
+            result,
+        )
+
+    def _cached_eager_result(
+        self,
+        service: DatabaseService,
+        alias: str,
+        owner_key: object,
+    ) -> tuple[bool, object | None]:
+        """Read a matching per-instance eager result without opening a query.
+
+        Args:
+            service: Database service resolving this relation.
+            alias: Current trusted morph discriminator.
+            owner_key: Current mapped parent key.
+
+        Returns:
+            Whether a cached result matches and its stored value.
+        """
+        if not self._relationship_name:
+            return False, None
+        info = cast("dict[str, object]", sa_inspect(self._parent).info)
+        cache_value = info.get(_MORPH_ONE_MANY_CACHE_KEY)
+        if not isinstance(cache_value, dict):
+            return False, None
+        cache = cast(
+            "dict[str, _MorphOneManyCacheEntry]",
+            cache_value,
+        )
+        entry = cache.get(self._relationship_name)
+        if entry is None:
+            return False, None
+        cached_service, cached_alias, cached_key, result = entry
+        if (
+            cached_service is not service
+            or cached_alias != alias
+            or cached_key != owner_key
+        ):
+            cache.pop(self._relationship_name, None)
+            return False, None
+        return True, result
+
+    def _clear_eager_result(self) -> None:
+        """Discard one cached value before changing its child association.
+
+        The cache describes all current children for one parent, so writes
+        through this relation must invalidate it before changing mapped keys.
+        """
+        if not self._relationship_name:
+            return
+        info = cast("dict[str, object]", sa_inspect(self._parent).info)
+        cache_value = info.get(_MORPH_ONE_MANY_CACHE_KEY)
+        if not isinstance(cache_value, dict):
+            return
+        cache = cast(
+            "dict[str, _MorphOneManyCacheEntry]",
+            cache_value,
+        )
+        cache.pop(self._relationship_name, None)
 
 
 class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
@@ -438,6 +588,11 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         """
         if getattr(self._parent, self._owner_key) is None:
             return None
+        service = DB.resolve_service()
+        alias, key = self._association_values(service)
+        cached, result = self._cached_eager_result(service, alias, key)
+        if cached:
+            return cast("RelatedT | None", result)
         return self.query().first()
 
     async def resolve_async(self) -> RelatedT | None:
@@ -448,7 +603,30 @@ class MorphOneRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         """
         if getattr(self._parent, self._owner_key) is None:
             return None
+        service = DB.resolve_service()
+        alias, key = self._association_values(service)
+        cached, result = self._cached_eager_result(service, alias, key)
+        if cached:
+            return cast("RelatedT | None", result)
         return await self.query().first_async()
+
+    def remember_eager_results(
+        self,
+        service: DatabaseService,
+        alias: str,
+        owner_key: object,
+        related: tuple[object, ...],
+    ) -> None:
+        """Cache the first matching child for this one-to-one relation.
+
+        Args:
+            service: Database service that performed the target query.
+            alias: Trusted parent discriminator used by the query.
+            owner_key: Parent key used by the query.
+            related: Matching children in database result order.
+        """
+        result = related[0] if related else None
+        self._store_eager_result(service, alias, owner_key, result)
 
 
 class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
@@ -466,6 +644,14 @@ class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         """
         if getattr(self._parent, self._owner_key) is None:
             return ModelCollection(())
+        service = DB.resolve_service()
+        target = self.target_for_eager_loading(service)
+        if target is None:
+            return ModelCollection(())
+        alias, key = target
+        cached, result = self._cached_eager_result(service, alias, key)
+        if cached:
+            return cast("ModelCollection[RelatedT]", result)
         return self.query().get()
 
     async def resolve_async(self) -> ModelCollection[RelatedT]:
@@ -477,7 +663,38 @@ class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         """
         if getattr(self._parent, self._owner_key) is None:
             return ModelCollection(())
+        service = DB.resolve_service()
+        target = self.target_for_eager_loading(service)
+        if target is None:
+            return ModelCollection(())
+        alias, key = target
+        cached, result = self._cached_eager_result(service, alias, key)
+        if cached:
+            return cast("ModelCollection[RelatedT]", result)
         return await self.query().get_async()
+
+    def remember_eager_results(
+        self,
+        service: DatabaseService,
+        alias: str,
+        owner_key: object,
+        related: tuple[object, ...],
+    ) -> None:
+        """Cache every matching child for this one-to-many relation.
+
+        Args:
+            service: Database service that performed the target query.
+            alias: Trusted parent discriminator used by the query.
+            owner_key: Parent key used by the query.
+            related: Matching children in database result order.
+        """
+        related_models = cast("tuple[RelatedT, ...]", related)
+        self._store_eager_result(
+            service,
+            alias,
+            owner_key,
+            ModelCollection(related_models),
+        )
 
 
 def morph_one[RelatedT](

@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 import anyio
 import pytest
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from titanspan.database import (
     DatabaseConfigurationError,
@@ -39,9 +40,26 @@ class _MorphedPost(Model):
     """
 
     table = "database_morph_posts"
-    fillable = ("title",)
+    fillable = ("title", "author_id")
 
     title: Mapped[str]
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("database_morph_authors.id"),
+        nullable=True,
+    )
+    author: Mapped[_MorphedAuthor | None] = relationship()
+
+
+class _MorphedAuthor(Model):
+    """Represent an author loaded through one MorphTo target type.
+
+    Nested eager loading uses this model to verify per-type relation paths.
+    """
+
+    table = "database_morph_authors"
+    fillable = ("name",)
+
+    name: Mapped[str]
 
 
 class _MorphedVideo(Model):
@@ -51,9 +69,26 @@ class _MorphedVideo(Model):
     """
 
     table = "database_morph_videos"
-    fillable = ("title",)
+    fillable = ("title", "channel_id")
 
     title: Mapped[str]
+    channel_id: Mapped[int | None] = mapped_column(
+        ForeignKey("database_morph_channels.id"),
+        nullable=True,
+    )
+    channel: Mapped[_MorphedChannel | None] = relationship()
+
+
+class _MorphedChannel(Model):
+    """Represent a channel loaded through one MorphTo target type.
+
+    Its distinct relationship path verifies target-specific loading rules.
+    """
+
+    table = "database_morph_channels"
+    fillable = ("name",)
+
+    name: Mapped[str]
 
 
 class _MorphedComment(Model):
@@ -114,6 +149,12 @@ class _MorphedInvalidAsset(Model):
         type_column="missing_type",
         foreign_key="missing_id",
     )
+
+
+_MORPH_NESTED_RELATIONS: dict[type[object], tuple[str, ...]] = {
+    _MorphedPost: ("author",),
+    _MorphedVideo: ("channel",),
+}
 
 
 def test_sync_null_morph_target_needs_no_application_context() -> None:
@@ -483,6 +524,149 @@ async def test_morph_to_eager_loading_batches_mixed_targets(
             second_post.id,
             video.id,
         ]
+
+
+async def test_morph_to_eager_loads_target_specific_relationships(
+    application: Application,
+) -> None:
+    """Eager-load nested relations separately for each trusted target type.
+
+    Args:
+        application: Isolated SQLite application for the test.
+    """
+    async with application:
+        await _create_schema()
+        author = await _MorphedAuthor.create_async({"name": "Author"})
+        channel = await _MorphedChannel.create_async({"name": "Channel"})
+        post = await _MorphedPost.create_async(
+            {"title": "Post", "author_id": author.id},
+        )
+        video = await _MorphedVideo.create_async(
+            {"title": "Video", "channel_id": channel.id},
+        )
+        await _MorphedAsset.create_async(
+            {
+                "title": "Post asset",
+                "imageable_type": "post",
+                "imageable_id": post.id,
+            },
+        )
+        await _MorphedAsset.create_async(
+            {
+                "title": "Video asset",
+                "imageable_type": "video",
+                "imageable_id": video.id,
+            },
+        )
+
+        async with assert_query_count_async(5):
+            assets = await (
+                _MorphedAsset.query()
+                .select("title")
+                .with_morph(
+                    "imageable",
+                    _MORPH_NESTED_RELATIONS,
+                )
+                .get_async()
+            )
+            targets = [
+                await asset.imageable.resolve_async() for asset in assets
+            ]
+
+        assert isinstance(targets[0], _MorphedPost)
+        assert targets[0].author is not None
+        assert targets[0].author.name == "Author"
+        assert isinstance(targets[1], _MorphedVideo)
+        assert targets[1].channel is not None
+        assert targets[1].channel.name == "Channel"
+
+        with pytest.raises(
+            DatabaseQueryError,
+            match="must be declared by the relationship",
+        ):
+            _MorphedAsset.query().with_morph(
+                "imageable",
+                {_MorphedComment: ("title",)},
+            )
+        with pytest.raises(DatabaseQueryError, match="not mapped"):
+            _MorphedAsset.query().with_morph("missing", {})
+        with pytest.raises(DatabaseQueryError, match="not mapped"):
+            _MorphedAsset.query().with_morph(
+                "imageable",
+                {_MorphedPost: ("missing",)},
+            )
+
+        async with (
+            assert_query_count_async(5),
+            _MorphedAsset.query()
+            .with_morph("imageable", _MORPH_NESTED_RELATIONS)
+            .order_by("id")
+            .stream_async(batch_size=2) as stream,
+        ):
+            streamed_assets = [asset async for asset in stream]
+            streamed_targets = [
+                await asset.imageable.resolve_async()
+                for asset in streamed_assets
+            ]
+        assert isinstance(streamed_targets[0], _MorphedPost)
+        assert streamed_targets[0].author is not None
+        assert isinstance(streamed_targets[1], _MorphedVideo)
+        assert streamed_targets[1].channel is not None
+
+        sync_names = await anyio.to_thread.run_sync(
+            _load_sync_morph_nested_targets,
+        )
+        assert sync_names == ("Author", "Channel")
+        sync_stream_names = await anyio.to_thread.run_sync(
+            _load_sync_morph_nested_stream,
+        )
+        assert sync_stream_names == ("Author", "Channel")
+
+
+def _load_sync_morph_nested_targets() -> tuple[str, str]:
+    """Load nested MorphTo targets through the sync query path.
+
+    Returns:
+        Names from each target type's distinct nested relation.
+    """
+    with assert_query_count(5):
+        assets = (
+            _MorphedAsset.query()
+            .with_morph(
+                "imageable",
+                _MORPH_NESTED_RELATIONS,
+            )
+            .order_by("id")
+            .get()
+        )
+        targets = tuple(asset.imageable.resolve() for asset in assets)
+    assert isinstance(targets[0], _MorphedPost)
+    assert targets[0].author is not None
+    assert isinstance(targets[1], _MorphedVideo)
+    assert targets[1].channel is not None
+    return targets[0].author.name, targets[1].channel.name
+
+
+def _load_sync_morph_nested_stream() -> tuple[str, str]:
+    """Load target-specific MorphTo relations in bounded sync batches.
+
+    Returns:
+        Names from each target type's distinct nested relation.
+    """
+    with (
+        assert_query_count(5),
+        _MorphedAsset.query()
+        .with_morph("imageable", _MORPH_NESTED_RELATIONS)
+        .order_by("id")
+        .stream(batch_size=2) as stream,
+    ):
+        assets = tuple(stream)
+        targets = tuple(asset.imageable.resolve() for asset in assets)
+    assert isinstance(targets[0], _MorphedPost)
+    assert targets[0].author is not None
+    assert isinstance(targets[1], _MorphedVideo)
+    assert targets[1].channel is not None
+    return targets[0].author.name, targets[1].channel.name
 
 
 async def test_morph_to_eager_cache_is_application_scoped(
@@ -1015,14 +1199,26 @@ async def _create_schema() -> None:
     more than one table.
     """
     await DB.statement_async(
-        "CREATE TABLE database_morph_posts ("
-        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
+        "CREATE TABLE database_morph_authors ("
+        "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
         "created_at TIMESTAMP, updated_at TIMESTAMP)"
     )
     await DB.statement_async(
-        "CREATE TABLE database_morph_videos ("
-        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
+        "CREATE TABLE database_morph_channels ("
+        "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
         "created_at TIMESTAMP, updated_at TIMESTAMP)"
+    )
+    await DB.statement_async(
+        "CREATE TABLE database_morph_posts ("
+        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, author_id INTEGER, "
+        "created_at TIMESTAMP, updated_at TIMESTAMP, "
+        "FOREIGN KEY(author_id) REFERENCES database_morph_authors(id))"
+    )
+    await DB.statement_async(
+        "CREATE TABLE database_morph_videos ("
+        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, channel_id INTEGER, "
+        "created_at TIMESTAMP, updated_at TIMESTAMP, "
+        "FOREIGN KEY(channel_id) REFERENCES database_morph_channels(id))"
     )
     await DB.statement_async(
         "CREATE TABLE database_morph_assets ("

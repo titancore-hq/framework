@@ -71,6 +71,14 @@ public release.
   models exposed by SQLAlchemy association proxies.
 - Batch eager loading for direct MorphTo relationships during sync and async
   retrieval and bounded streaming.
+- Eager-load type-specific nested relationships through `with_morph()` in
+  sync and async retrieval and bounded streaming.
+- Batch-load parent-side MorphOne and MorphMany relations for sync and async
+  retrieval and bounded streaming.
+- Filter and aggregate through MorphOne and MorphMany relations, including
+  nested mapped-child existence predicates and conditional eager loading.
+- Filter model queries by related belongs-to or many-to-many instances with
+  sync and async `where_belongs_to()` and `where_attached_to()` predicates.
 - Filter MorphTo relationships with sync and async existence predicates over
   explicit trusted target types, per-type query constraints, and mapped-column
   comparisons.

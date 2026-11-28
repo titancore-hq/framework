@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 import anyio
 import pytest
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
 from titanspan.database import (
     DatabaseConfigurationError,
@@ -20,6 +21,8 @@ from titanspan.database import (
     MorphManyRelation,
     MorphOne,
     MorphOneRelation,
+    assert_query_count,
+    assert_query_count_async,
     morph_many,
     morph_one,
 )
@@ -27,10 +30,17 @@ from titanspan.facades.database import DB
 from titanspan.foundation import Application
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
     from pathlib import Path
+
+    from sqlalchemy.sql.elements import ColumnElement
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 _SYNC_RELATION_COUNT = 2
+_EXPECTED_MORPH_PARENT_COUNT = 3
+_EXPECTED_MORPH_EAGER_QUERY_COUNT = 3
+_EXPECTED_MORPH_STREAM_QUERY_COUNT = 3
+_EXPECTED_UPDATED_MORPH_MANY_COUNT = 2
 
 
 class _MorphComment(Model):
@@ -40,11 +50,47 @@ class _MorphComment(Model):
     """
 
     table = "database_morph_one_many_comments"
-    fillable = ("body",)
+    fillable = ("body", "author_id", "score", "is_visible")
+    global_scopes: ClassVar[
+        Mapping[str, Callable[[], ColumnElement[bool]]]
+    ] = {}
 
     body: Mapped[str]
+    score: Mapped[int | None] = mapped_column(nullable=True)
+    is_visible: Mapped[bool] = mapped_column(default=True)
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("database_morph_one_many_authors.id"),
+        nullable=True,
+    )
+    author: Mapped[_MorphAuthor | None] = relationship()
     commentable_type: Mapped[str | None] = mapped_column(nullable=True)
     commentable_id: Mapped[int | None] = mapped_column(nullable=True)
+
+
+def _visible_morph_comment_scope() -> ColumnElement[bool]:
+    """Return the public-comment predicate used by morph queries.
+
+    Returns:
+        A SQLAlchemy predicate excluding hidden comments.
+    """
+    return _MorphComment.is_visible.is_(True)
+
+
+_MorphComment.global_scopes = {
+    "visible": _visible_morph_comment_scope,
+}
+
+
+class _MorphAuthor(Model):
+    """Represent a mapped relation nested below a polymorphic child.
+
+    Nested eager loading and existence filters traverse this ordinary ORM edge.
+    """
+
+    table = "database_morph_one_many_authors"
+    fillable = ("name",)
+
+    name: Mapped[str]
 
 
 class _StrictMorphComment(Model):
@@ -85,6 +131,7 @@ class _MorphPost(Model):
     fillable = ("title",)
 
     title: Mapped[str]
+    public_key: Mapped[int | None] = mapped_column(nullable=True)
     comments: ClassVar[MorphMany[_MorphComment]] = morph_many(
         _MorphComment,
         type_column="commentable_type",
@@ -95,6 +142,18 @@ class _MorphPost(Model):
         type_column="commentable_type",
         foreign_key="commentable_id",
     )
+    keyed_comments: ClassVar[MorphMany[_MorphComment]] = morph_many(
+        _MorphComment,
+        type_column="commentable_type",
+        foreign_key="commentable_id",
+        owner_key="public_key",
+    )
+    comments_count: Mapped[int | None] = query_expression()
+    comments_exist: Mapped[bool | None] = query_expression()
+    comments_sum: Mapped[int | None] = query_expression()
+    comments_avg: Mapped[float | None] = query_expression()
+    comments_min: Mapped[int | None] = query_expression()
+    comments_max: Mapped[int | None] = query_expression()
     strict_comments: ClassVar[MorphMany[_StrictMorphComment]] = morph_many(
         _StrictMorphComment,
         type_column="commentable_type",
@@ -122,6 +181,21 @@ class _MorphVideo(Model):
         type_column="commentable_type",
         foreign_key="commentable_id",
     )
+
+
+class _MorphPostReference(Model):
+    """Represent a mapped path that continues through a morph relation.
+
+    Its relationship graph exercises nested correlated predicates.
+    """
+
+    table = "database_morph_one_many_references"
+    fillable = ("post_id",)
+
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("database_morph_one_many_posts.id"),
+    )
+    post: Mapped[_MorphPost] = relationship()
 
 
 @pytest.fixture
@@ -220,6 +294,295 @@ async def test_morph_many_and_one_query_and_persist_associations(
         assert await post.featured_comment.resolve_async() is None
 
 
+async def test_morph_one_many_eager_loading_batches_parent_relations(
+    application: Application,
+) -> None:
+    """Eager-load MorphOne and MorphMany results for each parent batch.
+
+    Args:
+        application: Isolated SQLite application for the test.
+    """
+    async with application:
+        await _create_schema()
+        first_post = await _MorphPost.create_async({"title": "First"})
+        second_post = await _MorphPost.create_async({"title": "Second"})
+        await _MorphPost.create_async({"title": "Empty"})
+        video = await _MorphVideo.create_async({"title": "Video"})
+        first_comment = await first_post.comments.create_async(
+            {"body": "first"},
+        )
+        second_comment = await second_post.comments.create_async(
+            {"body": "second"},
+        )
+        await video.comments.create_async({"body": "video"})
+
+        async with assert_query_count_async(
+            _EXPECTED_MORPH_EAGER_QUERY_COUNT,
+        ):
+            posts = await (
+                _MorphPost.query()
+                .select("title")
+                .with_("comments", "featured_comment")
+                .order_by("id")
+                .get_async()
+            )
+            comments = [await post.comments.resolve_async() for post in posts]
+            featured = [
+                await post.featured_comment.resolve_async() for post in posts
+            ]
+
+        assert [items.model_keys() for items in comments] == [
+            (first_comment.id,),
+            (second_comment.id,),
+            (),
+        ]
+        assert [item.id if item is not None else None for item in featured] == [
+            first_comment.id,
+            second_comment.id,
+            None,
+        ]
+
+        async with assert_query_count_async(2):
+            video_model = await (
+                _MorphVideo.query().with_("comments").first_or_fail_async()
+            )
+            video_comments = await video_model.comments.resolve_async()
+        assert [item.body for item in video_comments] == ["video"]
+
+        async with (
+            assert_query_count_async(_EXPECTED_MORPH_STREAM_QUERY_COUNT),
+            _MorphPost.query()
+            .with_("comments")
+            .order_by("id")
+            .stream_async(batch_size=2) as stream,
+        ):
+            streamed_posts = [post async for post in stream]
+            streamed_comments = [
+                await post.comments.resolve_async() for post in streamed_posts
+            ]
+        assert [items.model_keys() for items in streamed_comments] == [
+            (first_comment.id,),
+            (second_comment.id,),
+            (),
+        ]
+
+        async with assert_query_count_async(2):
+            await posts[0].comments.create_async({"body": "new"})
+            refreshed_comments = await posts[0].comments.resolve_async()
+        assert len(refreshed_comments) == _EXPECTED_UPDATED_MORPH_MANY_COUNT
+
+        sync_results = await anyio.to_thread.run_sync(
+            _load_sync_morph_eager_relations,
+        )
+        assert sync_results == ((2, 1, 0), (2, 1, 0))
+
+
+async def test_morph_one_many_existence_predicates_and_scopes(
+    application: Application,
+) -> None:
+    """Filter morph owners while respecting child visibility scopes.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        fixture = await _seed_morph_existence_fixture()
+        matched_post, _, empty_post, _, matching_comment = fixture
+        matched = (
+            await _MorphPost.query()
+            .where_has(
+                "comments",
+                lambda query: query.where("body", "match"),
+            )
+            .get_async()
+        )
+        missing = (
+            await _MorphPost.query()
+            .where_doesnt_have(
+                "comments",
+            )
+            .get_async()
+        )
+        related = (
+            await _MorphPost.query()
+            .where_relation(
+                "comments",
+                "body",
+                "match",
+            )
+            .get_async()
+        )
+        assert matched.model_keys() == (matched_post.id,)
+        assert missing.model_keys() == (empty_post.id,)
+        assert related.model_keys() == (matched_post.id,)
+
+        visible = await (
+            _MorphPost.query()
+            .with_("comments")
+            .where("id", matched_post.id)
+            .first_or_fail_async()
+        )
+        visible_comments = await visible.comments.resolve_async()
+        assert [comment.body for comment in visible_comments] == [
+            "match",
+            "ignore",
+        ]
+
+        constrained = (
+            await _MorphPost.query()
+            .with_where_has(
+                "comments",
+                lambda query: query.where("body", "match"),
+            )
+            .get_async()
+        )
+        assert constrained.model_keys() == (matched_post.id,)
+        assert [
+            comment.id
+            for comment in await constrained[0].comments.resolve_async()
+        ] == [matching_comment.id]
+
+        sync_results = await anyio.to_thread.run_sync(
+            _load_sync_morph_existence_queries,
+        )
+        assert sync_results == (
+            (matched_post.id,),
+            (empty_post.id,),
+            (matched_post.id,),
+            (matching_comment.id,),
+        )
+
+
+async def test_morph_one_many_nested_existence_and_eager_loading(
+    application: Application,
+) -> None:
+    """Traverse mapped child edges and mapped prefixes around morph paths.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        fixture = await _seed_morph_existence_fixture()
+        matched_post = fixture[0]
+        author = fixture[3]
+        matching_comment = fixture[4]
+        reference = await _MorphPostReference.create_async(
+            {"post_id": matched_post.id},
+        )
+        nested_references = (
+            await _MorphPostReference.query()
+            .where_has(
+                "post.comments.author",
+                lambda query: query.where("name", author.name),
+            )
+            .get_async()
+        )
+        assert nested_references.model_keys() == (reference.id,)
+
+        nested = await (
+            _MorphPost.query()
+            .with_("comments.author")
+            .where("id", matched_post.id)
+            .get_async()
+        )
+        async with assert_query_count_async(0):
+            nested_comments = await nested[0].comments.resolve_async()
+            assert nested_comments[0].author is not None
+            assert nested_comments[0].author.name == author.name
+        assert nested_comments[0].id == matching_comment.id
+
+        nested_matches = (
+            await _MorphPost.query()
+            .where_has(
+                "comments.author",
+                lambda query: query.where("name", author.name),
+            )
+            .get_async()
+        )
+        assert nested_matches.model_keys() == (matched_post.id,)
+        nested_constrained = (
+            await _MorphPost.query()
+            .with_where_has(
+                "comments.author",
+                lambda query: query.where("name", author.name),
+            )
+            .get_async()
+        )
+        assert nested_constrained.model_keys() == (matched_post.id,)
+        constrained_comments = await nested_constrained[
+            0
+        ].comments.resolve_async()
+        assert constrained_comments[0].author is not None
+        assert constrained_comments[0].author.name == author.name
+
+
+async def test_morph_one_many_relationship_aggregates(
+    application: Application,
+) -> None:
+    """Load all supported direct morph aggregates and deferred counts.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _seed_morph_existence_fixture()
+        aggregates = await (
+            _MorphPost.query()
+            .with_count("comments")
+            .with_exists("comments", attribute="comments_exist")
+            .with_sum("comments", "score", attribute="comments_sum")
+            .with_avg("comments", "score", attribute="comments_avg")
+            .with_min("comments", "score", attribute="comments_min")
+            .with_max("comments", "score", attribute="comments_max")
+            .order_by("id")
+            .get_async()
+        )
+        assert [post.comments_count for post in aggregates] == [2, 1, 0]
+        assert [post.comments_exist for post in aggregates] == [
+            True,
+            True,
+            False,
+        ]
+        assert [post.comments_sum for post in aggregates] == [15, 20, None]
+        assert [post.comments_avg for post in aggregates] == [7.5, 20.0, None]
+        assert [post.comments_min for post in aggregates] == [5, 20, None]
+        assert [post.comments_max for post in aggregates] == [10, 20, None]
+
+        deferred = await _MorphPost.query().get_async()
+        await deferred.load_aggregate_async(
+            "comments",
+            "count",
+            attribute="comments_count",
+        )
+        assert [post.comments_count for post in deferred] == [2, 1, 0]
+
+
+async def test_morph_relationship_queries_reject_invalid_paths(
+    application: Application,
+) -> None:
+    """Reject malformed morph paths and unmapped aggregate columns.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        with pytest.raises(DatabaseQueryError, match="not mapped"):
+            _MorphPost.query().where_has("")
+        with pytest.raises(DatabaseQueryError, match="not mapped"):
+            _MorphPost.query().where_has("missing")
+        with pytest.raises(DatabaseQueryError, match="not mapped"):
+            _MorphPost.query().with_where(
+                "comments.missing",
+                lambda query: query,
+            )
+        with pytest.raises(DatabaseQueryError, match="Aggregate column"):
+            _MorphPost.query().with_sum(
+                "comments",
+                "missing",
+                attribute="comments_sum",
+            )
+
+
 async def test_morph_relations_support_sync_access_and_unsaved_guards(
     application: Application,
 ) -> None:
@@ -292,6 +655,76 @@ async def test_morph_relations_require_a_trusted_owner_alias(
         post = _UnregisteredPost(title="Not mapped")
         with pytest.raises(DatabaseConfigurationError, match="trusted morph"):
             post.comments.query()
+        with pytest.raises(DatabaseConfigurationError, match="trusted morph"):
+            _UnregisteredPost.query().where_has("comments")
+
+
+async def test_morph_eager_loading_skips_null_owner_keys(
+    application: Application,
+) -> None:
+    """Skip related queries when the configured owner key is null.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        await _MorphPost.create_async({"title": "No public key"})
+        async with assert_query_count_async(1):
+            posts = await (
+                _MorphPost.query()
+                .select("title")
+                .with_("keyed_comments")
+                .get_async()
+            )
+            related = await posts[0].keyed_comments.resolve_async()
+        assert len(related) == 0
+
+
+async def test_morph_eager_cache_is_application_scoped(
+    application: Application,
+    tmp_path: Path,
+) -> None:
+    """Discard eager child rows when the active Database app changes.
+
+    Args:
+        application: First isolated SQLite application.
+        tmp_path: Temporary root for the second app's distinct database.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPost.create_async({"title": "First app"})
+        await post.comments.create_async({"body": "first app comment"})
+        eager_posts = await _MorphPost.query().with_("comments").get_async()
+        cached_post = eager_posts[0]
+        assert len(await cached_post.comments.resolve_async()) == 1
+
+    second_base_path = tmp_path / "second-app"
+    (second_base_path / "routes").mkdir(parents=True)
+    second_application = Application(
+        base_path=second_base_path,
+        config={
+            "database": {
+                "default": "sqlite",
+                "connections": {
+                    "sqlite": {
+                        "driver": "sqlite",
+                        "database": "database/morph_one_many.sqlite",
+                    },
+                },
+                "morph_map": {
+                    "post": _MorphPost,
+                    "video": _MorphVideo,
+                },
+            },
+        },
+        service_providers=(DatabaseServiceProvider(),),
+    )
+    async with second_application:
+        await _create_schema()
+        async with assert_query_count_async(1):
+            second_app_comments = await cached_post.comments.resolve_async()
+        assert len(second_app_comments) == 0
 
 
 async def test_morph_relations_validate_detachment_and_declarations(
@@ -501,14 +934,192 @@ def _resolve_sync_comment(parent_id: int) -> _MorphComment:
     return comment
 
 
+def _load_sync_morph_eager_relations() -> tuple[
+    tuple[int, int, int],
+    tuple[int, int, int],
+]:
+    """Eager-load parent-side morph relations in retrieval and stream paths.
+
+    Returns:
+        Comment counts from synchronous retrieval and bounded streaming.
+    """
+    with assert_query_count(_EXPECTED_MORPH_EAGER_QUERY_COUNT):
+        posts = (
+            _MorphPost.query()
+            .with_("comments", "featured_comment")
+            .order_by("id")
+            .get()
+        )
+        assert len(posts) == _EXPECTED_MORPH_PARENT_COUNT
+        retrieved_counts = (
+            len(posts[0].comments.resolve()),
+            len(posts[1].comments.resolve()),
+            len(posts[2].comments.resolve()),
+        )
+        featured = tuple(post.featured_comment.resolve() for post in posts)
+    assert featured[0] is not None
+    assert featured[1] is not None
+    assert featured[2] is None
+
+    with (
+        assert_query_count(_EXPECTED_MORPH_STREAM_QUERY_COUNT),
+        _MorphPost.query()
+        .with_("comments")
+        .order_by("id")
+        .stream(batch_size=2) as stream,
+    ):
+        streamed_posts = tuple(stream)
+        assert len(streamed_posts) == _EXPECTED_MORPH_PARENT_COUNT
+        streamed_counts = (
+            len(streamed_posts[0].comments.resolve()),
+            len(streamed_posts[1].comments.resolve()),
+            len(streamed_posts[2].comments.resolve()),
+        )
+    return retrieved_counts, streamed_counts
+
+
+def _load_sync_morph_existence_queries() -> tuple[
+    tuple[int, ...],
+    tuple[int, ...],
+    tuple[int, ...],
+    tuple[int, ...],
+]:
+    """Run sync morph existence and constrained eager queries.
+
+    Returns:
+        Matching owner keys and child keys for each relationship operation.
+    """
+    matched = (
+        _MorphPost.query()
+        .where_has(
+            "comments",
+            lambda query: query.where("body", "match"),
+        )
+        .get()
+    )
+    missing = _MorphPost.query().where_doesnt_have("comments").get()
+    with (
+        assert_query_count(2),
+        _MorphPost.query()
+        .with_where_has(
+            "comments",
+            lambda query: query.where("body", "match"),
+        )
+        .stream(batch_size=2) as stream,
+    ):
+        constrained = tuple(stream)
+        assert len(constrained) == 1
+        related_keys = constrained[0].comments.resolve().model_keys()
+    with assert_query_count(1):
+        aggregates = (
+            _MorphPost.query()
+            .with_count("comments")
+            .with_exists("comments", attribute="comments_exist")
+            .with_sum("comments", "score", attribute="comments_sum")
+            .with_avg("comments", "score", attribute="comments_avg")
+            .with_min("comments", "score", attribute="comments_min")
+            .with_max("comments", "score", attribute="comments_max")
+            .order_by("id")
+            .get()
+        )
+    assert tuple(model.comments_count for model in aggregates) == (2, 1, 0)
+    assert tuple(model.comments_exist for model in aggregates) == (
+        True,
+        True,
+        False,
+    )
+    assert tuple(model.comments_sum for model in aggregates) == (15, 20, None)
+    assert tuple(model.comments_avg for model in aggregates) == (
+        7.5,
+        20.0,
+        None,
+    )
+    assert tuple(model.comments_min for model in aggregates) == (5, 20, None)
+    assert tuple(model.comments_max for model in aggregates) == (10, 20, None)
+    with assert_query_count(2):
+        deferred_aggregates = _MorphPost.query().get()
+        deferred_aggregates.load_aggregate(
+            "comments",
+            "count",
+            attribute="comments_count",
+        )
+    assert tuple(model.comments_count for model in deferred_aggregates) == (
+        2,
+        1,
+        0,
+    )
+    return (
+        _integer_keys(matched.model_keys()),
+        _integer_keys(missing.model_keys()),
+        tuple(model.id for model in constrained),
+        _integer_keys(related_keys),
+    )
+
+
+async def _seed_morph_existence_fixture() -> tuple[
+    _MorphPost,
+    _MorphPost,
+    _MorphPost,
+    _MorphAuthor,
+    _MorphComment,
+]:
+    """Create visible, hidden, empty, nested, and cross-type morph rows.
+
+    Returns:
+        Matched, unmatched, empty parents, nested author, and matching child.
+    """
+    await _create_schema()
+    matched_post = await _MorphPost.create_async({"title": "Matched"})
+    unmatched_post = await _MorphPost.create_async({"title": "Unmatched"})
+    empty_post = await _MorphPost.create_async({"title": "Empty"})
+    video = await _MorphVideo.create_async({"title": "Video"})
+    author = await _MorphAuthor.create_async({"name": "Ada"})
+    matching_comment = await matched_post.comments.create_async(
+        {"body": "match", "author_id": author.id, "score": 10},
+    )
+    await matched_post.comments.create_async(
+        {"body": "ignore", "score": 5},
+    )
+    await matched_post.comments.create_async(
+        {"body": "hidden", "score": 1000, "is_visible": False},
+    )
+    await unmatched_post.comments.create_async(
+        {"body": "ignore", "score": 20},
+    )
+    await video.comments.create_async({"body": "match", "score": 99})
+    return matched_post, unmatched_post, empty_post, author, matching_comment
+
+
+def _integer_keys(keys: tuple[object, ...]) -> tuple[int, ...]:
+    """Validate fixture identifiers before comparing sync results.
+
+    Args:
+        keys: ModelCollection identifiers returned by the public API.
+
+    Returns:
+        Integer primary keys stored by these fixtures.
+    """
+    identifiers: list[int] = []
+    for key in keys:
+        if not isinstance(key, int):
+            raise TypeError
+        identifiers.append(key)
+    return tuple(identifiers)
+
+
 async def _create_schema() -> None:
     """Create the tables needed for morph relationship integration tests.
 
     Polymorphic keys cannot use a conventional single-table foreign key.
     """
     await DB.statement_async(
+        "CREATE TABLE database_morph_one_many_authors ("
+        "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+        "created_at TIMESTAMP, updated_at TIMESTAMP)"
+    )
+    await DB.statement_async(
         "CREATE TABLE database_morph_one_many_posts ("
-        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
+        "id INTEGER PRIMARY KEY, title TEXT NOT NULL, public_key INTEGER, "
         "created_at TIMESTAMP, updated_at TIMESTAMP)"
     )
     await DB.statement_async(
@@ -518,6 +1129,14 @@ async def _create_schema() -> None:
     )
     await DB.statement_async(
         "CREATE TABLE database_morph_one_many_comments ("
-        "id INTEGER PRIMARY KEY, body TEXT NOT NULL, commentable_type TEXT, "
+        "id INTEGER PRIMARY KEY, body TEXT NOT NULL, score INTEGER, "
+        "author_id INTEGER, is_visible BOOLEAN NOT NULL DEFAULT 1, "
+        "commentable_type TEXT, "
         "commentable_id INTEGER, created_at TIMESTAMP, updated_at TIMESTAMP)"
+    )
+    await DB.statement_async(
+        "CREATE TABLE database_morph_one_many_references ("
+        "id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL, "
+        "created_at TIMESTAMP, updated_at TIMESTAMP, "
+        "FOREIGN KEY(post_id) REFERENCES database_morph_one_many_posts(id))"
     )

@@ -18,6 +18,7 @@ from titanspan.database import (
     DatabaseServiceProvider,
     DatabaseTransactionOwnershipError,
     Model,
+    ModelCollection,
     ModelNotFoundError,
     RelationshipChanges,
     Schema,
@@ -42,6 +43,7 @@ type _AggregateForTesting = Literal[
     "max",
 ]
 _RELATIONSHIP_ROLLBACK_MESSAGE = "rollback relationship update"
+_EXPECTED_MATCHING_MODEL_COUNT = 2
 
 _COUNTRY_TAGS = Table(
     "through_country_tags",
@@ -211,6 +213,30 @@ class ThroughCountry(Model):
     )
 
 
+class _AmbiguousCountryAssignment(Model):
+    """Represent two belongs-to edges targeting the same mapped model.
+
+    Query inference must require an explicit relationship for this shape.
+    """
+
+    table = "through_ambiguous_country_assignments"
+    timestamps = False
+    fillable = ("primary_country_id", "secondary_country_id")
+
+    primary_country_id: Mapped[int] = mapped_column(
+        ForeignKey("through_countries.id"),
+    )
+    secondary_country_id: Mapped[int] = mapped_column(
+        ForeignKey("through_countries.id"),
+    )
+    primary_country: Mapped[ThroughCountry] = relationship(
+        foreign_keys=[primary_country_id],
+    )
+    secondary_country: Mapped[ThroughCountry] = relationship(
+        foreign_keys=[secondary_country_id],
+    )
+
+
 class LegacyThroughCountry(Model):
     """Represent a country using ordinary SQLAlchemy pivot persistence.
 
@@ -298,6 +324,156 @@ async def test_through_relationships_load_and_filter_models(
         assert loaded.first_post.title == "Public"
         assert matching == 1
         assert missing == 0
+
+
+async def test_model_queries_filter_by_related_instances(
+    application: Application,
+) -> None:
+    """Filter belongs-to and many-to-many queries by related models.
+
+    Args:
+        application: Isolated SQLite application for this test.
+    """
+    async with application:
+        await _create_schema()
+        await DB.statement_async(
+            "CREATE TABLE through_ambiguous_country_assignments ("
+            "id INTEGER PRIMARY KEY, primary_country_id INTEGER NOT NULL, "
+            "secondary_country_id INTEGER NOT NULL, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP, "
+            "FOREIGN KEY(primary_country_id) REFERENCES through_countries(id), "
+            "FOREIGN KEY(secondary_country_id) REFERENCES "
+            "through_countries(id))"
+        )
+        country = await ThroughCountry.create_async({"name": "Example"})
+        other_country = await ThroughCountry.create_async(
+            {"name": "Other"},
+        )
+        first_tag = await ThroughTag.create_async({"name": "first"})
+        second_tag = await ThroughTag.create_async({"name": "second"})
+        await ThroughUser.create_async(
+            {"country_id": country.id, "name": "Ada"},
+        )
+        await ThroughUser.create_async(
+            {"country_id": other_country.id, "name": "Lin"},
+        )
+        await _AmbiguousCountryAssignment.create_async(
+            {
+                "primary_country_id": country.id,
+                "secondary_country_id": other_country.id,
+            },
+        )
+        with pytest.raises(DatabaseQueryError, match="unique belongs-to"):
+            _AmbiguousCountryAssignment.query().where_belongs_to(country)
+        assert (
+            await _AmbiguousCountryAssignment.query()
+            .where_belongs_to(country, "primary_country")
+            .count_async()
+            == 1
+        )
+        await country.relation("tags").attach_async([first_tag.id])
+        await other_country.relation("tags").attach_async([second_tag.id])
+
+        assert (
+            await ThroughUser.query().where_belongs_to(country).count_async()
+            == 1
+        )
+        assert (
+            await ThroughUser.query()
+            .where_belongs_to(
+                ModelCollection([country]),
+                "country",
+            )
+            .count_async()
+            == 1
+        )
+        assert (
+            await ThroughUser.query()
+            .where_belongs_to([], "country")
+            .count_async()
+            == 0
+        )
+        assert (
+            await ThroughUser.query()
+            .where_belongs_to(country)
+            .or_where_belongs_to(other_country)
+            .count_async()
+            == _EXPECTED_MATCHING_MODEL_COUNT
+        )
+        assert (
+            await ThroughCountry.query()
+            .where_attached_to(first_tag)
+            .count_async()
+            == 1
+        )
+        assert (
+            await ThroughCountry.query()
+            .where_attached_to(
+                ModelCollection([first_tag, second_tag]),
+                "tags",
+            )
+            .count_async()
+            == _EXPECTED_MATCHING_MODEL_COUNT
+        )
+        assert (
+            await ThroughCountry.query()
+            .where_attached_to([], "tags")
+            .count_async()
+            == 0
+        )
+        assert (
+            await ThroughCountry.query()
+            .where_attached_to(first_tag)
+            .or_where_attached_to(second_tag)
+            .count_async()
+            == _EXPECTED_MATCHING_MODEL_COUNT
+        )
+
+        with pytest.raises(DatabaseQueryError, match="belongs-to"):
+            ThroughUser.query().where_belongs_to(country, "posts")
+        with pytest.raises(DatabaseQueryError, match="many-to-many"):
+            ThroughCountry.query().where_attached_to(first_tag, "users")
+        with pytest.raises(
+            DatabaseQueryError,
+            match="explicit relationship is required",
+        ):
+            ThroughUser.query().where_belongs_to(
+                ModelCollection[ThroughCountry]([]),
+            )
+        with pytest.raises(
+            DatabaseQueryError,
+            match="non-null primary keys",
+        ):
+            ThroughUser.query().where_belongs_to(ThroughCountry())
+        with pytest.raises(DatabaseQueryError, match="target type"):
+            ThroughUser.query().where_belongs_to(first_tag, "country")
+
+        sync_results = await anyio.to_thread.run_sync(
+            _load_sync_related_instance_queries,
+            country.id,
+            first_tag.id,
+        )
+        assert sync_results == (1, 1)
+
+
+def _load_sync_related_instance_queries(
+    country_id: int,
+    tag_id: int,
+) -> tuple[int, int]:
+    """Run related-instance filters through synchronous model queries.
+
+    Args:
+        country_id: Persisted country used by a belongs-to relation.
+        tag_id: Persisted tag used by a many-to-many relation.
+
+    Returns:
+        Counts from the belongs-to and attached-to query paths.
+    """
+    country = ThroughCountry.query().where("id", country_id).first_or_fail()
+    tag = ThroughTag.query().where("id", tag_id).first_or_fail()
+    belongs_to_count = ThroughUser.query().where_belongs_to(country).count()
+    attached_to_count = ThroughCountry.query().where_attached_to(tag).count()
+    return belongs_to_count, attached_to_count
 
 
 async def test_many_to_many_collection_changes_persist_through_sqlalchemy(

@@ -186,16 +186,20 @@ class ConsoleOutput(Protocol):
         choices: Sequence[str],
         *,
         default: str | None = None,
-    ) -> str:
+        attempts: int | None = None,
+    ) -> str | None:
         """Read and validate one response from the available choices.
+
+        A missing attempt limit retries until a configured value is entered.
 
         Args:
             prompt: Question displayed to the user.
             choices: Distinct, non-empty values accepted by the prompt.
             default: Choice returned when the user submits an empty response.
+            attempts: Positive maximum prompt count, or ``None`` for no limit.
 
         Returns:
-            The selected choice.
+            The selected choice, or ``None`` when attempts are exhausted.
 
         Raises:
             ValueError: If the choices or default are invalid.

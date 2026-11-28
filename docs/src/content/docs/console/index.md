@@ -285,13 +285,14 @@ def configure(output: ConsoleOutput) -> None:
     )
 ```
 
-Choice prompts retry invalid values. The secret prompt delegates hidden input
-to the platform's password input support. Multiple-choice prompts return a
-tuple in configured order or `None` when the user cancels. A non-terminal
-environment may warn when it cannot control terminal echo. Silent command
-execution suppresses ordinary output but keeps prompts active. Suggestion
-callbacks receive the text before the cursor and should stay fast because the
-prompt reevaluates them while the user types.
+Choice prompts retry invalid values until a choice is entered. Pass a positive
+`attempts` value to bound retries; exhaustion returns `None`. The secret
+prompt delegates hidden input to the platform's password input support.
+Multiple-choice prompts return a tuple in configured order or `None` when the
+user cancels. A non-terminal environment may warn when it cannot control
+terminal echo. Silent command execution suppresses ordinary output but keeps
+prompts active. Suggestion callbacks receive the text before the cursor and
+should stay fast because the prompt reevaluates them while the user types.
 
 `ConsoleExitError` selects a process status from 0 through 255. Other command
 exceptions are reported and return status 1. Foundation shuts down the

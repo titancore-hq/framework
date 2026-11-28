@@ -644,6 +644,7 @@ def test_commands_support_interactive_text_secret_and_choice_prompts() -> None:
             ("local", "production"),
             default="local",
         )
+        assert target is not None
         answers.append((name, token, target))
 
     result = ConsoleTester(console).invoke(

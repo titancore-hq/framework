@@ -47,6 +47,7 @@ pytestmark = pytest.mark.unit
 _REQUESTED_EXIT_CODE = 7
 _INVALID_EXIT_CODE = 256
 _MAX_BOUNDED_ERROR_OUTPUT = 9_000
+_CHOICE_PROMPT_ATTEMPTS = 2
 _PRIVATE_COMMAND_FAILURE = "token=console-secret-value"
 _NESTED_DEVELOPMENT_DETAIL = "nested development detail"
 _TOP_LEVEL_DEVELOPMENT_DETAIL = "top-level development detail"
@@ -630,6 +631,7 @@ def test_silent_output_preserves_validation_and_confirmation() -> None:
         "Target",
         ("local",),
         default=None,
+        attempts=None,
     )
     interactive_mock.choices.assert_called_once_with(
         "Targets",
@@ -794,6 +796,87 @@ def test_terminal_output_rejects_choice_default_outside_choices() -> None:
             "Target",
             ("local", "production"),
             default="staging",
+        )
+
+
+def test_terminal_output_choice_retries_until_a_valid_answer(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Stop prompting after an invalid answer and accept a later choice.
+
+    Bounded prompts validate their values outside Rich's unbounded loop.
+    """
+    responses = iter(("staging", "production"))
+    prompts: list[tuple[str, dict[str, object]]] = []
+
+    def ask(prompt: Text, **options: object) -> str:
+        """Record prompt settings and return the next simulated answer.
+
+        Args:
+            prompt: Rich prompt text.
+            **options: Backend prompt configuration.
+
+        Returns:
+            The next answer from the controlled input sequence.
+        """
+        prompts.append((str(prompt), options))
+        return next(responses)
+
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.Prompt.ask",
+        ask,
+    )
+
+    result = TerminalOutput().choice(
+        "Deployment target",
+        ("local", "production"),
+        attempts=_CHOICE_PROMPT_ATTEMPTS,
+    )
+
+    assert result == "production"
+    assert len(prompts) == _CHOICE_PROMPT_ATTEMPTS
+    assert all("local, production" in prompt for prompt, _ in prompts)
+    assert all("choices" not in options for _, options in prompts)
+    assert "Choose one of: local, production." in capsys.readouterr().err
+
+
+def test_terminal_output_choice_returns_none_when_attempts_are_exhausted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Return no selection when every bounded response is invalid.
+
+    The backend asks no more than the configured number of times.
+    """
+    prompt = Mock(return_value="staging")
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.Prompt.ask",
+        prompt,
+    )
+
+    result = TerminalOutput().choice(
+        "Deployment target",
+        ("local", "production"),
+        attempts=_CHOICE_PROMPT_ATTEMPTS,
+    )
+
+    assert result is None
+    assert prompt.call_count == _CHOICE_PROMPT_ATTEMPTS
+
+
+@pytest.mark.parametrize("attempts", [0, -1, True, 1.5])
+def test_terminal_output_rejects_invalid_choice_attempts(
+    attempts: object,
+) -> None:
+    """Reject invalid retry counts before starting terminal input.
+
+    Attempt counts must be positive integers rather than booleans.
+    """
+    with pytest.raises(ConsoleOutputError, match="positive integer"):
+        TerminalOutput().choice(
+            "Deployment target",
+            ("local", "production"),
+            attempts=cast("int", attempts),
         )
 
 

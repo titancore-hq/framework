@@ -155,21 +155,24 @@ class SilentConsoleOutput:
         choices: Sequence[str],
         *,
         default: str | None = None,
-    ) -> str:
+        attempts: int | None = None,
+    ) -> str | None:
         """Keep validated choice prompts interactive while output is silent.
 
         Args:
             prompt: Question displayed to the user.
             choices: Distinct, non-empty values accepted by the prompt.
             default: Choice returned when the user submits an empty response.
+            attempts: Positive maximum prompt count, or ``None`` for no limit.
 
         Returns:
-            The selected choice.
+            The selected choice, or ``None`` when attempts are exhausted.
         """
         return self._interactive_output.choice(
             prompt,
             choices,
             default=default,
+            attempts=attempts,
         )
 
     def choices(
@@ -330,18 +333,25 @@ class TerminalOutput:
         choices: Sequence[str],
         *,
         default: str | None = None,
-    ) -> str:
+        attempts: int | None = None,
+    ) -> str | None:
         """Read a validated choice through the Rich terminal prompt.
 
         Args:
             prompt: Question displayed to the user.
             choices: Distinct, non-empty values accepted by the prompt.
             default: Choice returned when the user submits an empty response.
+            attempts: Positive maximum prompt count, or ``None`` for no limit.
 
         Returns:
-            The selected choice.
+            The selected choice, or ``None`` when attempts are exhausted.
         """
-        return self._backend.choice(prompt, choices, default=default)
+        return self._backend.choice(
+            prompt,
+            choices,
+            default=default,
+            attempts=attempts,
+        )
 
     def choices(
         self,

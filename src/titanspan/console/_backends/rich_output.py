@@ -30,6 +30,9 @@ _INVALID_CHOICES_ERROR = (
 _INVALID_CHOICE_DEFAULT_ERROR = (
     "A choice prompt default must be one of its configured values."
 )
+_INVALID_CHOICE_ATTEMPTS_ERROR = (
+    "Choice prompt attempts must be a positive integer or None."
+)
 _INVALID_MULTIPLE_CHOICE_DEFAULT_ERROR = (
     "Multiple-choice defaults must be distinct configured values."
 )
@@ -311,39 +314,67 @@ class RichConsoleOutput:
         choices: Sequence[str],
         *,
         default: str | None = None,
-    ) -> str:
-        """Read one configured value and let Rich retry invalid responses.
+        attempts: int | None = None,
+    ) -> str | None:
+        """Read one configured value with an optional retry limit.
 
         Args:
             prompt: Question displayed to the user.
             choices: Distinct, non-empty values accepted by the prompt.
             default: Choice returned when the user submits an empty response.
+            attempts: Positive maximum prompt count, or ``None`` for no limit.
 
         Returns:
-            The selected choice.
+            The selected choice, or ``None`` when attempts are exhausted.
 
         Raises:
-            ConsoleOutputError: If the choice list or default is invalid.
+            ConsoleOutputError: If choices, default, or attempts are invalid.
         """
         values = _choice_values(choices)
         if default is not None and default not in values:
             raise ConsoleOutputError(_INVALID_CHOICE_DEFAULT_ERROR)
+        if attempts is not None and (
+            isinstance(attempts, bool)
+            or type(attempts) is not int
+            or attempts < 1
+        ):
+            raise ConsoleOutputError(_INVALID_CHOICE_ATTEMPTS_ERROR)
 
         styled_prompt = Text(prompt, style="prompt")
-        if default is None:
-            response = Prompt.ask(
-                styled_prompt,
-                choices=list(values),
-                console=self._stdout,
-            )
-        else:
-            response = Prompt.ask(
-                styled_prompt,
-                choices=list(values),
-                default=default,
-                console=self._stdout,
-            )
-        return _text_response(response)
+        if attempts is None:
+            if default is None:
+                response = Prompt.ask(
+                    styled_prompt,
+                    choices=list(values),
+                    console=self._stdout,
+                )
+            else:
+                response = Prompt.ask(
+                    styled_prompt,
+                    choices=list(values),
+                    default=default,
+                    console=self._stdout,
+                )
+            return _text_response(response)
+
+        choice_prompt = Text(
+            f"{prompt} ({', '.join(values)})",
+            style="prompt",
+        )
+        for _ in range(attempts):
+            if default is None:
+                response = Prompt.ask(choice_prompt, console=self._stdout)
+            else:
+                response = Prompt.ask(
+                    choice_prompt,
+                    default=default,
+                    console=self._stdout,
+                )
+            value = _text_response(response)
+            if value in values:
+                return value
+            self.write_error(f"Choose one of: {', '.join(values)}.")
+        return None
 
     def choices(
         self,

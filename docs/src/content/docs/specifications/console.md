@@ -19,6 +19,7 @@ application composition and resource cleanup.
 | Repeated inputs and parser validation | Implemented | `test_parser_converts_array_arguments_and_repeated_options` and `test_parser_rejects_missing_arguments_and_invalid_option_types` |
 | Function and class handlers | Implemented | Sync function and async class command tests |
 | Callable object handlers | Implemented | Bound `__call__` signature and injection test |
+| Laravel 13.x bounded choice retries | Implemented | `ConsoleOutput.choice(..., attempts=...)`; valid response and exhaustion tests in `tests/unit/console/test_console.py` |
 | Container injection | Implemented | Unit and Foundation integration tests; installed-wheel smoke invokes an injected command and captures its application logger |
 | Application startup and shutdown | Implemented | Lifecycle callbacks run around each command |
 | Trusted installed command discovery | Implemented | Deterministic entry-point loading tests |
@@ -57,7 +58,7 @@ application composition and resource cleanup.
 | `execute_async(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a registered command from Python; silent calls suppress output and retain status |
 | `execute_sync(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a nested command from a synchronous handler in the current Application |
 | `output` | Return the configured `ConsoleOutput` implementation |
-| `ConsoleOutput.ask()`, `secret()`, `choice()`, `choices()`, `anticipate()` | Read text, hidden input, one configured choice, several checkbox selections, and free text with input-dependent suggestions |
+| `ConsoleOutput.ask()`, `secret()`, `choice()`, `choices()`, `anticipate()` | Read text, hidden input, retried or bounded single choice, several checkbox selections, and free text with input-dependent suggestions |
 | `command_names` | Return registered command paths in sorted order |
 | `Argument(...)`, `Option(...)` | Mark typed parameters as CLI values |
 | `TerminalOutput` | Implement text, table, prompt, and progress output |

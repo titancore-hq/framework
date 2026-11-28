@@ -141,6 +141,7 @@ class _RecordingOutput:
         choices: Sequence[str],
         *,
         default: str | None = None,
+        attempts: int | None = None,
     ) -> str:
         """Reject an unexpected choice prompt in route-listing tests.
 
@@ -148,11 +149,12 @@ class _RecordingOutput:
             prompt: Question that the route command should not display.
             choices: Values that the route command should not ask to choose.
             default: Optional response fallback.
+            attempts: Retry limit that route listing should not configure.
 
         Raises:
             AssertionError: Route listing must not request a choice.
         """
-        _ = prompt, choices, default
+        _ = prompt, choices, default, attempts
         raise AssertionError
 
     def choices(

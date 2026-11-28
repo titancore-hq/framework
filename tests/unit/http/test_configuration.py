@@ -18,6 +18,8 @@ _BODY_LIMIT = 2048
 _TIMEOUT_SECONDS = 12.0
 _CONNECTION_LIMIT = 8
 _KEEPALIVE_LIMIT = 4
+_MAINTENANCE_RETRY_AFTER = 60
+_MAINTENANCE_REFRESH = 15
 
 
 def test_configuration_uses_documented_defaults() -> None:
@@ -29,6 +31,8 @@ def test_configuration_uses_documented_defaults() -> None:
 
     assert configuration.server == ServerConfiguration()
     assert configuration.client == ClientConfiguration()
+    assert configuration.server.trusted_proxies == ()
+    assert not configuration.server.maintenance_enabled
     assert configuration.client.verify_tls
     assert not configuration.client.follow_redirects
 
@@ -46,6 +50,15 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
                     "trim_strings": False,
                     "convert_empty_strings_to_null": False,
                     "trim_exceptions": ["token", "profile.*"],
+                    "trusted_proxies": ["127.0.0.1", "10.0.0.0/8"],
+                    "trusted_proxy_headers": [
+                        "X-Forwarded-For",
+                        "X-Forwarded-Proto",
+                    ],
+                    "maintenance_enabled": True,
+                    "maintenance_retry_after": _MAINTENANCE_RETRY_AFTER,
+                    "maintenance_refresh": _MAINTENANCE_REFRESH,
+                    "maintenance_exceptions": ["/healthz", "/status/*"],
                     "security_headers": {
                         "x-frame-options": "SAMEORIGIN",
                         "X-Application-Policy": "strict",
@@ -70,6 +83,23 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
     assert not configuration.server.trim_strings
     assert not configuration.server.convert_empty_strings_to_null
     assert configuration.server.trim_exceptions == ("token", "profile.*")
+    assert configuration.server.trusted_proxies == (
+        "127.0.0.1/32",
+        "10.0.0.0/8",
+    )
+    assert configuration.server.trusted_proxy_headers == (
+        "x-forwarded-for",
+        "x-forwarded-proto",
+    )
+    assert configuration.server.maintenance_enabled
+    assert (
+        configuration.server.maintenance_retry_after == _MAINTENANCE_RETRY_AFTER
+    )
+    assert configuration.server.maintenance_refresh == _MAINTENANCE_REFRESH
+    assert configuration.server.maintenance_exceptions == (
+        "/healthz",
+        "/status/*",
+    )
     assert ("x-frame-options", "SAMEORIGIN") in (
         configuration.server.security_headers
     )
@@ -88,6 +118,18 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
     assert configuration.client.base_url.endswith("/")
 
 
+def test_configuration_preserves_explicit_trust_all_proxy_setting() -> None:
+    """Accept the intentional wildcard only when it stands alone.
+
+    Explicitly trusting every proxy is a deliberate application policy.
+    """
+    repository = Repository({"http": {"server": {"trusted_proxies": ["*"]}}})
+
+    configuration = HttpConfiguration.from_repository(repository)
+
+    assert configuration.server.trusted_proxies == ("*",)
+
+
 @pytest.mark.parametrize(
     ("path", "value"),
     [
@@ -96,6 +138,13 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
         ("http.server.trim_strings", 1),
         ("http.server.convert_empty_strings_to_null", "yes"),
         ("http.server.trim_exceptions", ["password", None]),
+        ("http.server.trusted_proxies", ["proxy.example"]),
+        ("http.server.trusted_proxies", ["*", "10.0.0.0/8"]),
+        ("http.server.trusted_proxy_headers", ["forwarded"]),
+        ("http.server.maintenance_enabled", "true"),
+        ("http.server.maintenance_retry_after", 0),
+        ("http.server.maintenance_refresh", -1),
+        ("http.server.maintenance_exceptions", ["healthz"]),
         ("http.server.security_headers", ["X-Frame-Options"]),
         ("http.server.security_headers", {"Bad Header": "DENY"}),
         (

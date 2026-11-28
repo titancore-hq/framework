@@ -21,7 +21,7 @@ from titanspan.contracts.http import (
     HttpResponse,
     RequestHandler,
 )
-from titanspan.foundation import Application
+from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.http import Request
 from titanspan.http.exceptions import HttpContextError
 from titanspan.http.helpers import request as active_request
@@ -575,6 +575,96 @@ def test_oversized_request_body_returns_a_native_413_response() -> None:
         result = client.post("/bounded", content=b"12345")
 
     assert result.status_code == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+
+
+def test_declared_oversize_is_rejected_before_endpoint_execution() -> None:
+    """Reject declared body sizes before invoking the route endpoint.
+
+    The application builder composes the same middleware used in production.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_config(
+            {
+                "app": {"name": "early body limit"},
+                "http": {"server": {"max_body_size": 4}},
+            }
+        )
+        .build()
+    )
+    called: list[bool] = []
+
+    async def endpoint() -> dict[str, str]:
+        """Record execution to prove pre-dispatch rejection.
+
+        The test asserts that this endpoint is never called.
+        """
+        called.append(True)
+        return {"status": "handled"}
+
+    application.asgi.add_api_route(
+        "/early-bounded",
+        endpoint,
+        methods=["POST"],
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.post("/early-bounded", content=b"12345")
+
+    assert result.status_code == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+    assert called == []
+
+
+@pytest.mark.parametrize(
+    ("content_length", "expected_status"),
+    [
+        ("0000005", HTTPStatus.REQUEST_ENTITY_TOO_LARGE),
+        ("invalid", HTTPStatus.BAD_REQUEST),
+    ],
+)
+def test_declared_content_length_is_validated_before_endpoint_execution(
+    content_length: str,
+    expected_status: HTTPStatus,
+) -> None:
+    """Reject malformed sizes and oversized values without dispatching.
+
+    The declared value is untrusted even when the request body is empty.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_config(
+            {
+                "app": {"name": "content length validation"},
+                "http": {"server": {"max_body_size": 4}},
+            }
+        )
+        .build()
+    )
+    called: list[bool] = []
+
+    async def endpoint() -> dict[str, str]:
+        """Record execution to prove invalid sizes are rejected early.
+
+        The test asserts that this endpoint is never called.
+        """
+        called.append(True)
+        return {"status": "handled"}
+
+    application.asgi.add_api_route(
+        "/validated-length",
+        endpoint,
+        methods=["POST"],
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.post(
+            "/validated-length",
+            content=b"",
+            headers={"Content-Length": content_length},
+        )
+
+    assert result.status_code == expected_status
+    assert called == []
 
 
 def test_body_limit_covers_interoperability_routes_too() -> None:

@@ -25,6 +25,10 @@ public release.
   route files, with application-scoped group customization.
 - Add application-scoped secure response headers with safe defaults and
   validated configuration overrides.
+- Reject declared oversized request bodies before endpoint dispatch while
+  preserving bounded streaming reads.
+- Honor configured forwarded request metadata only from trusted IP peers.
+- Add application-scoped HTTP maintenance responses with path exceptions.
 - Register route middleware aliases and groups through the canonical
   ApplicationBuilder with per-application Router isolation.
 - Generate HTTP middleware under the conventional

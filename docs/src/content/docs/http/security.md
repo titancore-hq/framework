@@ -33,9 +33,17 @@ provide comprehensive SSRF protection. Applications accepting user-selected
 destinations need an egress policy at the connection boundary.
 
 Use `CorsMiddleware`, `TrustedHostMiddleware`, and
-`HttpsRedirectMiddleware` for their documented Starlette behavior. Configure
-the ASGI server's trusted proxy handling with an explicit proxy allowlist.
-Titanspan does not trust forwarded headers by default.
+`HttpsRedirectMiddleware` for their documented Starlette behavior. Set
+`http.server.trusted_proxies` to explicit IP addresses or networks before
+accepting forwarded client, host, port, protocol, or prefix metadata. The
+default is empty and ignores forwarded values. A wildcard trusts every peer
+and is safe only behind a network boundary that blocks direct untrusted
+access.
+
+Maintenance mode rejects requests before endpoint execution and accepts only
+validated absolute path patterns as exceptions. The secure response headers
+remain present on maintenance responses. The Console does not yet toggle this
+per-application configuration at runtime.
 
 The canonical `ApplicationBuilder` adds response security headers by default:
 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict referrer

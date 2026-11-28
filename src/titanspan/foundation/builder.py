@@ -30,7 +30,12 @@ if TYPE_CHECKING:
     from titanspan.logging.logger import Logger
     from titanspan.routing.router import Router
 
-from titanspan.http.middleware import SecurityHeadersMiddleware
+from titanspan.http.middleware import (
+    MaintenanceModeMiddleware,
+    RequestSizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+    TrustedProxyMiddleware,
+)
 
 _DEFAULT_PROVIDER_GROUP = "titanspan.providers"
 _INVALID_PROVIDER_ERROR = "entry point did not provide a ServiceProvider"
@@ -65,6 +70,8 @@ class ApplicationBuilder:
         # Canonical applications receive conservative response headers.
         self._middleware: list[type[HttpMiddleware]] = [
             SecurityHeadersMiddleware,
+            MaintenanceModeMiddleware,
+            RequestSizeLimitMiddleware,
         ]
         self._asgi_middleware: list[Middleware] = []
         self._route_middleware_aliases: list[
@@ -511,6 +518,13 @@ class ApplicationBuilder:
                 middleware.cls,
                 *middleware.args,
                 **middleware.kwargs,
+            )
+        server = application.http_configuration.server
+        if server.trusted_proxies:
+            application.asgi.add_middleware(
+                TrustedProxyMiddleware,
+                trusted_proxies=server.trusted_proxies,
+                trusted_headers=server.trusted_proxy_headers,
             )
         return application
 

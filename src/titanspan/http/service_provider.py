@@ -10,7 +10,11 @@ from titanspan.contracts.foundation import BootableServiceProvider
 from titanspan.contracts.http import HttpClient, ResponseFactory
 from titanspan.http._backends.client import HttpxClientAdapter
 from titanspan.http.configuration import HttpConfiguration
-from titanspan.http.middleware import SecurityHeadersMiddleware
+from titanspan.http.middleware import (
+    MaintenanceModeMiddleware,
+    RequestSizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
 from titanspan.http.response_factory import NativeResponseFactory
 
 
@@ -63,6 +67,14 @@ class HttpServiceProvider(BootableServiceProvider):
         container.instance(
             SecurityHeadersMiddleware,
             SecurityHeadersMiddleware(self._configuration),
+        )
+        container.instance(
+            RequestSizeLimitMiddleware,
+            RequestSizeLimitMiddleware(self._configuration),
+        )
+        container.instance(
+            MaintenanceModeMiddleware,
+            MaintenanceModeMiddleware(self._configuration),
         )
         container.singleton(HttpClient, create_client)
         container.singleton(ResponseFactory, NativeResponseFactory)

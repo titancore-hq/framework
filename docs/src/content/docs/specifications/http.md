@@ -60,12 +60,16 @@ configured classes' positions; other declarations keep their positions.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through
-`ApplicationBuilder.with_asgi_middleware()`. HTTP does not implement
-trusted-proxy handling, maintenance-mode responses, or general security
-headers. Parsed request input defaults to trimming and empty-string
+`ApplicationBuilder.with_asgi_middleware()`. Canonical applications reject
+declared request sizes above the configured limit before endpoint dispatch,
+bound streamed bytes while consumed, and add configurable secure response
+headers. Application-scoped trusted proxy configuration validates the direct
+peer before applying selected forwarded client, host, port, scheme, and
+prefix values. Configured maintenance mode returns 503 before route dispatch,
+with path exceptions and retry or refresh headers. Console runtime toggling is
+not integrated yet. Parsed request input defaults to trimming and empty-string
 conversion through the application-scoped `ServerConfiguration`; raw request
-bytes remain unchanged. Do not enable forwarded headers without an explicit
-trusted proxy boundary.
+bytes remain unchanged.
 
 Authentication, guest handling, authorization, sessions, encrypted cookies,
 CSRF, signed URLs, and rate limiting require their owning application

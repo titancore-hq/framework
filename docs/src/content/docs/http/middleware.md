@@ -46,8 +46,10 @@ matching class. Global declarations retain intentional duplicates. Each built
 `Application` receives its own stack snapshot, so later builder changes do not
 mutate an existing application.
 
-The canonical `ApplicationBuilder` adds `SecurityHeadersMiddleware` by default.
-It fills missing response headers with the secure values from
+The canonical `ApplicationBuilder` validates declared request sizes before
+endpoint dispatch and adds `SecurityHeadersMiddleware` by default. Streamed
+body bytes remain bounded while consumed. The security middleware fills
+missing response headers with the secure values from
 `ServerConfiguration.security_headers`; an endpoint's explicit header wins.
 Set values in `http.server.security_headers` to override or add a header, or
 use `null` to remove a default. Call
@@ -55,6 +57,19 @@ use `null` to remove a default. Call
 deliberate policy at a trusted outer boundary. The defaults omit Content
 Security Policy because it depends on application assets, and HSTS because
 HTTPS termination and trusted proxy configuration are deployment-specific.
+
+`http.server.trusted_proxies` enables an application-scoped ASGI proxy
+adapter. It rewrites client, scheme, host, port, and root-path metadata only
+when the direct peer belongs to a configured IP address or network. The
+default trusts no peers. `trusted_proxy_headers` limits which forwarded fields
+the adapter accepts. Configure `TrustedHostMiddleware` after the proxy adapter
+so host validation checks the effective forwarded host.
+
+`MaintenanceModeMiddleware` returns a JSON 503 response when
+`http.server.maintenance_enabled` is true. Configure path patterns in
+`maintenance_exceptions` for health and readiness routes. Optional retry and
+refresh values populate `Retry-After` and `Refresh`. The mode is captured at
+application construction; Console `down` and `up` commands remain unconnected.
 
 The example uses the current native Request implementation's `request_id`
 metadata. Application middleware dependencies resolve from the same request
@@ -254,8 +269,9 @@ the `X-Request-ID` header. Route-specific middleware registration belongs to
 Routing, which owns route groups and dispatch. Application-wide middleware
 uses ordinary `HttpMiddleware` declarations without route parameters.
 
-Do not trust forwarded client addresses or scheme headers by default. If an
-ASGI server sits behind a proxy, configure its supported proxy middleware
-with an explicit trusted-proxy list. Authentication, authorization,
-sessions, CSRF, and distributed rate limiting belong to their owning
-components.
+Forwarded client addresses, host names, ports, protocols, and prefixes are
+ignored by default. Configure `http.server.trusted_proxies` with the exact
+proxy IP addresses or networks before accepting those fields. Do not use the
+wildcard unless an outer network boundary blocks untrusted direct access.
+Authentication, authorization, sessions, CSRF, and distributed rate limiting
+belong to their owning components.

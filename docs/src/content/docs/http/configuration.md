@@ -6,7 +6,7 @@ title: "HTTP configuration and lifecycle"
 
 HTTP settings are read once from the canonical `ConfigRepository` during
 application composition. The `http.server` namespace configures request
-limits; `http.client` configures both pooled outgoing clients.
+limits and response policy; `http.client` configures pooled outgoing clients.
 
 ```python
 application = Application(
@@ -54,8 +54,27 @@ behaviors independently with `trim_strings` and
 and `*` wildcards; the password fields above are not trimmed. Upload objects,
 raw body bytes, and body streams are unchanged.
 
-`ApplicationBuilder` includes `SecurityHeadersMiddleware` in its default global
-stack. The `http.server.security_headers` mapping overlays the built-in
+Set `http.server.trusted_proxies` to a sequence of IP addresses or CIDR
+networks to honor forwarded request metadata. The default is empty, so all
+forwarded values are ignored. `trusted_proxy_headers` selects which of
+`x-forwarded-for`, `x-forwarded-host`, `x-forwarded-port`,
+`x-forwarded-proto`, and `x-forwarded-prefix` are honored; all five are
+enabled by default once a proxy allowlist is configured. A single `"*"`
+explicitly trusts every peer and should only be used behind a network boundary
+that prevents direct untrusted access.
+
+The canonical `ApplicationBuilder` reads `maintenance_enabled` when it builds
+an application. While enabled, it returns a 503 response before route and
+request-size handling. `maintenance_exceptions` accepts absolute path patterns
+that remain available; optional `maintenance_retry_after` and
+`maintenance_refresh` values add the corresponding response headers. The
+native Console `down` and `up` commands are not connected to this setting yet.
+
+`ApplicationBuilder` includes request-size validation and
+`SecurityHeadersMiddleware` in its default global stack. Declared
+`Content-Length` values above `max_body_size` are rejected before endpoint
+execution. Streamed body bytes remain bounded as they are consumed. The
+`http.server.security_headers` mapping overlays the built-in
 `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
 `X-Permitted-Cross-Domain-Policies`, and `X-XSS-Protection` values. Header names
 are case-insensitive; a `null` value removes one default. Response-specific

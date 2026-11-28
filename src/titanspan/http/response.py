@@ -19,7 +19,7 @@ from titanspan.http._backends.asgi import (
     ResponseBackend,
     StreamingResponseBackend,
 )
-from titanspan.http._headers import _HEADER_NAME_CHARS, validate_header
+from titanspan.http._headers import validate_header
 
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _INVALID_COOKIE_SAMESITE_ERROR = (
@@ -468,8 +468,10 @@ def validate_cookie(
         raise ValueError(_INVALID_COOKIE_SAMESITE_ERROR)
     if options.max_age is not None and options.max_age < 0:
         raise ValueError(_NEGATIVE_COOKIE_AGE_ERROR)
-    if not name or not all(char in _HEADER_NAME_CHARS for char in name):
-        raise ValueError(_COOKIE_LINE_BREAK_ERROR)
+    try:
+        validate_header(name, "")
+    except ValueError as error:
+        raise ValueError(_COOKIE_LINE_BREAK_ERROR) from error
     if not all(char in _COOKIE_VALUE_CHARS for char in value):
         raise ValueError(_COOKIE_LINE_BREAK_ERROR)
     if ";" in options.path or any(

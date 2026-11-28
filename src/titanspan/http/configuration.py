@@ -6,6 +6,7 @@ the request boundary and pooled outgoing clients.
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
@@ -21,6 +22,23 @@ _DEFAULT_TRIM_EXCEPTIONS = (
     "current_password",
     "password",
     "password_confirmation",
+)
+_DEFAULT_TRUSTED_PROXY_HEADERS = (
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-port",
+    "x-forwarded-proto",
+    "x-forwarded-prefix",
+)
+_TRUSTED_PROXY_HEADERS = frozenset(_DEFAULT_TRUSTED_PROXY_HEADERS)
+_TRUSTED_PROXIES_ERROR = (
+    "[http.server.trusted_proxies] must contain IP addresses or networks."
+)
+_TRUSTED_PROXY_HEADERS_ERROR = (
+    "[http.server.trusted_proxy_headers] contains an unsupported header."
+)
+_MAINTENANCE_EXCEPTIONS_ERROR = (
+    "[http.server.maintenance_exceptions] must contain safe absolute paths."
 )
 # CSP depends on app assets and HSTS depends on trusted TLS termination.
 _DEFAULT_SECURITY_HEADERS = (
@@ -51,6 +69,12 @@ class ServerConfiguration:
         trim_strings: Whether parsed request strings are trimmed.
         convert_empty_strings_to_null: Whether empty strings become ``None``.
         trim_exceptions: Input paths whose string values are not trimmed.
+        trusted_proxies: IP addresses or networks allowed to set proxy headers.
+        trusted_proxy_headers: Forwarded fields accepted from trusted proxies.
+        maintenance_enabled: Whether canonical applications reject requests.
+        maintenance_retry_after: Optional maintenance retry delay in seconds.
+        maintenance_refresh: Optional browser refresh delay in seconds.
+        maintenance_exceptions: Absolute path patterns allowed during outage.
         security_headers: Header defaults applied to native HTTP responses.
     """
 
@@ -61,6 +85,12 @@ class ServerConfiguration:
     trim_strings: bool = True
     convert_empty_strings_to_null: bool = True
     trim_exceptions: tuple[str, ...] = _DEFAULT_TRIM_EXCEPTIONS
+    trusted_proxies: tuple[str, ...] = ()
+    trusted_proxy_headers: tuple[str, ...] = _DEFAULT_TRUSTED_PROXY_HEADERS
+    maintenance_enabled: bool = False
+    maintenance_retry_after: int | None = None
+    maintenance_refresh: int | None = None
+    maintenance_exceptions: tuple[str, ...] = ()
     security_headers: tuple[tuple[str, str], ...] = _DEFAULT_SECURITY_HEADERS
 
 
@@ -152,6 +182,33 @@ class HttpConfiguration:
                     _DEFAULT_TRIM_EXCEPTIONS,
                 ),
                 "http.server.trim_exceptions",
+            ),
+            trusted_proxies=_trusted_proxies(
+                repository.get("http.server.trusted_proxies", ()),
+            ),
+            trusted_proxy_headers=_trusted_proxy_headers(
+                repository.get(
+                    "http.server.trusted_proxy_headers",
+                    _DEFAULT_TRUSTED_PROXY_HEADERS,
+                ),
+            ),
+            maintenance_enabled=_boolean(
+                repository.get("http.server.maintenance_enabled", False),
+                "http.server.maintenance_enabled",
+            ),
+            maintenance_retry_after=_optional_positive_int(
+                repository.get(
+                    "http.server.maintenance_retry_after",
+                    None,
+                ),
+                "http.server.maintenance_retry_after",
+            ),
+            maintenance_refresh=_optional_positive_int(
+                repository.get("http.server.maintenance_refresh", None),
+                "http.server.maintenance_refresh",
+            ),
+            maintenance_exceptions=_maintenance_exceptions(
+                repository.get("http.server.maintenance_exceptions", ()),
             ),
             security_headers=_security_headers(
                 repository.get("http.server.security_headers", {}),
@@ -288,6 +345,101 @@ def _string_sequence(value: object, key: str) -> tuple[str, ...]:
             raise HttpConfigurationError(message)
         values.append(item)
     return tuple(values)
+
+
+def _trusted_proxies(value: object) -> tuple[str, ...]:
+    """Validate and canonicalize explicitly trusted proxy addresses.
+
+    Args:
+        value: Candidate IP addresses or network declarations.
+
+    Returns:
+        Canonical IP network strings, or ``("*",)`` for explicit trust-all.
+
+    Raises:
+        HttpConfigurationError: If a declaration is malformed or ambiguous.
+    """
+    values = _string_sequence(value, "http.server.trusted_proxies")
+    if "*" in values:
+        if values == ("*",):
+            return values
+        raise HttpConfigurationError(_TRUSTED_PROXIES_ERROR)
+
+    try:
+        networks = (
+            str(ipaddress.ip_network(address, strict=False))
+            for address in values
+        )
+        return tuple(dict.fromkeys(networks))
+    except ValueError as error:
+        raise HttpConfigurationError(_TRUSTED_PROXIES_ERROR) from error
+
+
+def _trusted_proxy_headers(value: object) -> tuple[str, ...]:
+    """Validate the forwarded fields accepted from trusted proxies.
+
+    Args:
+        value: Candidate header names from the server configuration.
+
+    Returns:
+        Unique case-insensitive header names in declaration order.
+
+    Raises:
+        HttpConfigurationError: If a header is not supported.
+    """
+    values = _string_sequence(
+        value,
+        "http.server.trusted_proxy_headers",
+    )
+    headers = tuple(value.casefold() for value in values)
+    if any(header not in _TRUSTED_PROXY_HEADERS for header in headers):
+        raise HttpConfigurationError(_TRUSTED_PROXY_HEADERS_ERROR)
+    return tuple(dict.fromkeys(headers))
+
+
+def _optional_positive_int(value: object, key: str) -> int | None:
+    """Validate an optional positive maintenance delay.
+
+    Args:
+        value: Candidate integer value from configuration.
+        key: Safe configuration path used in the error message.
+
+    Returns:
+        A positive integer or ``None`` when the option is absent.
+
+    Raises:
+        HttpConfigurationError: If a supplied value is not positive.
+    """
+    if value is None:
+        return None
+    return _positive_int(value, key)
+
+
+def _maintenance_exceptions(value: object) -> tuple[str, ...]:
+    """Validate application paths exempt from maintenance responses.
+
+    Args:
+        value: Candidate path patterns from configuration.
+
+    Returns:
+        Unique path patterns in declaration order.
+
+    Raises:
+        HttpConfigurationError: If a pattern could escape a URL path.
+    """
+    values = _string_sequence(
+        value,
+        "http.server.maintenance_exceptions",
+    )
+    if any(
+        not path.startswith("/")
+        or any(char in path for char in "\\?#")
+        or any(not char.isprintable() or char.isspace() for char in path)
+        or any(segment in {".", ".."} for segment in path.split("/"))
+        for path in values
+    ):
+        raise HttpConfigurationError(_MAINTENANCE_EXCEPTIONS_ERROR)
+    return tuple(dict.fromkeys(values))
 
 
 def _string(value: object, key: str) -> str:

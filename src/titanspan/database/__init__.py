@@ -138,6 +138,8 @@ from titanspan.database.testing import (
     assert_query_count_async,
     assert_soft_deleted,
     assert_soft_deleted_async,
+    database_test_transaction,
+    database_test_transaction_async,
 )
 from titanspan.database.validation import exists_rule, unique_rule
 
@@ -243,6 +245,8 @@ __all__ = [
     "belongs_to",
     "belongs_to_many",
     "bind_model",
+    "database_test_transaction",
+    "database_test_transaction_async",
     "exists_rule",
     "has_many",
     "has_many_through",

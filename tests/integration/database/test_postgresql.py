@@ -29,6 +29,7 @@ from titanspan.database import (
     MorphTo,
     Schema,
     assert_query_count_async,
+    database_test_transaction_async,
     latest_of_many,
     morph_many,
     morph_one,
@@ -439,7 +440,7 @@ async def test_postgresql_table_comments_support_sync_and_async_changes(
 async def test_postgresql_transactions_and_concurrent_sessions(
     application: Application,
 ) -> None:
-    """Verify real DDL, rollback, and isolated concurrent async sessions.
+    """Verify rollback isolation and concurrent PostgreSQL sessions.
 
     Args:
         application: Isolated Postgres integration application.
@@ -451,6 +452,14 @@ async def test_postgresql_transactions_and_concurrent_sessions(
 
         with pytest.raises(RuntimeError, match=_ROLLBACK_MARKER):
             await _insert_then_raise()
+
+        assert await DB.table("database_test_rows").count_async() == 0
+
+        async with database_test_transaction_async():
+            await DB.table("database_test_rows").insert_async(
+                {"name": "test isolation"},
+            )
+            assert await DB.table("database_test_rows").count_async() == 1
 
         assert await DB.table("database_test_rows").count_async() == 0
 

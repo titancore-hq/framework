@@ -34,6 +34,8 @@ from titanspan.database import (
     assert_query_count_async,
     assert_soft_deleted,
     assert_soft_deleted_async,
+    database_test_transaction,
+    database_test_transaction_async,
 )
 from titanspan.facades.database import DB
 from titanspan.foundation import Application
@@ -248,6 +250,144 @@ async def test_sync_database_assertions_use_worker_owned_sessions(
         await anyio.to_thread.run_sync(_assert_sync_soft_deleted, soft_record)
         assert await record.delete_async()
         await anyio.to_thread.run_sync(_assert_sync_model_missing, record)
+
+
+async def test_async_database_test_transaction_rolls_back_changes(
+    application: Application,
+) -> None:
+    """Roll back async test writes and preserve surrounding transactions.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        await _create_tables()
+        async with database_test_transaction_async("sqlite"):
+            await DB.table("testing_records").insert_async(
+                {"name": "temporary"},
+            )
+            await assert_database_has_async(
+                "testing_records",
+                {"name": "temporary"},
+            )
+
+        await assert_database_missing_async(
+            "testing_records",
+            {"name": "temporary"},
+        )
+
+        expected_error = RuntimeError("test body failed")
+        with pytest.raises(RuntimeError) as raised:
+            await _raise_async_test_failure(expected_error)
+        assert raised.value is expected_error
+        await assert_database_empty_async("testing_records")
+
+        with anyio.CancelScope() as cancel_scope:
+            async with database_test_transaction_async():
+                await DB.table("testing_records").insert_async(
+                    {"name": "cancelled"},
+                )
+                cancel_scope.cancel()
+                await anyio.lowlevel.checkpoint()
+        assert cancel_scope.cancel_called
+        await assert_database_empty_async("testing_records")
+
+        async with DB.transaction_async():
+            await DB.table("testing_records").insert_async(
+                {"name": "outer"},
+            )
+            async with database_test_transaction_async():
+                await DB.table("testing_records").insert_async(
+                    {"name": "nested"},
+                )
+            await assert_database_count_async("testing_records", 1)
+
+        await assert_database_has_async(
+            "testing_records",
+            {"name": "outer"},
+        )
+        await assert_database_missing_async(
+            "testing_records",
+            {"name": "nested"},
+        )
+
+
+async def test_sync_database_test_transaction_rolls_back_changes(
+    application: Application,
+) -> None:
+    """Roll back sync test writes inside the worker-owned database scope.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        await _create_tables()
+        await anyio.to_thread.run_sync(_exercise_sync_test_transaction)
+        await assert_database_count_async("testing_records", 1)
+        await assert_database_has_async(
+            "testing_records",
+            {"name": "outer"},
+        )
+        await assert_database_missing_async(
+            "testing_records",
+            {"name": "temporary"},
+        )
+        await assert_database_missing_async(
+            "testing_records",
+            {"name": "failed"},
+        )
+        await assert_database_missing_async(
+            "testing_records",
+            {"name": "nested"},
+        )
+
+
+def _exercise_sync_test_transaction() -> None:
+    """Verify sync rollback and savepoint behavior.
+
+    The worker thread owns each synchronous test transaction.
+    """
+    with database_test_transaction("sqlite"):
+        DB.table("testing_records").insert({"name": "temporary"})
+        assert_database_has(
+            "testing_records",
+            {"name": "temporary"},
+        )
+    assert_database_missing("testing_records", {"name": "temporary"})
+
+    expected_error = RuntimeError("test body failed")
+    with pytest.raises(RuntimeError) as raised:
+        _raise_sync_test_failure(expected_error)
+    assert raised.value is expected_error
+    assert_database_empty("testing_records")
+
+    with DB.transaction():
+        DB.table("testing_records").insert({"name": "outer"})
+        with database_test_transaction():
+            DB.table("testing_records").insert({"name": "nested"})
+        assert_database_count("testing_records", 1)
+
+
+async def _raise_async_test_failure(error: RuntimeError) -> None:
+    """Raise an error after a write inside the async test transaction.
+
+    Args:
+        error: Exception instance that must propagate unchanged.
+    """
+    async with database_test_transaction_async():
+        await DB.table("testing_records").insert_async({"name": "failed"})
+        raise error
+
+
+def _raise_sync_test_failure(error: RuntimeError) -> None:
+    """Raise an error after a write inside the sync test transaction.
+
+    Args:
+        error: Exception instance that must propagate unchanged.
+    """
+    with database_test_transaction():
+        DB.table("testing_records").insert({"name": "failed"})
+        raise error
 
 
 async def _create_tables() -> None:

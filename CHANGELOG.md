@@ -30,6 +30,8 @@ public release.
 - Add sync and async bounded model pruning with pretend counts, soft-delete
   handling, optional event-free mass deletion, and an explicitly targeted
   Console command.
+- Add sync and async Database test transactions that roll back through the
+  active service.
 - Support direct, nested, and self-referential relationship aggregates,
   including deferred collection loading.
 - Add read-only `latest_of_many()`, `oldest_of_many()`, and `of_many()` model

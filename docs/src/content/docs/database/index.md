@@ -1330,10 +1330,26 @@ Database assertions run real Query Builder and ORM queries through the active
 application service. Import `assert_database_has`, `assert_database_count`,
 `assert_model_exists`, and their `_async` variants from `titanspan.database`.
 The helpers also include missing-row, empty-table, and soft-delete assertions.
-They do not create, migrate, or reset a test database. Use query-count
-assertions to check statements issued through the selected connection while
-the context is active. SQLite's generated `BEGIN` transaction boundary is
-excluded from the count.
+Use `database_test_transaction` or `database_test_transaction_async` to roll
+back writes from one test scope. These helpers reuse the active Database
+service and do not create, migrate, or reset a test database. Nested scopes
+use the Database transaction manager's savepoint policy. Body exceptions
+propagate after the manager rolls back the scope.
+
+```python
+from titanspan.database import database_test_transaction_async
+from titanspan.facades import DB
+
+async def test_user_write_isolation() -> None:
+    """Keep temporary user rows out of the surrounding test database."""
+    async with database_test_transaction_async():
+        await DB.table("users").insert_async({"name": "Ada"})
+```
+
+Use `database_test_transaction` with a regular `with` block for synchronous
+queries. Use query-count assertions to check statements issued through the
+selected connection while the context is active. SQLite's generated `BEGIN`
+transaction boundary is excluded from the count.
 
 ```python
 from titanspan.database import assert_query_count_async

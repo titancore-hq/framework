@@ -1,13 +1,13 @@
-"""Provide query-backed assertions for native Database tests.
+"""Provide isolation contexts and query-backed Database test assertions.
 
 The helpers reuse the active application service and never own a test
-application lifecycle or bypass SQLAlchemy's execution policy.
+application lifecycle or bypass SQLAlchemy's transaction policy.
 """
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager, contextmanager
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NoReturn, cast
 
 from sqlalchemy import event
 
@@ -37,6 +37,75 @@ _NOT_SOFT_DELETED = (
 )
 _SOFT_DELETE_TYPE_ERROR = "Soft-delete assertions require SoftDeletes models."
 _QUERY_COUNT_INVALID = "Expected query count must be a non-negative integer."
+
+
+class _DatabaseTestRollbackError(Exception):
+    """Signal a test transaction to roll back after a successful body.
+
+    The private signal preserves user exceptions and cancellation unchanged.
+    """
+
+
+def _raise_database_test_rollback() -> NoReturn:
+    """Raise the private signal through the Database transaction manager.
+
+    The manager performs its normal rollback and callback cleanup.
+    """
+    raise _DatabaseTestRollbackError
+
+
+@contextmanager
+def database_test_transaction(
+    connection: str | None = None,
+) -> Generator[None, None, None]:
+    """Run synchronous test database work and roll it back on normal exit.
+
+    The context uses the active Database service. It reuses an existing
+    transaction through its configured savepoint policy when nested.
+
+    Args:
+        connection: Optional configured connection name.
+
+    Yields:
+        Control to synchronous database operations owned by the current thread.
+
+    Raises:
+        BaseException: If the test body or transaction rollback fails.
+    """
+    try:
+        with DB.resolve_service().transaction(connection):
+            yield
+            # The canonical manager performs rollback and callback cleanup.
+            _raise_database_test_rollback()
+    except _DatabaseTestRollbackError:
+        pass
+
+
+@asynccontextmanager
+async def database_test_transaction_async(
+    connection: str | None = None,
+) -> AsyncGenerator[None, None]:
+    """Run asynchronous test database work and roll it back on normal exit.
+
+    The context uses the active Database service. It reuses an existing
+    transaction through its configured savepoint policy when nested.
+
+    Args:
+        connection: Optional configured connection name.
+
+    Yields:
+        Control to async database operations owned by the current task.
+
+    Raises:
+        BaseException: If the test body or transaction rollback fails.
+    """
+    try:
+        async with DB.resolve_service().transaction_async(connection):
+            yield
+            # The canonical manager performs rollback and callback cleanup.
+            _raise_database_test_rollback()
+    except _DatabaseTestRollbackError:
+        pass
 
 
 def assert_database_has(
@@ -443,4 +512,6 @@ __all__ = [
     "assert_query_count_async",
     "assert_soft_deleted",
     "assert_soft_deleted_async",
+    "database_test_transaction",
+    "database_test_transaction_async",
 ]

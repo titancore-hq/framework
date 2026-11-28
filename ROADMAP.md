@@ -105,10 +105,10 @@ with native `db:seed` and `make:seeder` commands.
   assertions are implemented. Trusted morph maps, explicit polymorphic
   belongs-to access, parent-side morph-one and morph-many relations, and
   trusted MorphTo existence predicates are implemented.
-  Polymorphic many-to-many relations use explicit pivot writes. Database test
-  isolation remains planned. Factory support includes nested association
-  objects and recycled many-to-many members; broader relationship-factory
-  coverage remains in progress.
+  Polymorphic many-to-many relations use explicit pivot writes. Sync and async
+  Database test transactions provide rollback isolation. Factory support
+  includes nested association objects and recycled many-to-many members;
+  broader relationship-factory coverage remains in progress.
 - Structured concurrency, CPU parallelism, and bounded streaming pipelines.
 
 ## Phase 5 — Production infrastructure

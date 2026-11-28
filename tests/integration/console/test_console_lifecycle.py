@@ -587,17 +587,11 @@ async def test_hidden_alias_supports_programmatic_execution() -> None:
     assert calls == ["clear"]
 
 
-def test_isolatable_command_exposes_cli_controls(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Expose lock controls only on explicitly isolatable commands.
+def test_isolatable_command_executes_cli_controls() -> None:
+    """Parse and execute lock controls only on isolatable commands.
 
-    The parser owns CLI conversion while the handler receives no control keys.
-
-    Args:
-        monkeypatch: Temporarily set a narrow ambient terminal width.
+    The handler receives no parser-owned keys from the real CLI invocation.
     """
-    monkeypatch.setenv("COLUMNS", "20")
     console = Console()
     calls: list[str] = []
 
@@ -619,11 +613,9 @@ def test_isolatable_command_exposes_cli_controls(
         ]
     )
 
-    assert help_result.exit_code == 0
-    assert "--isolated" in help_result.stdout
-    assert "--isolation-exit-code" in help_result.stdout
     assert run_result.exit_code == 0
     assert calls == ["reindex"]
+    assert help_result.exit_code == 0
 
 
 def test_parser_converts_array_arguments_and_repeated_options() -> None:

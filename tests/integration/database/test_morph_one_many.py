@@ -16,6 +16,7 @@ from titanspan.database import (
     DatabaseConfigurationError,
     DatabaseQueryError,
     DatabaseServiceProvider,
+    DatabaseTransactionError,
     Model,
     MorphMany,
     MorphManyRelation,
@@ -40,6 +41,8 @@ _SYNC_RELATION_COUNT = 2
 _EXPECTED_MORPH_PARENT_COUNT = 3
 _EXPECTED_MORPH_EAGER_QUERY_COUNT = 3
 _EXPECTED_MORPH_STREAM_QUERY_COUNT = 3
+_EXPECTED_MORPH_BATCH_SIZE = 2
+_EXPECTED_MORPH_BATCH_TOTAL = 8
 _EXPECTED_UPDATED_MORPH_MANY_COUNT = 2
 
 
@@ -292,6 +295,103 @@ async def test_morph_many_and_one_query_and_persist_associations(
         post.comments.dissociate(first)
         await first.save_async()
         assert await post.featured_comment.resolve_async() is None
+
+
+async def test_morph_many_create_and_save_batches_are_atomic(
+    application: Application,
+) -> None:
+    """Persist related child batches through sync and async APIs.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPost.create_async({"title": "Post"})
+        created = await post.comments.create_many_async(
+            ({"body": "async one"}, {"body": "async two"}),
+        )
+        assert [comment.body for comment in created] == [
+            "async one",
+            "async two",
+        ]
+        assert all(comment.commentable_type == "post" for comment in created)
+        assert all(comment.commentable_id == post.id for comment in created)
+
+        saved = (
+            _MorphComment().fill({"body": "saved one"}),
+            _MorphComment().fill({"body": "saved two"}),
+        )
+        saved_results = await post.comments.save_many_async(saved)
+        assert saved_results.model_keys() == tuple(
+            comment.id for comment in saved
+        )
+        assert all(comment.commentable_type == "post" for comment in saved)
+        assert all(comment.commentable_id == post.id for comment in saved)
+
+        sync_created, sync_saved, sync_count = await anyio.to_thread.run_sync(
+            _create_sync_morph_many_batches,
+            post.id,
+        )
+        assert len(sync_created) == _EXPECTED_MORPH_BATCH_SIZE
+        assert len(sync_saved) == _EXPECTED_MORPH_BATCH_SIZE
+        assert sync_count == _EXPECTED_MORPH_BATCH_TOTAL
+
+        with pytest.raises(DatabaseTransactionError):
+            await post.comments.create_many_async(
+                ({"body": "rolled back"}, {}),
+            )
+        with pytest.raises(DatabaseTransactionError):
+            await post.comments.save_many_async(
+                (
+                    _MorphComment().fill({"body": "rolled back save"}),
+                    _MorphComment(),
+                ),
+            )
+        assert (
+            await post.comments.query().count_async()
+            == _EXPECTED_MORPH_BATCH_TOTAL
+        )
+
+
+def _create_sync_morph_many_batches(
+    post_id: int,
+) -> tuple[
+    tuple[object | None, ...],
+    tuple[object | None, ...],
+    int,
+]:
+    """Exercise sync create-many and save-many on a persisted owner.
+
+    Args:
+        post_id: Persisted owner used by the worker-thread sync query.
+
+    Returns:
+        Created and saved identifiers, and the rows remaining after rollbacks.
+    """
+    post = _MorphPost.query().where("id", post_id).first_or_fail()
+    created = post.comments.create_many(
+        ({"body": "sync one"}, {"body": "sync two"}),
+    )
+    saved = (
+        _MorphComment().fill({"body": "sync saved one"}),
+        _MorphComment().fill({"body": "sync saved two"}),
+    )
+    saved_results = post.comments.save_many(saved)
+    with pytest.raises(DatabaseTransactionError):
+        post.comments.create_many(({"body": "rolled back"}, {}))
+    with pytest.raises(DatabaseTransactionError):
+        post.comments.save_many(
+            (
+                _MorphComment().fill({"body": "rolled back save"}),
+                _MorphComment(),
+            ),
+        )
+    return (
+        created.model_keys(),
+        saved_results.model_keys(),
+        post.comments.query().count(),
+    )
 
 
 async def test_morph_one_many_eager_loading_batches_parent_relations(

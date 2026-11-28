@@ -5,6 +5,7 @@ public release.
 
 ## Unreleased
 
+- Add atomic sync and async `create_many()` and `save_many()` operations to MorphMany.
 - Add Rich-backed text, secret, and validated choice prompts to ConsoleOutput.
 - Add live suggestions and multiple-selection prompts through Prompt Toolkit.
 - Bound single-choice retries and return `None` when the attempt limit expires.

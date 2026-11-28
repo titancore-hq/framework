@@ -980,6 +980,16 @@ through the model lifecycle. `dissociate(child)` clears both child columns in
 memory; save the child normally to persist that change. Dissociation requires
 nullable mapped columns.
 
+MorphMany relations provide `create_many()` and `save_many()` plus their async
+forms. Each batch uses one transaction on the related model's configured
+connection; a failed child write rolls back the batch.
+
+```python
+comments = await post.comments.create_many_async(
+    ({"body": "First"}, {"body": "Second"}),
+)
+```
+
 Pass MorphOne and MorphMany attributes to `with_()` to batch-load their child
 rows during sync or async retrieval and bounded streaming. The loader retains
 the parent owner key in projected queries. Later calls to `resolve()` and

@@ -17,7 +17,8 @@ from titanspan.database.model_collection import ModelCollection
 from titanspan.facades.database import DB
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
+    from typing import ClassVar
 
     from titanspan.contracts.database import DatabaseService
     from titanspan.database.orm_builder import ModelQueryBuilder
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
 
         The protocol remains private to the adapter boundary.
         """
+
+        connection: ClassVar[str | None]
 
         @classmethod
         def query(cls) -> ModelQueryBuilder[ModelT]:
@@ -416,11 +419,16 @@ class _MorphOneOrManyRelation[RelatedT]:
         )
         return cast("RelatedT", model_type().fill(attributes))
 
-    def _set_association(self, model: RelatedT) -> None:
+    def _set_association(
+        self,
+        model: RelatedT,
+        service: DatabaseService | None = None,
+    ) -> None:
         """Set validated discriminator and owner values on a child instance.
 
         Args:
             model: Mapped child instance receiving this relation's keys.
+            service: Optional service already selected by the batch write.
 
         Raises:
             DatabaseConfigurationError: If the child has an incompatible type
@@ -430,7 +438,7 @@ class _MorphOneOrManyRelation[RelatedT]:
         if not isinstance(model, self._related_model):
             message = "The polymorphic child has an incompatible model type."
             raise DatabaseConfigurationError(message)
-        alias, key = self._association_values()
+        alias, key = self._association_values(service)
         self._clear_eager_result()
         setattr(model, self._type_column, alias)
         setattr(model, self._foreign_key, key)
@@ -672,6 +680,122 @@ class MorphManyRelation[RelatedT](_MorphOneOrManyRelation[RelatedT]):
         if cached:
             return cast("ModelCollection[RelatedT]", result)
         return await self.query().get_async()
+
+    def create_many(
+        self,
+        records: Iterable[Mapping[str, object]],
+    ) -> ModelCollection[RelatedT]:
+        """Persist several children attached to this polymorphic owner.
+
+        Args:
+            records: Finite sequence of mass-assignable child attributes.
+
+        Returns:
+            Persisted children in input order.
+
+        Raises:
+            DatabaseConfigurationError: If the owner lacks a trusted alias.
+            DatabaseQueryError: If the owner has no mapped key value.
+            DatabaseTransactionError: If any child write fails.
+        """
+        service = DB.resolve_service()
+        model_type = cast("type[_MorphModel[RelatedT]]", self._related_model)
+        created: list[RelatedT] = []
+        with service.transaction(model_type.connection):
+            for attributes in records:
+                model = self._new_related_model(attributes)
+                self._set_association(model, service)
+                cast("_MorphModel[RelatedT]", model).save_or_fail()
+                created.append(model)
+        return ModelCollection(created)
+
+    async def create_many_async(
+        self,
+        records: Iterable[Mapping[str, object]],
+    ) -> ModelCollection[RelatedT]:
+        """Asynchronously persist several children in one transaction.
+
+        Args:
+            records: Finite sequence of mass-assignable child attributes.
+
+        Returns:
+            Persisted children in input order.
+
+        Raises:
+            DatabaseConfigurationError: If the owner lacks a trusted alias.
+            DatabaseQueryError: If the owner has no mapped key value.
+            DatabaseTransactionError: If any child write fails.
+        """
+        service = DB.resolve_service()
+        model_type = cast("type[_MorphModel[RelatedT]]", self._related_model)
+        created: list[RelatedT] = []
+        async with service.transaction_async(model_type.connection):
+            for attributes in records:
+                model = self._new_related_model(attributes)
+                self._set_association(model, service)
+                await cast(
+                    "_MorphModel[RelatedT]",
+                    model,
+                ).save_or_fail_async()
+                created.append(model)
+        return ModelCollection(created)
+
+    def save_many(
+        self,
+        models: Iterable[RelatedT],
+    ) -> ModelCollection[RelatedT]:
+        """Associate and persist several existing children atomically.
+
+        Args:
+            models: Finite sequence of child instances to associate.
+
+        Returns:
+            Persisted children in input order.
+
+        Raises:
+            DatabaseConfigurationError: If an item has the wrong model type.
+            DatabaseQueryError: If the owner has no mapped key value.
+            DatabaseTransactionError: If any child write fails.
+        """
+        service = DB.resolve_service()
+        model_type = cast("type[_MorphModel[RelatedT]]", self._related_model)
+        saved: list[RelatedT] = []
+        with service.transaction(model_type.connection):
+            for model in models:
+                self._set_association(model, service)
+                cast("_MorphModel[RelatedT]", model).save_or_fail()
+                saved.append(model)
+        return ModelCollection(saved)
+
+    async def save_many_async(
+        self,
+        models: Iterable[RelatedT],
+    ) -> ModelCollection[RelatedT]:
+        """Asynchronously associate and persist existing child instances.
+
+        Args:
+            models: Finite sequence of child instances to associate.
+
+        Returns:
+            Persisted children in input order.
+
+        Raises:
+            DatabaseConfigurationError: If an item has the wrong model type.
+            DatabaseQueryError: If the owner has no mapped key value.
+            DatabaseTransactionError: If any child write fails.
+        """
+        service = DB.resolve_service()
+        model_type = cast("type[_MorphModel[RelatedT]]", self._related_model)
+        saved: list[RelatedT] = []
+        async with service.transaction_async(model_type.connection):
+            for model in models:
+                self._set_association(model, service)
+                await cast(
+                    "_MorphModel[RelatedT]",
+                    model,
+                ).save_or_fail_async()
+                saved.append(model)
+        return ModelCollection(saved)
 
     def remember_eager_results(
         self,

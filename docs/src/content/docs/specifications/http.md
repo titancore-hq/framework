@@ -25,6 +25,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
 | Global middleware stack append, prepend, replace, and remove | `ApplicationBuilder` | `test_application_builder_configures_an_isolated_global_stack` exercises real ASGI requests and post-build isolation |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
+| Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
 | Sync/async pooled outgoing requests | `HttpClient`, `Http` | Loopback client integration tests |
 | Multipart uploads and response cookies | `PendingRequest`, `ClientResponse` | `tests/integration/http/test_client.py` |
@@ -40,9 +41,10 @@ Filesystem, Concurrency, or Telemetry components.
 
 `ApplicationBuilder` appends, prepends, replaces, and removes global
 middleware classes before building an application. Routing owns route aliases,
-groups, parameters, exclusions, and controller middleware. Global group and
-alias configuration, middleware priority ordering, and priority insertion are
-not implemented yet.
+groups, parameters, exclusions, controller middleware, and per-application
+route middleware priority. Priority changes only the positions occupied by
+configured classes; other declarations retain their positions. Global group
+and alias configuration remains outstanding.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior when an application registers them through its ASGI host.

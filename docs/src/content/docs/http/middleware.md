@@ -114,6 +114,24 @@ Route.get("/staff", staff_documents).middleware(
 )
 ```
 
+Use the application Router to configure route middleware priority:
+
+```python
+application.router.set_middleware_priority(
+    AuthenticationMiddleware,
+    AccessPolicyMiddleware,
+)
+application.router.insert_middleware_priority_before(
+    AuditMiddleware,
+    AccessPolicyMiddleware,
+)
+```
+
+Priority reorders only configured classes that appear on a route. Middleware
+without a priority entry keeps its declared stack position. Parameterized
+declarations keep their values and relative order. Priority configuration is
+application-local and freezes with route registration at startup.
+
 The middleware class must implement both `HttpMiddleware` and
 `ParameterizedHttpMiddleware`. Routing validates this capability during
 application startup. The same class may appear with different parameter

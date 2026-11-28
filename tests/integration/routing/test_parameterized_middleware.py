@@ -71,6 +71,58 @@ class _PolicyMiddleware:
         ).with_header("X-Policy-Instance", str(id(self)))
 
 
+class _PriorityOuterMiddleware:
+    """Record the first middleware in the resulting response metadata.
+
+    The integration test observes its position through a real ASGI response.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Prefix the downstream execution order with this class.
+
+        Args:
+            request: Current native request.
+            next_handler: Remaining route middleware and endpoint.
+
+        Returns:
+            Response with the observed route middleware order.
+        """
+        response = await next_handler(request)
+        inner = response.headers.get("x-middleware-order", "")
+        order = "outer" if not inner else f"outer,{inner}"
+        return response.with_header("X-Middleware-Order", order)
+
+
+class _PriorityInnerMiddleware:
+    """Record the second middleware in the resulting response metadata.
+
+    The integration test observes its position through a real ASGI response.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Prefix the downstream execution order with this class.
+
+        Args:
+            request: Current native request.
+            next_handler: Remaining route middleware and endpoint.
+
+        Returns:
+            Response with the observed route middleware order.
+        """
+        response = await next_handler(request)
+        inner = response.headers.get("x-middleware-order", "")
+        order = "inner" if not inner else f"inner,{inner}"
+        return response.with_header("X-Middleware-Order", order)
+
+
 _PARAMETERIZED_POLICY: type[ParameterizedHttpMiddleware] = _PolicyMiddleware
 
 
@@ -129,6 +181,28 @@ def test_route_middleware_receives_declaration_parameters() -> None:
     assert staff_response.json() == {"status": "ok"}
     assert staff_response.headers["x-policy"] == "staff,download"
     assert public_response.headers["x-policy"] == "public,download"
+
+
+def test_route_middleware_priority_controls_real_dispatch_order() -> None:
+    """Apply router priority through the native request dispatch pipeline.
+
+    Middleware declarations remain registered while prioritized classes run
+    in the configured outer-to-inner order.
+    """
+    application = Application()
+    application.router.set_middleware_priority(
+        _PriorityOuterMiddleware,
+        _PriorityInnerMiddleware,
+    )
+    application.router.get("/priority", _document_payload).middleware(
+        (_PriorityInnerMiddleware, _PriorityOuterMiddleware),
+    )
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/priority")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["x-middleware-order"] == "outer,inner"
 
 
 @pytest.mark.anyio

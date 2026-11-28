@@ -16,6 +16,7 @@ from titanspan.routing import (
     InvalidRouteError,
     RouteFilter,
     Router,
+    RouterFrozenError,
 )
 
 pytestmark = pytest.mark.unit
@@ -371,6 +372,126 @@ def test_route_middleware_aliases_are_deduplicated_and_excludable() -> None:
     )
 
     assert router.resolve_middleware(route) == (SecondMiddleware,)
+
+
+def test_middleware_priority_reorders_declared_classes_stably() -> None:
+    """Apply priority to declared middleware without moving other classes.
+
+    Relative order and parameter values remain stable for equal priorities.
+    """
+    router = Router()
+    router.set_middleware_priority(SecondMiddleware, FirstMiddleware)
+    route = router.get("/priority", endpoint).middleware(
+        (
+            FirstMiddleware,
+            ParameterizedFirstMiddleware,
+            SecondMiddleware,
+        ),
+    )
+
+    assert router.resolve_middleware(route) == (
+        SecondMiddleware,
+        ParameterizedFirstMiddleware,
+        FirstMiddleware,
+    )
+
+    other_router = Router()
+    other_route = other_router.get("/priority", endpoint).middleware(
+        (FirstMiddleware, SecondMiddleware),
+    )
+
+    assert other_router.resolve_middleware(other_route) == (
+        FirstMiddleware,
+        SecondMiddleware,
+    )
+
+
+def test_middleware_priority_retains_parameterized_declarations() -> None:
+    """Keep declaration parameters stable while prioritizing their class.
+
+    Distinct values for one class remain separate middleware entries.
+    """
+    router = Router()
+    router.set_middleware_priority(
+        ParameterizedFirstMiddleware,
+        SecondMiddleware,
+    )
+    route = router.get("/parameterized-priority", endpoint).middleware(
+        (
+            SecondMiddleware,
+            MiddlewareDeclaration(
+                ParameterizedFirstMiddleware,
+                ("first",),
+            ),
+            MiddlewareDeclaration(
+                ParameterizedFirstMiddleware,
+                ("second",),
+            ),
+        ),
+    )
+
+    assert router.resolve_middleware_declarations(route) == (
+        MiddlewareDeclaration(ParameterizedFirstMiddleware, ("first",)),
+        MiddlewareDeclaration(ParameterizedFirstMiddleware, ("second",)),
+        MiddlewareDeclaration(SecondMiddleware),
+    )
+
+
+def test_middleware_priority_can_be_inserted_before_and_after() -> None:
+    """Insert middleware around configured priority entries.
+
+    The operation retains the existing order and does not duplicate a class.
+    """
+    router = Router()
+    router.set_middleware_priority(FirstMiddleware, SecondMiddleware)
+    router.insert_middleware_priority_before(
+        ParameterizedFirstMiddleware,
+        SecondMiddleware,
+    )
+    router.insert_middleware_priority_after(
+        SecondMiddleware,
+        ParameterizedFirstMiddleware,
+    )
+
+    route = router.get("/priority", endpoint).middleware(
+        (
+            SecondMiddleware,
+            ParameterizedFirstMiddleware,
+            FirstMiddleware,
+        ),
+    )
+
+    assert router.resolve_middleware(route) == (
+        FirstMiddleware,
+        ParameterizedFirstMiddleware,
+        SecondMiddleware,
+    )
+
+
+def test_middleware_priority_rejects_unknown_reference_and_freezes() -> None:
+    """Reject missing insertion targets and freeze priority with routes.
+
+    Runtime configuration cannot change after startup compiles the router.
+    """
+    router = Router()
+
+    with pytest.raises(InvalidRouteError, match="priority"):
+        router.insert_middleware_priority_before(
+            FirstMiddleware,
+            SecondMiddleware,
+        )
+
+    with pytest.raises(InvalidRouteError, match="priority"):
+        router.insert_middleware_priority_before(
+            FirstMiddleware,
+            FirstMiddleware,
+        )
+
+    router.set_middleware_priority(FirstMiddleware)
+    router.freeze()
+
+    with pytest.raises(RouterFrozenError):
+        router.set_middleware_priority(SecondMiddleware)
 
 
 def test_parameterized_middleware_keeps_distinct_declarations() -> None:

@@ -54,6 +54,9 @@ _INVALID_ALIAS_ERROR = "Middleware aliases must be non-empty names."
 _MIDDLEWARE_GROUP_CYCLE_ERROR = "Middleware groups cannot include themselves."
 _DUPLICATE_MIDDLEWARE_GROUP_ERROR = "Middleware group is already registered."
 _MISSING_MIDDLEWARE_ALIAS_ERROR = "Unknown route middleware alias."
+_MISSING_MIDDLEWARE_PRIORITY_REFERENCE_ERROR = (
+    "Middleware priority insertion target is not configured."
+)
 _FROZEN_ROUTER_ERROR = "Routes are frozen after application startup."
 _INVALID_BINDING_NAME_ERROR = "Route binding names must be identifiers."
 _DUPLICATE_BINDING_ERROR = "A route parameter binding is already registered."
@@ -88,6 +91,7 @@ class Router:
             str,
             tuple[MiddlewareItem, ...],
         ] = {}
+        self._middleware_priority: tuple[type[HttpMiddleware], ...] = ()
         self._bindings: dict[str, RouteBindingCallback] = {}
         self._frozen = False
 
@@ -895,6 +899,64 @@ class Router:
             raise DuplicateRouteError(_DUPLICATE_MIDDLEWARE_GROUP_ERROR)
         self._middleware_groups[name] = tuple(middleware)
 
+    def set_middleware_priority(
+        self,
+        *middleware: type[HttpMiddleware],
+    ) -> None:
+        """Define the order for middleware classes on route declarations.
+
+        Args:
+            middleware: Classes ordered from outermost to innermost. Classes
+                omitted from this list keep their declared positions.
+
+        Raises:
+            RouterFrozenError: If application startup has frozen the router.
+        """
+        self._ensure_mutable()
+        self._middleware_priority = tuple(dict.fromkeys(middleware))
+
+    def insert_middleware_priority_before(
+        self,
+        middleware: type[HttpMiddleware],
+        before: type[HttpMiddleware],
+    ) -> None:
+        """Insert one middleware before a configured priority class.
+
+        Args:
+            middleware: Class to insert. An existing entry is moved.
+            before: Existing priority class that follows the inserted class.
+
+        Raises:
+            InvalidRouteError: If the reference is not present.
+            RouterFrozenError: If application startup has frozen the router.
+        """
+        self._insert_middleware_priority(
+            middleware,
+            before,
+            after=False,
+        )
+
+    def insert_middleware_priority_after(
+        self,
+        middleware: type[HttpMiddleware],
+        after: type[HttpMiddleware],
+    ) -> None:
+        """Insert one middleware after a configured priority class.
+
+        Args:
+            middleware: Class to insert. An existing entry is moved.
+            after: Existing priority class that precedes the inserted class.
+
+        Raises:
+            InvalidRouteError: If the reference is not present.
+            RouterFrozenError: If application startup has frozen the router.
+        """
+        self._insert_middleware_priority(
+            middleware,
+            after,
+            after=True,
+        )
+
     def has(self, name: str) -> bool:
         """Report whether the route collection contains a name.
 
@@ -980,7 +1042,80 @@ class Router:
                 excluded,
                 frozenset(),
             )
-        return tuple(expanded)
+        return self._apply_middleware_priority(expanded)
+
+    def _insert_middleware_priority(
+        self,
+        middleware: type[HttpMiddleware],
+        reference: type[HttpMiddleware],
+        *,
+        after: bool,
+    ) -> None:
+        """Move a class around an existing priority entry.
+
+        Args:
+            middleware: Class to insert or move.
+            reference: Existing class used as the insertion point.
+            after: Whether to insert after the reference.
+
+        Raises:
+            InvalidRouteError: If the reference is not configured.
+            RouterFrozenError: If routes are already compiled.
+        """
+        self._ensure_mutable()
+        if middleware is reference:
+            raise InvalidRouteError(
+                _MISSING_MIDDLEWARE_PRIORITY_REFERENCE_ERROR,
+            )
+
+        ordered = [
+            item for item in self._middleware_priority if item is not middleware
+        ]
+        try:
+            index = ordered.index(reference)
+        except ValueError as error:
+            raise InvalidRouteError(
+                _MISSING_MIDDLEWARE_PRIORITY_REFERENCE_ERROR,
+            ) from error
+        if after:
+            index += 1
+        ordered.insert(index, middleware)
+        self._middleware_priority = tuple(ordered)
+
+    def _apply_middleware_priority(
+        self,
+        declarations: list[MiddlewareDeclaration],
+    ) -> tuple[MiddlewareDeclaration, ...]:
+        """Reorder prioritized declarations in their existing stack slots.
+
+        Args:
+            declarations: Expanded, deduplicated route middleware.
+
+        Returns:
+            Declarations with only prioritized slots reordered.
+        """
+        if not self._middleware_priority:
+            return tuple(declarations)
+
+        priorities = {
+            middleware: index
+            for index, middleware in enumerate(self._middleware_priority)
+        }
+        slots: list[int] = []
+        prioritized: list[tuple[MiddlewareDeclaration, int]] = []
+        for index, declaration in enumerate(declarations):
+            target = declaration.target
+            priority = (
+                priorities.get(target) if isinstance(target, type) else None
+            )
+            if priority is not None:
+                slots.append(index)
+                prioritized.append((declaration, priority))
+
+        prioritized.sort(key=lambda item: item[1])
+        for slot, (declaration, _) in zip(slots, prioritized, strict=True):
+            declarations[slot] = declaration
+        return tuple(declarations)
 
     def _expand_middleware(
         self,

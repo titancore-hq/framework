@@ -9,9 +9,11 @@ from typing import TYPE_CHECKING, Protocol, Self, cast
 
 from sqlalchemy import inspect as sa_inspect
 
+from titanspan.database._persistence import is_unique_constraint_violation
 from titanspan.database.exceptions import (
     DatabaseConfigurationError,
     DatabaseQueryError,
+    DatabaseTransactionError,
 )
 from titanspan.database.model_collection import ModelCollection
 from titanspan.database.morph import MorphTo
@@ -31,6 +33,15 @@ if TYPE_CHECKING:
         """
 
         connection: ClassVar[str | None]
+
+        @property
+        def exists(self) -> bool:
+            """Whether this instance has a persisted ORM identity.
+
+            Returns:
+                Whether SQLAlchemy reports a persistent or detached identity.
+            """
+            ...
 
         @classmethod
         def query(cls) -> ModelQueryBuilder[ModelT]:
@@ -363,6 +374,198 @@ class _MorphOneOrManyRelation[RelatedT]:
             .where(self._foreign_key, key)
             .where(self._type_column, alias)
         )
+
+    def first_or_new(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object] | None = None,
+    ) -> RelatedT:
+        """Find a child in this relation or build a trusted transient child.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Additional mass-assignable values for a new child.
+
+        Returns:
+            The matching child or an unsaved child associated with this owner.
+        """
+        existing = self.query().where(attributes).first()
+        if existing is not None:
+            return existing
+        creation_values = dict(attributes)
+        if values is not None:
+            creation_values.update(values)
+        model = self._new_related_model(creation_values)
+        self._set_association(model)
+        return model
+
+    async def first_or_new_async(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object] | None = None,
+    ) -> RelatedT:
+        """Asynchronously find or build a child scoped to this owner.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Additional mass-assignable values for a new child.
+
+        Returns:
+            The matching child or an unsaved child associated with this owner.
+        """
+        existing = await self.query().where(attributes).first_async()
+        if existing is not None:
+            return existing
+        creation_values = dict(attributes)
+        if values is not None:
+            creation_values.update(values)
+        model = self._new_related_model(creation_values)
+        self._set_association(model)
+        return model
+
+    def first_or_create(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object] | None = None,
+    ) -> RelatedT:
+        """Find or insert a child, recovering only scoped unique races.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Additional mass-assignable values for a new child.
+
+        Returns:
+            The existing or newly persisted child for this owner.
+
+        Raises:
+            DatabaseTransactionError: If persistence fails for a non-unique
+                reason or a conflicting row is outside this relation.
+        """
+        model = self.first_or_new(attributes, values)
+        if cast("_MorphModel[RelatedT]", model).exists:
+            return model
+        service = DB.resolve_service()
+        model_type = cast(
+            "type[_MorphModel[RelatedT]]",
+            self._related_model,
+        )
+        with service.transaction(model_type.connection):
+            try:
+                with service.transaction(model_type.connection):
+                    self._set_association(model, service)
+                    cast("_MorphModel[RelatedT]", model).save_or_fail()
+            except DatabaseTransactionError as error:
+                if not is_unique_constraint_violation(error):
+                    raise
+                existing = self.query().where(attributes).first()
+                if existing is None:
+                    raise
+                return existing
+        return model
+
+    async def first_or_create_async(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object] | None = None,
+    ) -> RelatedT:
+        """Asynchronously find or insert this relation's child safely.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Additional mass-assignable values for a new child.
+
+        Returns:
+            The existing or newly persisted child for this owner.
+
+        Raises:
+            DatabaseTransactionError: If persistence fails for a non-unique
+                reason or a conflicting row is outside this relation.
+        """
+        model = await self.first_or_new_async(attributes, values)
+        if cast("_MorphModel[RelatedT]", model).exists:
+            return model
+        service = DB.resolve_service()
+        model_type = cast(
+            "type[_MorphModel[RelatedT]]",
+            self._related_model,
+        )
+        async with service.transaction_async(model_type.connection):
+            try:
+                async with service.transaction_async(model_type.connection):
+                    self._set_association(model, service)
+                    await cast(
+                        "_MorphModel[RelatedT]",
+                        model,
+                    ).save_or_fail_async()
+            except DatabaseTransactionError as error:
+                if not is_unique_constraint_violation(error):
+                    raise
+                existing = await self.query().where(attributes).first_async()
+                if existing is None:
+                    raise
+                return existing
+        return model
+
+    def update_or_create(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object],
+    ) -> RelatedT:
+        """Update a matching child or create one inside this owner relation.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Mass-assignable values for an existing or new child.
+
+        Returns:
+            The persisted child associated with this owner.
+        """
+        service = DB.resolve_service()
+        model_type = cast(
+            "type[_MorphModel[RelatedT]]",
+            self._related_model,
+        )
+        with service.transaction(model_type.connection):
+            model = self.query().where(attributes).first()
+            if model is None:
+                model = self.first_or_create(attributes, values)
+            elif values:
+                cast("_MorphModel[RelatedT]", model).fill(values)
+                self._set_association(model, service)
+                cast("_MorphModel[RelatedT]", model).save_or_fail()
+        return model
+
+    async def update_or_create_async(
+        self,
+        attributes: Mapping[str, object],
+        values: Mapping[str, object],
+    ) -> RelatedT:
+        """Asynchronously update or create a child scoped to this owner.
+
+        Args:
+            attributes: Equality constraints used within this parent relation.
+            values: Mass-assignable values for an existing or new child.
+
+        Returns:
+            The persisted child associated with this owner.
+        """
+        service = DB.resolve_service()
+        model_type = cast(
+            "type[_MorphModel[RelatedT]]",
+            self._related_model,
+        )
+        async with service.transaction_async(model_type.connection):
+            model = await self.query().where(attributes).first_async()
+            if model is None:
+                model = await self.first_or_create_async(attributes, values)
+            elif values:
+                cast("_MorphModel[RelatedT]", model).fill(values)
+                self._set_association(model, service)
+                await cast(
+                    "_MorphModel[RelatedT]",
+                    model,
+                ).save_or_fail_async()
+        return model
 
     def create(self, attributes: Mapping[str, object]) -> RelatedT:
         """Create one child while enforcing trusted owner columns.

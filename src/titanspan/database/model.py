@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 import threading
 from collections.abc import (
     Awaitable,
@@ -41,7 +40,6 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -55,6 +53,7 @@ from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlalchemy.orm.session import object_session
 
 from titanspan._application_context import active_application_context
+from titanspan.database._persistence import is_unique_constraint_violation
 from titanspan.database.events import (
     ModelCreated,
     ModelCreating,
@@ -181,7 +180,6 @@ _MODEL_EVENT_SUPPRESSIONS: ContextVar[tuple[_ModelEventSuppression, ...]] = (
 _SNAKE_CASE_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
 _SNAKE_CASE_ACRONYM = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _MODEL_NOT_FOUND_MESSAGE = "The requested model was not found."
-_MYSQL_DUPLICATE_ENTRY_CODE = 1062
 _OMIT_SERIALIZED_VALUE = object()
 _MODEL_HIDDEN_INFO_KEY = "titanspan_model_hidden_attributes"
 _MODEL_VISIBLE_INFO_KEY = "titanspan_model_visible_attributes"
@@ -1049,7 +1047,7 @@ class Model(DeclarativeBase):
             with service.transaction(cls.connection):
                 _require_successful_save(model, model.save())
         except DatabaseTransactionError as error:
-            if not _is_unique_constraint_violation(error):
+            if not is_unique_constraint_violation(error):
                 raise
             existing = cls.query().where(attributes).first()
             if existing is None:
@@ -1084,7 +1082,7 @@ class Model(DeclarativeBase):
                 saved = await model.save_async()
                 _require_successful_save(model, saved)
         except DatabaseTransactionError as error:
-            if not _is_unique_constraint_violation(error):
+            if not is_unique_constraint_violation(error):
                 raise
             existing = await cls.query().where(attributes).first_async()
             if existing is None:
@@ -3930,40 +3928,6 @@ def _chunks[T](values: Sequence[T], size: int) -> Iterable[Sequence[T]]:
     """
     for start in range(0, len(values), size):
         yield values[start : start + size]
-
-
-def _is_unique_constraint_violation(error: BaseException) -> bool:
-    """Recognize supported driver codes for duplicate-key violations.
-
-    Args:
-        error: Native transaction error with chained SQLAlchemy causes.
-
-    Returns:
-        Whether a chained IntegrityError identifies a unique constraint.
-    """
-    current: BaseException | None = error
-    while current is not None:
-        if isinstance(current, IntegrityError):
-            original = current.orig
-            if isinstance(original, sqlite3.IntegrityError):
-                return original.sqlite_errorcode in {
-                    sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-                    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
-                }
-            if (
-                getattr(original, "sqlstate", None) == "23505"
-                or getattr(original, "pgcode", None) == "23505"
-            ):
-                return True
-            arguments = getattr(original, "args", ())
-            if (
-                isinstance(arguments, tuple)
-                and arguments
-                and arguments[0] == _MYSQL_DUPLICATE_ENTRY_CODE
-            ):
-                return True
-        current = current.__cause__
-    return False
 
 
 def state_loaded(instance: Model, attribute: str) -> bool:

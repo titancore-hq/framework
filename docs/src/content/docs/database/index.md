@@ -984,6 +984,11 @@ through the model lifecycle. `dissociate(child)` clears both child columns in
 memory; save the child normally to persist that change. Dissociation requires
 nullable mapped columns.
 
+Both relation types provide sync and async `first_or_new()`, `first_or_create()`,
+and `update_or_create()` helpers. Their lookups include the trusted morph alias
+and owner key, and newly created or updated children retain those relation keys.
+Unique-key races return a matching row only when it belongs to the same parent.
+
 `morph_one()` may accept a `default` mapping. When `resolve()` finds no child,
 it returns a transient model filled from that mapping. The default does not
 set polymorphic keys or write a row.

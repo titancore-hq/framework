@@ -6,6 +6,7 @@ The tests exercise explicit sync and async access through application maps.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, cast
+from unittest.mock import patch
 
 import anyio
 import pytest
@@ -46,6 +47,8 @@ _EXPECTED_MORPH_STREAM_QUERY_COUNT = 3
 _EXPECTED_MORPH_BATCH_SIZE = 2
 _EXPECTED_MORPH_BATCH_TOTAL = 8
 _EXPECTED_UPDATED_MORPH_MANY_COUNT = 2
+_EXPECTED_UPDATED_RELATION_SCORE = 4
+_EXPECTED_NEW_RELATION_SCORE = 7
 
 
 class _MorphComment(Model):
@@ -944,6 +947,283 @@ async def test_morph_relations_support_sync_access_and_unsaved_guards(
             match="incompatible model type",
         ):
             post.comments.save(wrong_child)
+
+
+async def test_morph_many_sync_persistence_helpers_stay_parent_scoped(
+    application: Application,
+) -> None:
+    """Find, create, and update children within one polymorphic owner.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPost.create_async({"title": "Post"})
+        other_post = await _MorphPost.create_async({"title": "Other"})
+        video = await _MorphVideo.create_async({"title": "Video"})
+
+        def create_pending() -> _MorphComment:
+            """Build a transient child through the sync relation helper.
+
+            Returns:
+                An unsaved child with the post's trusted relation keys.
+            """
+            return post.comments.first_or_new(
+                {"body": "shared"},
+                {"score": 1},
+            )
+
+        pending = await anyio.to_thread.run_sync(create_pending)
+        assert not pending.exists
+        assert pending.commentable_type == "post"
+        assert pending.commentable_id == post.id
+        assert pending.score == 1
+
+        def persist_and_update() -> tuple[
+            _MorphComment,
+            _MorphComment,
+            _MorphComment,
+        ]:
+            """Exercise synchronous create, lookup, and update semantics.
+
+            Returns:
+                The created comment, updated row, and newly created row.
+            """
+            created = post.comments.first_or_create(
+                {"body": "shared"},
+                {"score": 2},
+            )
+            repeated = post.comments.first_or_create(
+                {"body": "shared"},
+                {"score": 3},
+            )
+            updated = post.comments.update_or_create(
+                {"body": "shared"},
+                {"score": 4},
+            )
+            created_by_update_or_create = post.comments.update_or_create(
+                {"body": "created by update"},
+                {"score": 7},
+            )
+            assert repeated.id == created.id
+            return created, updated, created_by_update_or_create
+
+        created, updated, created_by_update = await anyio.to_thread.run_sync(
+            persist_and_update
+        )
+        assert updated.id == created.id
+        assert updated.score == _EXPECTED_UPDATED_RELATION_SCORE
+        assert created_by_update.score == _EXPECTED_NEW_RELATION_SCORE
+        assert created_by_update.commentable_id == post.id
+
+        other = await other_post.comments.first_or_create_async(
+            {"body": "shared"},
+            {"score": 5},
+        )
+        video_comment = await video.comments.first_or_create_async(
+            {"body": "shared"},
+            {"score": 6},
+        )
+        assert other.id != created.id
+        assert video_comment.id != created.id
+        assert other.commentable_id == other_post.id
+        assert video_comment.commentable_type == "video"
+
+
+async def test_morph_many_async_persistence_helpers_stay_parent_scoped(
+    application: Application,
+) -> None:
+    """Use async scoped find, create, and update relation helpers.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphPost.create_async({"title": "Post"})
+        other_post = await _MorphPost.create_async({"title": "Other"})
+
+        pending = await post.comments.first_or_new_async(
+            {"body": "shared"},
+            {"score": 1},
+        )
+        assert not pending.exists
+        assert pending.commentable_type == "post"
+        assert pending.commentable_id == post.id
+
+        created = await post.comments.first_or_create_async(
+            {"body": "shared"},
+            {"score": 2},
+        )
+        repeated = await post.comments.first_or_create_async(
+            {"body": "shared"},
+            {"score": 3},
+        )
+        updated = await post.comments.update_or_create_async(
+            {"body": "shared"},
+            {"score": 4},
+        )
+        other = await other_post.comments.first_or_create_async(
+            {"body": "shared"},
+            {"score": 5},
+        )
+        created_by_update_or_create = (
+            await post.comments.update_or_create_async(
+                {"body": "created by update"},
+                {"score": 7},
+            )
+        )
+
+        assert repeated.id == created.id
+        assert updated.id == created.id
+        assert updated.score == _EXPECTED_UPDATED_RELATION_SCORE
+        assert other.id != created.id
+        assert other.commentable_id == other_post.id
+        assert created_by_update_or_create.score == _EXPECTED_NEW_RELATION_SCORE
+        assert created_by_update_or_create.commentable_id == post.id
+
+
+async def test_morph_first_or_create_recovers_only_scoped_unique_conflicts(
+    application: Application,
+) -> None:
+    """Recover stale unique lookups only for the same polymorphic owner.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        await DB.statement_async(
+            "CREATE UNIQUE INDEX database_morph_comments_unique_body "
+            "ON database_morph_one_many_comments (body)"
+        )
+        post = await _MorphPost.create_async({"title": "Post"})
+        other_post = await _MorphPost.create_async({"title": "Other"})
+        existing = await post.comments.create_async({"body": "shared"})
+
+        def transient_duplicate(owner: _MorphPost) -> _MorphComment:
+            """Build an unsaved child after a simulated stale lookup.
+
+            Args:
+                owner: Parent that would own the concurrently inserted child.
+
+            Returns:
+                A transient comment with trusted owner keys.
+            """
+            model = _MorphComment().fill({"body": "shared"})
+            alias = DB.resolve_service().morph_alias_for(type(owner))
+            assert alias is not None
+            model.commentable_type = alias
+            model.commentable_id = owner.id
+            return model
+
+        def recover_sync_conflict(owner: _MorphPost) -> _MorphComment:
+            """Create one row synchronously after a stale matching read.
+
+            Args:
+                owner: Parent whose unique row is being requested.
+
+            Returns:
+                The row recovered inside the same owner's relation.
+            """
+
+            def stale_sync_lookup(
+                _relation: MorphManyRelation[_MorphComment],
+                _attributes: Mapping[str, object],
+                _values: Mapping[str, object] | None = None,
+            ) -> _MorphComment:
+                """Supply a transient model after a concurrent lookup miss.
+
+                Args:
+                    _relation: Relation whose normal lookup was stale.
+                    _attributes: Search constraints already confirmed absent.
+                    _values: Extra values that would have been assigned.
+
+                Returns:
+                    A new child that collides with the committed unique row.
+                """
+                return transient_duplicate(owner)
+
+            with patch.object(
+                MorphManyRelation,
+                "first_or_new",
+                stale_sync_lookup,
+            ):
+                return owner.comments.first_or_create({"body": "shared"})
+
+        async def recover_async_conflict(
+            owner: _MorphPost,
+        ) -> _MorphComment:
+            """Create one row asynchronously after a stale matching read.
+
+            Args:
+                owner: Parent whose unique row is being requested.
+
+            Returns:
+                The row recovered inside the same owner's relation.
+            """
+
+            async def stale_async_lookup(
+                _relation: MorphManyRelation[_MorphComment],
+                _attributes: Mapping[str, object],
+                _values: Mapping[str, object] | None = None,
+            ) -> _MorphComment:
+                """Supply a transient model after an async lookup misses.
+
+                Args:
+                    _relation: Relation whose normal lookup was stale.
+                    _attributes: Search constraints already confirmed absent.
+                    _values: Extra values that would have been assigned.
+
+                Returns:
+                    A new child that collides with the committed unique row.
+                """
+                return transient_duplicate(owner)
+
+            with patch.object(
+                MorphManyRelation,
+                "first_or_new_async",
+                stale_async_lookup,
+            ):
+                return await owner.comments.first_or_create_async(
+                    {"body": "shared"}
+                )
+
+        def fail_sync_non_unique(owner: _MorphPost) -> _MorphComment:
+            """Propagate a missing-required-column write failure.
+
+            Args:
+                owner: Parent whose child insert fails schema validation.
+
+            Returns:
+                This function never returns because the insert must fail.
+            """
+            return owner.comments.first_or_create({"score": 3})
+
+        recovered = await anyio.to_thread.run_sync(
+            recover_sync_conflict,
+            post,
+        )
+        assert recovered.id == existing.id
+        with pytest.raises(DatabaseTransactionError):
+            await anyio.to_thread.run_sync(
+                recover_sync_conflict,
+                other_post,
+            )
+
+        async_recovered = await recover_async_conflict(post)
+        assert async_recovered.id == existing.id
+        with pytest.raises(DatabaseTransactionError):
+            await recover_async_conflict(other_post)
+
+        with pytest.raises(DatabaseTransactionError):
+            await anyio.to_thread.run_sync(
+                fail_sync_non_unique,
+                other_post,
+            )
+        with pytest.raises(DatabaseTransactionError):
+            await other_post.comments.first_or_create_async({"score": 3})
 
 
 async def test_morph_relations_require_a_trusted_owner_alias(

@@ -211,6 +211,20 @@ def test_pivot_timestamp_relationship_info_is_validated_at_use() -> None:
     finally:
         parent_info[timestamp_key] = valid_parent_timestamps
 
+    for invalid_timestamps in (
+        ("created_at",),
+        ("created_at", 7),
+    ):
+        parent_info[timestamp_key] = invalid_timestamps
+        try:
+            with pytest.raises(
+                DatabaseQueryError,
+                match="direct association",
+            ):
+                _TimestampedPivotParent(name="Parent").relation("related")
+        finally:
+            parent_info[timestamp_key] = valid_parent_timestamps
+
     alias_info = _AliasedPivotParent.related.property.info
     alias_info[timestamp_key] = ("created_at", "updated_at")
     try:

@@ -46,6 +46,8 @@ _REVIEWED_LICENSE_OVERRIDES = {
     ("taskiq-dependencies", "1.5.7"): "MIT",
     # The 0.9.5 wheel ships its MIT LICENSE file but omits License metadata.
     ("wcwidth", "0.9.5"): "MIT",
+    # The 3.0.53 release declares BSD in its classifier and tagged LICENSE.
+    ("prompt-toolkit", "3.0.53"): "BSD License",
     # These exact PyPI releases publish license expressions but omit the
     # metadata fields that pip-licenses reads from their distributions.
     ("aio-pika", "10.2.3"): "Apache-2.0",

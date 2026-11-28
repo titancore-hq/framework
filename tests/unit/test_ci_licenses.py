@@ -43,8 +43,8 @@ def test_runtime_requirement_export_yields_normalized_package_names() -> None:
 def test_license_inventory_uses_exact_locked_license_overrides() -> None:
     """Fill omitted package rows only for reviewed locked versions.
 
-    The drivers and terminal-width package omit metadata consumed by
-    pip-licenses while carrying licenses in their release artifacts.
+    Some runtime packages omit metadata consumed by pip-licenses while
+    declaring licenses in their release artifacts or classifiers.
     """
     payload = "[]"
     versions = {
@@ -52,6 +52,7 @@ def test_license_inventory_uses_exact_locked_license_overrides() -> None:
         "aiormq": "7.2.5",
         "asyncmy": "0.2.18",
         "pamqp": "5.0.0",
+        "prompt-toolkit": "3.0.53",
         "pymysql": "1.2.4",
         "taskiq-aio-pika": "0.6.1",
         "taskiq-redis": "1.2.4",
@@ -69,6 +70,7 @@ def test_license_inventory_uses_exact_locked_license_overrides() -> None:
         ("aiormq", "Apache-2.0"),
         ("asyncmy", "Apache-2.0"),
         ("pamqp", "BSD-3-Clause"),
+        ("prompt-toolkit", "BSD License"),
         ("pymysql", "MIT"),
         ("taskiq-aio-pika", "MIT"),
         ("taskiq-redis", "MIT"),
@@ -178,7 +180,11 @@ def test_license_inventory_uses_verified_locked_license_metadata() -> None:
 
 @pytest.mark.parametrize(
     ("package", "version"),
-    [("taskiq-dependencies", "1.5.8"), ("wcwidth", "0.9.6")],
+    [
+        ("prompt-toolkit", "3.0.54"),
+        ("taskiq-dependencies", "1.5.8"),
+        ("wcwidth", "0.9.6"),
+    ],
 )
 def test_license_inventory_rejects_unreviewed_override_versions(
     package: str,

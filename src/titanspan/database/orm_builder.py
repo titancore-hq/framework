@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NoReturn, Self, cast
 
 import anyio
-from sqlalchemy import and_, func, literal, not_, select
+from sqlalchemy import and_, false, func, literal, not_, or_, select, true
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import (
     MappedSQLExpression,
@@ -37,6 +37,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.util import ClauseAdapter
 
 from titanspan.database.exceptions import (
+    DatabaseConfigurationError,
     DatabaseQueryError,
     ModelNotFoundError,
     MultipleModelsFoundError,
@@ -517,6 +518,214 @@ class ModelQueryBuilder[ModelT]:
             boolean="or",
         )
         return self
+
+    def where_has_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Require one allowed polymorphic target satisfying a constraint.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            constraint: Optional target query mutation receiving its model type.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        self._query.where_predicate(
+            self._morph_relationship_predicate(
+                relationship,
+                target_types,
+                constraint,
+            ),
+        )
+        return self
+
+    def or_where_has_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Add an OR predicate for an allowed polymorphic target.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            constraint: Optional target query mutation receiving its model type.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        self._query.where_predicate(
+            self._morph_relationship_predicate(
+                relationship,
+                target_types,
+                constraint,
+            ),
+            boolean="or",
+        )
+        return self
+
+    def where_doesnt_have_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Require no matching target among the explicit allowed types.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            constraint: Optional target query mutation receiving its model type.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        self._query.where_predicate(
+            self._morph_relationship_predicate(
+                relationship,
+                target_types,
+                constraint,
+                missing=True,
+            ),
+        )
+        return self
+
+    def or_where_doesnt_have_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Add an OR predicate that excludes matching polymorphic targets.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit classes, or ``None`` for all declared types.
+            constraint: Optional target query mutation receiving its model type.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        self._query.where_predicate(
+            self._morph_relationship_predicate(
+                relationship,
+                target_types,
+                constraint,
+                missing=True,
+            ),
+            boolean="or",
+        )
+        return self
+
+    def has_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Require one matching target among explicit polymorphic types.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit target classes, or all declared types.
+            constraint: Optional per-type related-model query mutation.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        return self.where_has_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
+    def doesnt_have_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Require no matching target among explicit polymorphic types.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit target classes, or all declared types.
+            constraint: Optional per-type related-model query mutation.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        return self.where_doesnt_have_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
+    def or_has_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Add an OR predicate for an explicit polymorphic target.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit target classes, or all declared types.
+            constraint: Optional per-type related-model query mutation.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        return self.or_where_has_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
+
+    def or_doesnt_have_morph(
+        self,
+        relationship: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ) = None,
+    ) -> Self:
+        """Add an OR predicate for a missing polymorphic target.
+
+        Args:
+            relationship: Name of the declared MorphTo descriptor.
+            target_types: Explicit target classes, or all declared types.
+            constraint: Optional per-type related-model query mutation.
+
+        Returns:
+            This builder for further model query composition.
+        """
+        return self.or_where_doesnt_have_morph(
+            relationship,
+            target_types,
+            constraint,
+        )
 
     def where_relation(
         self,
@@ -2198,6 +2407,101 @@ class ModelQueryBuilder[ModelT]:
         if predicate is None:
             _raise_invalid_relationship()
         return predicate
+
+    def _morph_relationship_predicate(
+        self,
+        path: str,
+        target_types: Sequence[type[object]] | None,
+        constraint: (
+            Callable[[ModelQueryBuilder[object], type[object]], object] | None
+        ),
+        *,
+        missing: bool = False,
+    ) -> ColumnElement[bool]:
+        """Build a correlated existence predicate for trusted MorphTo types.
+
+        Args:
+            path: Direct model attribute declaring the MorphTo relation.
+            target_types: Explicit mapped target classes to consider.
+            constraint: Optional per-type related-model query mutation.
+            missing: Whether to negate the combined target predicate.
+
+        Returns:
+            A correlated SQL expression that preserves ORM query scopes.
+
+        Raises:
+            DatabaseQueryError: If the relation or a target is not allowed.
+            DatabaseConfigurationError: If a target has no trusted alias.
+        """
+        descriptor = _morph_to_descriptor(
+            cast("type[object]", self._model),
+            path,
+        )
+        if descriptor is None:
+            _raise_invalid_relationship()
+        if not _is_mapped_column(
+            self._model, descriptor.type_column
+        ) or not _is_mapped_column(self._model, descriptor.foreign_key):
+            _raise_invalid_relationship()
+
+        selected_types = (
+            descriptor.target_models
+            if target_types is None
+            else tuple(dict.fromkeys(target_types))
+        )
+        if not selected_types:
+            return true() if missing else false()
+
+        source_type = cast(
+            "ColumnElement[object]",
+            getattr(self._model, descriptor.type_column),
+        )
+        source_key = cast(
+            "ColumnElement[object]",
+            getattr(self._model, descriptor.foreign_key),
+        )
+        predicates: list[ColumnElement[bool]] = []
+        for target_type in selected_types:
+            if target_type not in descriptor.target_models:
+                message = (
+                    "A polymorphic query target is not allowed by this "
+                    "relationship."
+                )
+                raise DatabaseQueryError(message)
+            alias = self._service.morph_alias_for(target_type)
+            if alias is None:
+                message = (
+                    "A polymorphic query target has no trusted morph alias."
+                )
+                raise DatabaseConfigurationError(message)
+            related_query = ModelQueryBuilder(target_type, self._service)
+            if constraint is not None:
+                constraint(related_query, target_type)
+            target_predicate = related_query.to_statement().whereclause
+            conditions = [
+                source_type == alias,
+                source_key
+                == cast(
+                    "ColumnElement[object]",
+                    getattr(target_type, descriptor.owner_key),
+                ),
+            ]
+            if target_predicate is not None:
+                conditions.append(
+                    cast("ColumnElement[bool]", target_predicate),
+                )
+            target_table = _mapper(target_type).persist_selectable
+            target_exists = (
+                select(literal(1))
+                .select_from(target_table)
+                .where(*conditions)
+                .correlate(self._table)
+                .exists()
+            )
+            predicates.append(cast("ColumnElement[bool]", target_exists))
+
+        combined = or_(*predicates)
+        return not_(combined) if missing else combined
 
     def _loader_option(self, path: str) -> ExecutableOption:
         """Build a nested SQLAlchemy select-in loading option.

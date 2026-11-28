@@ -100,6 +100,22 @@ class _MorphedAsset(Model):
     )
 
 
+class _MorphedInvalidAsset(Model):
+    """Represent a malformed source descriptor for query validation.
+
+    Its discriminator fields are intentionally absent from the mapper.
+    """
+
+    table = "database_morph_invalid_assets"
+
+    imageable: ClassVar[MorphTo[_MorphedPost | _MorphedVideo]] = morph_to(
+        _MorphedPost,
+        _MorphedVideo,
+        type_column="missing_type",
+        foreign_key="missing_id",
+    )
+
+
 def test_sync_null_morph_target_needs_no_application_context() -> None:
     """Return no target for an empty relation without resolving a service.
 
@@ -523,6 +539,250 @@ async def test_morph_to_eager_cache_is_application_scoped(
         assert isinstance(second_resolved, _MorphedPost)
         assert second_resolved.title == "First app"
         assert second_resolved is not first_resolved
+
+
+async def test_morph_to_existence_queries_use_trusted_target_types(
+    application: Application,
+) -> None:
+    """Filter polymorphic rows by trusted types and target constraints.
+
+    Args:
+        application: Isolated SQLite application for the test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphedPost.create_async({"title": "Published"})
+        video = await _MorphedVideo.create_async({"title": "Published"})
+        await _MorphedAsset.create_async(
+            {
+                "title": "Post asset",
+                "imageable_type": "post",
+                "imageable_id": post.id,
+            },
+        )
+        await _MorphedAsset.create_async(
+            {
+                "title": "Video asset",
+                "imageable_type": "video",
+                "imageable_id": video.id,
+            },
+        )
+        await _MorphedAsset.create_async({"title": "Unassociated"})
+        await _MorphedAsset.create_async(
+            {
+                "title": "Orphaned asset",
+                "imageable_type": "post",
+                "imageable_id": post.id + 100,
+            },
+        )
+
+        constrained = (
+            await _MorphedAsset.query()
+            .where_has_morph(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+                lambda query, model_type: query.where(
+                    "title",
+                    "Published"
+                    if model_type is _MorphedPost
+                    else "Not published",
+                ),
+            )
+            .get_async()
+        )
+        assert [asset.title for asset in constrained] == ["Post asset"]
+
+        missing = (
+            await _MorphedAsset.query()
+            .where_doesnt_have_morph(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in missing} == {
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        constrained_missing = (
+            await _MorphedAsset.query()
+            .where_doesnt_have_morph(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+                lambda query, model_type: query.where(
+                    "title",
+                    "Not published"
+                    if model_type is _MorphedPost
+                    else "Published",
+                ),
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in constrained_missing} == {
+            "Post asset",
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        disjunction = await (
+            _MorphedAsset.query()
+            .where("title", "Unassociated")
+            .or_where_has_morph(
+                "imageable",
+                (_MorphedPost, _MorphedVideo),
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in disjunction} == {
+            "Post asset",
+            "Video asset",
+            "Unassociated",
+        }
+
+        all_targets = (
+            await _MorphedAsset.query()
+            .has_morph(
+                "imageable",
+                None,
+            )
+            .get_async()
+        )
+        all_missing = (
+            await _MorphedAsset.query()
+            .doesnt_have_morph(
+                "imageable",
+                None,
+            )
+            .get_async()
+        )
+        assert {asset.title for asset in all_targets} == {
+            "Post asset",
+            "Video asset",
+        }
+        assert {asset.title for asset in all_missing} == {
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        or_match = await (
+            _MorphedAsset.query()
+            .where("title", "Unassociated")
+            .or_has_morph("imageable", (_MorphedVideo,))
+            .get_async()
+        )
+        assert {asset.title for asset in or_match} == {
+            "Video asset",
+            "Unassociated",
+        }
+
+        or_missing = await (
+            _MorphedAsset.query()
+            .where("title", "Post asset")
+            .or_doesnt_have_morph("imageable", (_MorphedVideo,))
+            .get_async()
+        )
+        assert {asset.title for asset in or_missing} == {
+            "Post asset",
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        no_types = (
+            await _MorphedAsset.query()
+            .where_has_morph(
+                "imageable",
+                (),
+            )
+            .get_async()
+        )
+        all_without_types = await (
+            _MorphedAsset.query()
+            .where_doesnt_have_morph("imageable", ())
+            .get_async()
+        )
+        assert not no_types
+        assert {asset.title for asset in all_without_types} == {
+            "Post asset",
+            "Video asset",
+            "Unassociated",
+            "Orphaned asset",
+        }
+
+        with pytest.raises(DatabaseQueryError, match="not allowed"):
+            _MorphedAsset.query().where_has_morph(
+                "imageable",
+                (_MorphedComment,),
+            )
+        with pytest.raises(DatabaseQueryError):
+            _MorphedAsset.query().where_has_morph("missing", ())
+
+        def load_sync_matches() -> tuple[str, ...]:
+            """Read a trusted morph match through the sync query path.
+
+            Returns:
+                Titles of matching source models.
+            """
+            return tuple(
+                asset.title
+                for asset in _MorphedAsset.query()
+                .where_has_morph("imageable", (_MorphedPost,))
+                .get()
+            )
+
+        sync_matches = await anyio.to_thread.run_sync(load_sync_matches)
+        assert sync_matches == ("Post asset",)
+
+
+async def test_morph_existence_requires_a_trusted_application_alias(
+    tmp_path: Path,
+) -> None:
+    """Reject an allowed model missing from the active trusted morph map.
+
+    Args:
+        tmp_path: Temporary application root provided by Pytest.
+    """
+    application = Application(
+        base_path=tmp_path,
+        config={
+            "database": {
+                "default": "sqlite",
+                "connections": {
+                    "sqlite": {
+                        "driver": "sqlite",
+                        "database": "database/morph_alias.sqlite",
+                    },
+                },
+                "morph_map": {"post": _MorphedPost},
+            },
+        },
+        service_providers=(DatabaseServiceProvider(),),
+    )
+    async with application:
+        with pytest.raises(
+            DatabaseConfigurationError,
+            match="trusted morph alias",
+        ):
+            _MorphedAsset.query().where_has_morph(
+                "imageable",
+                (_MorphedVideo,),
+            )
+
+
+async def test_morph_existence_requires_mapped_source_columns(
+    application: Application,
+) -> None:
+    """Reject MorphTo existence queries with unmapped source fields.
+
+    Args:
+        application: Isolated SQLite application for the test.
+    """
+    async with application:
+        with pytest.raises(DatabaseQueryError):
+            _MorphedInvalidAsset.query().where_has_morph(
+                "imageable",
+                None,
+            )
 
 
 async def test_morph_to_rejects_unknown_persisted_types(

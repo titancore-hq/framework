@@ -683,6 +683,17 @@ async def test_postgresql_morph_to_resolves_trusted_target(
                 },
             )
 
+            async with assert_query_count_async(1):
+                matching_sources = await (
+                    PostgreSQLMorphSource.query()
+                    .where_has_morph(
+                        "subject",
+                        (PostgreSQLMorphTarget,),
+                    )
+                    .get_async()
+                )
+            assert [item.id for item in matching_sources] == [source.id]
+
             async with (
                 assert_query_count_async(2),
                 PostgreSQLMorphSource.query()

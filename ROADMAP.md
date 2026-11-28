@@ -103,8 +103,8 @@ with native `db:seed` and `make:seeder` commands.
   dialects.
   Sync and async query-count
   assertions are implemented. Trusted morph maps, explicit polymorphic
-  belongs-to access, and parent-side morph-one and morph-many relations are
-  implemented.
+  belongs-to access, parent-side morph-one and morph-many relations, and
+  trusted MorphTo existence predicates are implemented.
   Polymorphic many-to-many relations use explicit pivot writes. Database test
   isolation remains planned. Factory support includes nested association
   objects and recycled many-to-many members; broader relationship-factory

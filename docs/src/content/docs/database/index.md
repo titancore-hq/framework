@@ -853,7 +853,35 @@ code to query the target. These explicit methods avoid hidden database I/O.
 `associate(model)` sets both mapped source fields, and `dissociate()` clears
 them. Persist the source model through its normal sync or async save method.
 The target must have a trusted alias and a non-null owner key. Polymorphic
-eager loading across a mixed set of target types is not implemented yet.
+eager loading batches mixed target types during retrieval and bounded
+streaming:
+
+```python
+assets = await Asset.query().with_("subject").get_async()
+```
+
+Filter a `MorphTo` relationship with its declared target classes. Passing
+`None` checks all classes declared by the relation. The optional constraint
+receives a target query and its mapped class, so each type can use different
+filters:
+
+```python
+assets = await Asset.query().where_has_morph(
+    "subject",
+    (Article, Video),
+    lambda query, target: query.where(
+        "title",
+        "Published article"
+        if target is Article
+        else "Published video",
+    ),
+).get_async()
+```
+
+`where_doesnt_have_morph()` selects sources without a matching target.
+`or_where_has_morph()` and `or_where_doesnt_have_morph()` add the matching
+conditions with SQL `OR`. The target classes must be declared by the relation
+and configured in the trusted morph map.
 
 ### Polymorphic one-to-one and one-to-many relations
 

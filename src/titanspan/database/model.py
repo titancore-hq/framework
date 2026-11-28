@@ -1460,16 +1460,25 @@ class Model(DeclarativeBase):
                 ModelSaving(self),
                 ModelCreating(self) if created else ModelUpdating(self),
             )
-            if not _dispatch_cancellable_events(before_events):
+            changes: dict[str, object] = {}
+            try:
+                accepted = _dispatch_cancellable_events(before_events)
+                if accepted:
+                    _hash_model_attributes(self)
+                    changes = self._changed_attributes()
+                    self._set_timestamps(created=created)
+                    changes.update(self._changed_attributes())
+                    if state.transient or state.detached:
+                        session.add(self)
+                    session.flush()
+            except BaseException:
+                # The transaction owner handles rollback after a failed flush.
+                if session.is_active:
+                    _discard_cancelled_save(self, session)
+                raise
+            if not accepted:
                 _discard_cancelled_save(self, session)
                 return False
-            _hash_model_attributes(self)
-            changes = self._changed_attributes()
-            self._set_timestamps(created=created)
-            changes.update(self._changed_attributes())
-            if state.transient or state.detached:
-                session.add(self)
-            session.flush()
             remember_service(self, service)
 
             def after_commit() -> None:
@@ -1514,16 +1523,29 @@ class Model(DeclarativeBase):
                 ModelSaving(self),
                 ModelCreating(self) if created else ModelUpdating(self),
             )
-            if not await _dispatch_cancellable_events_async(before_events):
+            changes: dict[str, object] = {}
+            try:
+                accepted = await _dispatch_cancellable_events_async(
+                    before_events,
+                )
+                if accepted:
+                    await _hash_model_attributes_async(self)
+                    changes = self._changed_attributes()
+                    self._set_timestamps(created=created)
+                    changes.update(self._changed_attributes())
+                    if state.transient or state.detached:
+                        session.add(self)
+                    await session.flush()
+            except BaseException:
+                # The transaction owner handles rollback after a failed flush.
+                if session.is_active:
+                    # Complete restoration before cancellation leaves the task.
+                    with anyio.CancelScope(shield=True):
+                        await _discard_cancelled_save_async(self, session)
+                raise
+            if not accepted:
                 await _discard_cancelled_save_async(self, session)
                 return False
-            await _hash_model_attributes_async(self)
-            changes = self._changed_attributes()
-            self._set_timestamps(created=created)
-            changes.update(self._changed_attributes())
-            if state.transient or state.detached:
-                session.add(self)
-            await session.flush()
             remember_service(self, service)
 
             async def after_commit() -> None:
@@ -3261,14 +3283,14 @@ def _discard_cancelled_save(
     instance: Model,
     session: Session,
 ) -> None:
-    """Restore rejected mapped changes before an automatic Unit of Work flush.
+    """Restore unflushed mapped changes after a rejected or failed save.
 
     SQLAlchemy's attribute history remains authoritative. Known old scalar
     values are restored as committed state. Attributes without loaded history
     are expired and refreshed through the owning Session.
 
     Args:
-        instance: Model whose cancellable save was rejected.
+        instance: Model whose pre-flush save operation did not complete.
         session: Synchronous SQLAlchemy session owning the operation.
     """
     state = sa_inspect(instance)
@@ -3312,10 +3334,10 @@ async def _discard_cancelled_save_async(
     instance: Model,
     session: AsyncSession,
 ) -> None:
-    """Restore rejected async ORM changes before later autoflush operations.
+    """Restore unflushed async changes after a rejected or failed save.
 
     Args:
-        instance: Model whose cancellable save was rejected.
+        instance: Model whose pre-flush save operation did not complete.
         session: Task-owned SQLAlchemy async session.
     """
     state = sa_inspect(instance)

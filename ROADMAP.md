@@ -117,6 +117,9 @@ with native `db:seed` and `make:seeder` commands.
   Database test transactions provide rollback isolation. Factory support
   includes nested association objects and recycled many-to-many collections;
   broader relationship-factory coverage remains in progress.
+  Model saves restore unflushed mapped changes after pre-flush exceptions and
+  async cancellation while leaving failed-flush rollback with the transaction
+  owner.
 - Structured concurrency, CPU parallelism, and bounded streaming pipelines.
 
 ## Phase 5 — Production infrastructure

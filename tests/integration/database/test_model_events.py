@@ -445,6 +445,151 @@ async def test_cancelled_update_discards_changes_before_autoflush(
         )
 
 
+async def test_listener_failure_discards_changes_before_autoflush(
+    application: Application,
+) -> None:
+    """Discard a dirty model when a synchronous pre-save listener raises.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+
+    def fail(event: ModelUpdating[EventRecord]) -> None:
+        """Fail a model update before the Unit of Work flushes it.
+
+        Args:
+            event: Update event raised for the dirty model.
+        """
+        del event
+        message = "save listener failed"
+        raise RuntimeError(message)
+
+    async with application:
+        await DB.statement_async(
+            "CREATE TABLE event_records ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP)"
+        )
+        record = await EventRecord.create_async({"name": "original"})
+
+        async with DB.transaction_async():
+            loaded = await EventRecord.find_async(record.id)
+            assert loaded is not None
+            loaded.name = "rejected"
+            with (
+                Event.listen(ModelUpdating, fail),
+                pytest.raises(RuntimeError, match="save listener failed"),
+            ):
+                await loaded.save_async()
+
+            persisted_name = await (
+                EventRecord.query().where("id", loaded.id).value_async("name")
+            )
+            assert persisted_name == "original"
+
+
+async def test_sync_listener_failure_discards_changes_before_autoflush(
+    application: Application,
+) -> None:
+    """Discard a dirty sync model when its update listener raises.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+
+    def fail(event: ModelUpdating[EventRecord]) -> None:
+        """Fail a model update before its synchronous flush.
+
+        Args:
+            event: Update event raised for the dirty model.
+        """
+        del event
+        message = "save listener failed"
+        raise RuntimeError(message)
+
+    async with application:
+        await DB.statement_async(
+            "CREATE TABLE event_records ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP)"
+        )
+        record = await EventRecord.create_async({"name": "original"})
+
+        def assert_unchanged() -> str | None:
+            """Run the failed sync save and query in one Unit of Work.
+
+            Returns:
+                Persisted name after the query's automatic flush boundary.
+            """
+            with DB.transaction():
+                loaded = EventRecord.find(record.id)
+                assert loaded is not None
+                loaded.name = "rejected"
+                with (
+                    Event.listen(ModelUpdating, fail),
+                    pytest.raises(
+                        RuntimeError,
+                        match="save listener failed",
+                    ),
+                ):
+                    loaded.save()
+                value = (
+                    EventRecord.query()
+                    .where(
+                        "id",
+                        loaded.id,
+                    )
+                    .value("name")
+                )
+                assert value is None or isinstance(value, str)
+                return value
+
+        persisted_name = await anyio.to_thread.run_sync(assert_unchanged)
+        assert persisted_name == "original"
+
+
+async def test_cancelled_async_listener_discards_changes_before_autoflush(
+    application: Application,
+) -> None:
+    """Restore dirty attributes when cancellation interrupts event dispatch.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        await DB.statement_async(
+            "CREATE TABLE event_records ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP)"
+        )
+        record = await EventRecord.create_async({"name": "original"})
+
+        async with DB.transaction_async():
+            loaded = await EventRecord.find_async(record.id)
+            assert loaded is not None
+            loaded.name = "cancelled"
+            with anyio.CancelScope() as scope:
+
+                async def cancel(event: ModelUpdating[EventRecord]) -> None:
+                    """Cancel this task while its save event is dispatched.
+
+                    Args:
+                        event: Update event being dispatched before flush.
+                    """
+                    del event
+                    scope.cancel()
+                    await anyio.lowlevel.checkpoint()
+
+                with Event.listen(ModelUpdating, cancel):
+                    await loaded.save_async()
+
+            assert scope.cancel_called
+            persisted_name = await (
+                EventRecord.query().where("id", loaded.id).value_async("name")
+            )
+            assert persisted_name == "original"
+
+
 async def test_cancelled_pending_model_cannot_autoflush(
     application: Application,
 ) -> None:

@@ -5,6 +5,8 @@ public release.
 
 ## Unreleased
 
+- Restore pending mapped changes after pre-save listener failures and task
+  cancellation.
 - Support transient default models for missing MorphOne relations.
 - Add atomic sync and async `create_many()` and `save_many()` operations to MorphMany.
 - Add Rich-backed text, secret, and validated choice prompts to ConsoleOutput.

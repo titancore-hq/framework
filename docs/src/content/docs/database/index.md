@@ -639,6 +639,10 @@ Creating and updating events run before SQLAlchemy flushes the model. A
 listener can call `event.cancel()` to stop that write. Created, updated, saved,
 and deleted events run only after the owning transaction commits:
 
+If a pre-save listener raises or async dispatch is cancelled, mapped changes
+are restored before another query can autoflush them. The transaction owner
+handles SQLAlchemy flush failures through rollback.
+
 ```python
 from app.models import User
 from titanspan.database import ModelCreated

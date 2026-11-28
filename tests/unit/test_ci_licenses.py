@@ -43,8 +43,8 @@ def test_runtime_requirement_export_yields_normalized_package_names() -> None:
 def test_license_inventory_uses_exact_locked_license_overrides() -> None:
     """Fill omitted package rows only for reviewed locked versions.
 
-    The database and broker drivers publish release licenses while omitting
-    metadata consumed by pip-licenses.
+    The drivers and terminal-width package omit metadata consumed by
+    pip-licenses while carrying licenses in their release artifacts.
     """
     payload = "[]"
     versions = {
@@ -55,6 +55,7 @@ def test_license_inventory_uses_exact_locked_license_overrides() -> None:
         "pymysql": "1.2.4",
         "taskiq-aio-pika": "0.6.1",
         "taskiq-redis": "1.2.4",
+        "wcwidth": "0.9.5",
     }
 
     rows, errors = validate_license_inventory(
@@ -71,6 +72,7 @@ def test_license_inventory_uses_exact_locked_license_overrides() -> None:
         ("pymysql", "MIT"),
         ("taskiq-aio-pika", "MIT"),
         ("taskiq-redis", "MIT"),
+        ("wcwidth", "MIT"),
     ]
     assert errors == []
 
@@ -174,14 +176,23 @@ def test_license_inventory_uses_verified_locked_license_metadata() -> None:
     assert errors == []
 
 
-def test_license_inventory_rejects_unreviewed_helper_version() -> None:
+@pytest.mark.parametrize(
+    ("package", "version"),
+    [("taskiq-dependencies", "1.5.8"), ("wcwidth", "0.9.6")],
+)
+def test_license_inventory_rejects_unreviewed_override_versions(
+    package: str,
+    version: str,
+) -> None:
     """Do not transfer a reviewed license override to later releases.
-    """  # fmt: skip
+
+    Policy exceptions apply only to the exact artifact inspected.
+    """
     payload = json.dumps(
         [
             {
-                "Name": "taskiq-dependencies",
-                "Version": "1.5.8",
+                "Name": package,
+                "Version": version,
                 "License": "UNKNOWN",
             }
         ]
@@ -189,10 +200,10 @@ def test_license_inventory_rejects_unreviewed_helper_version() -> None:
 
     _, errors = validate_license_inventory(
         payload,
-        expected_packages={"taskiq-dependencies"},
+        expected_packages={package},
     )
 
-    assert errors == ["unknown license metadata for taskiq-dependencies"]
+    assert errors == [f"unknown license metadata for {package}"]
 
 
 def test_license_inventory_accepts_reviewed_database_licenses() -> None:

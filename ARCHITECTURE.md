@@ -96,7 +96,7 @@ tracked in [`docs/src/content/docs/specifications/backend-boundaries.md`](docs/s
 | `filesystem` | Local and remote storage abstractions. | Application-owned local and memory disks delegate to fsspec. Remote drivers are registered by optional integrations. See `docs/src/content/docs/specifications/filesystem.md`. |
 | `logging` | Native records, channels, drivers, redaction, context, async dispatch, and lifecycle. | Initial component implemented; see `docs/src/content/docs/logging/` and its specification for limits. |
 | `scheduling` | Recurring tasks, cron expressions, and coordination. | Planned. |
-| `console` | Native commands, terminal output, and application-aware execution. | Typed registration, groups, trusted entry-point discovery, Container injection, per-command Foundation lifecycle, component inspection commands, safe artifact generators, and parser-backed testing are implemented. Full application scaffolding remains deferred. See `docs/src/content/docs/specifications/console.md`. |
+| `console` | Native commands, Rich terminal output, Prompt Toolkit completion and checkbox prompts, and application-aware execution. | Typed registration, groups, trusted entry-point discovery, Container injection, per-command Foundation lifecycle, component inspection commands, safe artifact generators, and parser-backed testing are implemented. Full application scaffolding remains deferred. See `docs/src/content/docs/specifications/console.md`. |
 | `ai` | Model providers, prompts, embeddings, and structured output. | Planned. |
 | `agents` | Agent definitions, execution policies, and lifecycle. | Planned. |
 | `workflows` | Typed stateful orchestration over LangGraph. | Planned. |

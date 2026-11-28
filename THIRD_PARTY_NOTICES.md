@@ -69,6 +69,22 @@ Titanspan delegates bounded retry execution to Tenacity 9.2.1. No Tenacity
 source code is copied into Titanspan. Tenacity is distributed under the
 Apache License 2.0; see the [official Tenacity 9.2.1 license](https://github.com/jd/tenacity/blob/9.2.1/LICENSE).
 
+## Prompt Toolkit
+
+Titanspan delegates live terminal input completion and checkbox selection to
+Prompt Toolkit 3.0.53. Titanspan owns the `ConsoleOutput.anticipate()` and
+`ConsoleOutput.choices()` contracts. Prompt Toolkit is distributed under the
+BSD 3-Clause License; see the
+[official 3.0.53 license](https://github.com/prompt-toolkit/python-prompt-toolkit/blob/3.0.53/LICENSE).
+
+## wcwidth
+
+Rich and Prompt Toolkit use wcwidth 0.9.5 to measure terminal display
+widths. Its wheel includes an MIT license file and an additional Unicode
+wcwidth permission notice, but omits the license field read by pip-licenses.
+The inventory records MIT only for this locked version. See the
+[official 0.9.5 license](https://github.com/jquast/wcwidth/blob/0.9.5/LICENSE).
+
 ## python-dotenv
 
 Titanspan uses python-dotenv 1.2.4 to read dotenv values without mutating

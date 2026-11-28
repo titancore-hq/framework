@@ -44,6 +44,8 @@ ALLOWED_LICENSES = {
 _REVIEWED_LICENSE_OVERRIDES = {
     # Version 1.5.7 ships an MIT LICENSE file but omits license metadata.
     ("taskiq-dependencies", "1.5.7"): "MIT",
+    # The 0.9.5 wheel ships its MIT LICENSE file but omits License metadata.
+    ("wcwidth", "0.9.5"): "MIT",
     # These exact PyPI releases publish license expressions but omit the
     # metadata fields that pip-licenses reads from their distributions.
     ("aio-pika", "10.2.3"): "Apache-2.0",

@@ -32,6 +32,7 @@ from titanspan.contracts.console import (
     ConsoleCommand,
     ConsoleOutput,
     ProgressTask,
+    PromptSuggestions,
 )
 from titanspan.contracts.container import (
     AsyncServiceContainer,
@@ -220,6 +221,7 @@ __all__ = [
     "PipelineMiddlewareHandler",
     "PrefixClearStore",
     "ProgressTask",
+    "PromptSuggestions",
     "QueryParameterValue",
     "QueryParameters",
     "QueueDispatcher",

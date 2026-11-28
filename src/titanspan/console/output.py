@@ -8,7 +8,11 @@ from contextlib import AbstractContextManager, nullcontext
 
 from titanspan.console._backends.rich_output import RichConsoleOutput
 from titanspan.console.exceptions import ConsoleOutputError
-from titanspan.contracts.console import ConsoleOutput, ProgressTask
+from titanspan.contracts.console import (
+    ConsoleOutput,
+    ProgressTask,
+    PromptSuggestions,
+)
 
 _TABLE_HEADERS_ERROR = "A table requires at least one header."
 _TABLE_ROW_WIDTH_ERROR = "Table rows must match the header count."
@@ -110,6 +114,29 @@ class SilentConsoleOutput:
         """
         return self._interactive_output.ask(prompt, default=default)
 
+    def anticipate(
+        self,
+        prompt: str,
+        suggestions: PromptSuggestions,
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Keep suggested text prompts interactive during silent execution.
+
+        Args:
+            prompt: Question displayed to the user.
+            suggestions: Values or callback that returns values for a prefix.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        return self._interactive_output.anticipate(
+            prompt,
+            suggestions,
+            default=default,
+        )
+
     def secret(self, prompt: str, *, default: str | None = None) -> str:
         """Keep secret prompts interactive during silent execution.
 
@@ -140,6 +167,29 @@ class SilentConsoleOutput:
             The selected choice.
         """
         return self._interactive_output.choice(
+            prompt,
+            choices,
+            default=default,
+        )
+
+    def choices(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: Sequence[str] = (),
+    ) -> tuple[str, ...] | None:
+        """Keep multiple-choice prompts interactive during silent execution.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct values available for selection.
+            default: Values selected before the prompt opens.
+
+        Returns:
+            Selected values in configured order, or ``None`` when cancelled.
+        """
+        return self._interactive_output.choices(
             prompt,
             choices,
             default=default,
@@ -239,6 +289,29 @@ class TerminalOutput:
         """
         return self._backend.ask(prompt, default=default)
 
+    def anticipate(
+        self,
+        prompt: str,
+        suggestions: PromptSuggestions,
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Read text with suggestions through the interactive prompt adapter.
+
+        Args:
+            prompt: Question displayed to the user.
+            suggestions: Values or callback that returns values for a prefix.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        return self._backend.anticipate(
+            prompt,
+            suggestions,
+            default=default,
+        )
+
     def secret(self, prompt: str, *, default: str | None = None) -> str:
         """Read hidden input through the Rich terminal prompt.
 
@@ -269,6 +342,25 @@ class TerminalOutput:
             The selected choice.
         """
         return self._backend.choice(prompt, choices, default=default)
+
+    def choices(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: Sequence[str] = (),
+    ) -> tuple[str, ...] | None:
+        """Select multiple values through the terminal output adapter.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct values available for selection.
+            default: Values selected before the prompt opens.
+
+        Returns:
+            Selected values in configured order, or ``None`` when cancelled.
+        """
+        return self._backend.choices(prompt, choices, default=default)
 
     def progress(
         self,

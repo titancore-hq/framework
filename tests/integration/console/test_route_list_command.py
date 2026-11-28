@@ -18,6 +18,7 @@ from titanspan._application_context import active_application_context
 from titanspan.console.cli import console
 from titanspan.console.testing import ConsoleTester
 from titanspan.contracts import ProgressTask, ServiceProvider
+from titanspan.contracts.console import PromptSuggestions
 from titanspan.foundation import Application
 
 pytestmark = pytest.mark.integration
@@ -101,6 +102,26 @@ class _RecordingOutput:
         _ = prompt, default
         raise AssertionError
 
+    def anticipate(
+        self,
+        prompt: str,
+        suggestions: PromptSuggestions,
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Reject an unexpected suggested text prompt.
+
+        Args:
+            prompt: Question that route listing should not display.
+            suggestions: Values the route command should not request.
+            default: Optional response fallback.
+
+        Raises:
+            AssertionError: Route listing must not request suggested text.
+        """
+        _ = prompt, suggestions, default
+        raise AssertionError
+
     def secret(self, prompt: str, *, default: str | None = None) -> str:
         """Reject an unexpected secret prompt in route-listing tests.
 
@@ -130,6 +151,26 @@ class _RecordingOutput:
 
         Raises:
             AssertionError: Route listing must not request a choice.
+        """
+        _ = prompt, choices, default
+        raise AssertionError
+
+    def choices(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: Sequence[str] = (),
+    ) -> tuple[str, ...] | None:
+        """Reject an unexpected multiple-choice prompt.
+
+        Args:
+            prompt: Question that route listing should not display.
+            choices: Values the route command should not request.
+            default: Selected values the command should not provide.
+
+        Raises:
+            AssertionError: Route listing must not request multiple values.
         """
         _ = prompt, choices, default
         raise AssertionError

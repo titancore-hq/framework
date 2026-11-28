@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from typing import Protocol, runtime_checkable
 
 type CommandHandler = Callable[..., object]
+type PromptSuggestions = Sequence[str] | Callable[[str], Sequence[str]]
 
 
 @runtime_checkable
@@ -146,6 +147,27 @@ class ConsoleOutput(Protocol):
         """
         ...
 
+    def anticipate(
+        self,
+        prompt: str,
+        suggestions: PromptSuggestions,
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Read free text with static or input-dependent suggestions.
+
+        Suggestions assist entry without restricting the accepted response.
+
+        Args:
+            prompt: Question displayed to the user.
+            suggestions: Values or callback that returns values for a prefix.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        ...
+
     def secret(self, prompt: str, *, default: str | None = None) -> str:
         """Read one response without echoing typed characters.
 
@@ -180,6 +202,28 @@ class ConsoleOutput(Protocol):
         """
         ...
 
+    def choices(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: Sequence[str] = (),
+    ) -> tuple[str, ...] | None:
+        """Select several configured values through an interactive prompt.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct values available for selection.
+            default: Values selected before the prompt opens.
+
+        Returns:
+            Selected values in configured order, or ``None`` when cancelled.
+
+        Raises:
+            ValueError: If the choices or defaults are invalid.
+        """
+        ...
+
     def progress(
         self,
         total: int,
@@ -206,4 +250,5 @@ __all__ = [
     "ConsoleCommand",
     "ConsoleOutput",
     "ProgressTask",
+    "PromptSuggestions",
 ]

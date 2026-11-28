@@ -265,13 +265,33 @@ def configure(output: ConsoleOutput) -> None:
         ("local", "production"),
         default="local",
     )
-    output.write(f"Configured {name} for {target}.")
+    environment = output.anticipate(
+        "Deployment environment",
+        lambda prefix: tuple(
+            value
+            for value in ("local", "staging", "production")
+            if value.startswith(prefix)
+        ),
+    )
+    deployments = output.choices(
+        "Deploy to",
+        ("staging", "production"),
+        default=("staging",),
+    )
+    if deployments is None:
+        return
+    output.write(
+        f"Configured {name} for {target} in {environment}: {deployments}."
+    )
 ```
 
 Choice prompts retry invalid values. The secret prompt delegates hidden input
-to the platform's password input support. A non-terminal environment may warn
-when it cannot control terminal echo. Silent command execution suppresses
-ordinary output but keeps confirmation, text, secret, and choice prompts active.
+to the platform's password input support. Multiple-choice prompts return a
+tuple in configured order or `None` when the user cancels. A non-terminal
+environment may warn when it cannot control terminal echo. Silent command
+execution suppresses ordinary output but keeps prompts active. Suggestion
+callbacks receive the text before the cursor and should stay fast because the
+prompt reevaluates them while the user types.
 
 `ConsoleExitError` selects a process status from 0 through 255. Other command
 exceptions are reported and return status 1. Foundation shuts down the

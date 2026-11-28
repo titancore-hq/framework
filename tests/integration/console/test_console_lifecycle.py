@@ -4,12 +4,16 @@ Tests exercise the production parser, provider, Container, and Foundation
 lifecycle together.
 """
 
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated
 
 import anyio
 import pytest
+from prompt_toolkit.application.current import create_app_session
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import create_output
 
 from titanspan import app
 from titanspan._application_context import (
@@ -653,6 +657,31 @@ def test_commands_support_interactive_text_secret_and_choice_prompts() -> None:
     assert "Token" in result.stdout
     assert "Target" in result.stdout
     assert "TOKEN-MUST-STAY-HIDDEN" not in result.stdout + result.stderr
+
+
+def test_prompt_toolkit_anticipate_accepts_piped_user_input() -> None:
+    """Accept free text through Prompt Toolkit's real prompt loop.
+
+    The pipe input verifies suggestions do not constrain command responses.
+    """
+    terminal_output = StringIO()
+
+    with create_pipe_input() as terminal_input:
+        terminal_input.send_text("private-environment\n")
+        prompt_output = create_output(
+            stdout=terminal_output,
+            always_prefer_tty=True,
+        )
+        with create_app_session(
+            input=terminal_input,
+            output=prompt_output,
+        ):
+            answer = TerminalOutput().anticipate(
+                "Target",
+                ("production", "local"),
+            )
+
+    assert answer == "private-environment"
 
 
 def test_parser_converts_array_arguments_and_repeated_options() -> None:

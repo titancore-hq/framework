@@ -11,6 +11,9 @@ from unittest.mock import Mock
 
 import anyio
 import pytest
+from prompt_toolkit.completion import Completer
+from prompt_toolkit.completion.base import CompleteEvent
+from prompt_toolkit.document import Document
 from rich.text import Text
 
 import titanspan.console.cli as console_cli
@@ -28,9 +31,13 @@ from titanspan.contracts import (
     CommandRegistrar,
     ConfigRepository,
     ConsoleOutput,
+    PromptSuggestions,
     ServiceProvider,
 )
 from titanspan.contracts.console import ConsoleOutput as DomainConsoleOutput
+from titanspan.contracts.console import (
+    PromptSuggestions as DomainPromptSuggestions,
+)
 from titanspan.foundation import Application
 
 if TYPE_CHECKING:
@@ -555,6 +562,7 @@ def test_console_satisfies_the_shared_command_registrar_contract() -> None:
 
     assert callable(registrar.register_command)
     assert DomainConsoleOutput is ConsoleOutput
+    assert PromptSuggestions is DomainPromptSuggestions
 
 
 def test_console_provider_registers_output_with_the_native_container() -> None:
@@ -581,6 +589,8 @@ def test_silent_output_preserves_validation_and_confirmation() -> None:
     interactive_mock.ask.return_value = "Ada"
     interactive_mock.secret.return_value = "token"
     interactive_mock.choice.return_value = "local"
+    interactive_mock.choices.return_value = ("local", "production")
+    interactive_mock.anticipate.return_value = "custom-environment"
 
     with pytest.raises(ConsoleOutputError, match="at least one header"):
         silent_output.table([], [])
@@ -591,18 +601,40 @@ def test_silent_output_preserves_validation_and_confirmation() -> None:
 
     assert silent_output.confirm("Continue?", default=False)
     assert silent_output.ask("Name", default="Ada") == "Ada"
+    assert (
+        silent_output.anticipate(
+            "Environment",
+            ("local", "production"),
+        )
+        == "custom-environment"
+    )
     assert silent_output.secret("Token") == "token"
     assert silent_output.choice("Target", ("local",)) == "local"
+    assert silent_output.choices(
+        "Targets",
+        ("local", "production"),
+        default=("local",),
+    ) == ("local", "production")
     interactive_mock.confirm.assert_called_once_with(
         "Continue?",
         default=False,
     )
     interactive_mock.ask.assert_called_once_with("Name", default="Ada")
+    interactive_mock.anticipate.assert_called_once_with(
+        "Environment",
+        ("local", "production"),
+        default=None,
+    )
     interactive_mock.secret.assert_called_once_with("Token", default=None)
     interactive_mock.choice.assert_called_once_with(
         "Target",
         ("local",),
         default=None,
+    )
+    interactive_mock.choices.assert_called_once_with(
+        "Targets",
+        ("local", "production"),
+        default=("local",),
     )
 
 
@@ -762,6 +794,147 @@ def test_terminal_output_rejects_choice_default_outside_choices() -> None:
             "Target",
             ("local", "production"),
             default="staging",
+        )
+
+
+def test_terminal_output_anticipate_uses_input_dependent_suggestions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Offer matching completions while preserving arbitrary text input.
+
+    Suggestion callbacks receive the current prefix and do not restrict input.
+    """
+    prefixes: list[str] = []
+    shown: list[str] = []
+
+    def suggestions(prefix: str) -> Sequence[str]:
+        """Return suggestions matching the current prompt prefix.
+
+        Args:
+            prefix: Text currently entered by the user.
+
+        Returns:
+            Matching environment labels.
+        """
+        prefixes.append(prefix)
+        return ("production", "local")
+
+    def run_prompt(message: str, **options: object) -> str:
+        """Inspect the configured completer and preserve custom input.
+
+        Args:
+            message: Prompt label displayed to the user.
+            **options: Prompt Toolkit completion and default settings.
+
+        Returns:
+            The arbitrary text entered by the user.
+        """
+        assert message == "Environment"
+        completer = options["completer"]
+        assert isinstance(completer, Completer)
+        shown.extend(
+            completion.text
+            for completion in completer.get_completions(
+                Document("pro"),
+                CompleteEvent(),
+            )
+        )
+        assert options["complete_while_typing"] is True
+        return "private-environment"
+
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.prompt_toolkit_prompt",
+        run_prompt,
+    )
+
+    result = TerminalOutput().anticipate("Environment", suggestions)
+
+    assert result == "private-environment"
+    assert prefixes == ["pro"]
+    assert shown == ["production"]
+
+
+@pytest.mark.parametrize(
+    ("selected", "expected"),
+    [
+        (["production", "local"], ("local", "production")),
+        (None, None),
+    ],
+)
+def test_terminal_output_choices_return_multiple_selected_values(
+    monkeypatch: pytest.MonkeyPatch,
+    selected: list[str] | None,
+    expected: tuple[str, ...] | None,
+) -> None:
+    """Return selected values or cancellation from the checkbox prompt.
+
+    The dialog preserves its configured defaults and execution mode.
+    """
+    calls: list[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]]]
+    calls = []
+    dialog = Mock()
+    dialog.run.return_value = selected
+
+    def checkboxlist_dialog(
+        *,
+        title: str,
+        text: str,
+        values: Sequence[tuple[str, str]],
+        default_values: Sequence[str],
+    ) -> Mock:
+        """Record the values and return a controllable prompt application.
+
+        Args:
+            title: Prompt question displayed as the dialog title.
+            text: Short instruction displayed below the title.
+            values: Accepted values paired with their displayed labels.
+            default_values: Values selected before user input.
+
+        Returns:
+            A dialog whose selected values are controlled by this test.
+        """
+        calls.append((title, text, tuple(values), tuple(default_values)))
+        return dialog
+
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.checkboxlist_dialog",
+        checkboxlist_dialog,
+    )
+
+    result = TerminalOutput().choices(
+        "Deployment targets",
+        ("local", "production"),
+        default=("local",),
+    )
+
+    assert result == expected
+    assert calls == [
+        (
+            "Deployment targets",
+            "Select one or more options.",
+            (("local", "local"), ("production", "production")),
+            ("local",),
+        )
+    ]
+    dialog.run.assert_called_once_with(in_thread=True)
+
+
+@pytest.mark.parametrize(
+    "default",
+    [("local", "local"), ("staging",), "local"],
+)
+def test_terminal_output_rejects_invalid_multiple_choice_defaults(
+    default: Sequence[str],
+) -> None:
+    """Reject scalar, repeated, and unavailable preselected values.
+
+    Invalid configuration fails before the interactive dialog opens.
+    """
+    with pytest.raises(ConsoleOutputError, match="defaults must be distinct"):
+        TerminalOutput().choices(
+            "Targets",
+            ("local", "production"),
+            default=default,
         )
 
 

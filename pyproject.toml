@@ -40,6 +40,7 @@ dependencies = [
     "fsspec>=2025.3,<2027",
     "httpx2>=2,<3",
     "num2words>=0.5.14,<1",
+    "prompt-toolkit>=3.0.53,<4",
     "pydantic>=2.9,<3",
     "pydantic-settings>=2.7,<3",
     "python-dotenv>=1.0,<2",

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from titanspan.database import (
     DatabaseServiceProvider,
     DatabaseTransactionCallbackError,
+    DatabaseTransactionError,
     Model,
     TransactionOutcome,
 )
@@ -588,6 +589,75 @@ async def test_cancelled_async_listener_discards_changes_before_autoflush(
                 EventRecord.query().where("id", loaded.id).value_async("name")
             )
             assert persisted_name == "original"
+
+
+async def test_failed_async_flush_rolls_back_dirty_model_state(
+    application: Application,
+) -> None:
+    """Roll back a failed SQL write before a later operation can persist it.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        await DB.statement_async(
+            "CREATE TABLE event_records ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP)"
+        )
+        first = await EventRecord.create_async({"name": "first"})
+        second = await EventRecord.create_async({"name": "second"})
+
+        async def fail_async_flush() -> None:
+            """Attempt a conflicting update in an async transaction."""
+            async with DB.transaction_async():
+                loaded = await EventRecord.find_async(first.id)
+                assert loaded is not None
+                loaded.name = second.name
+                await loaded.save_async()
+
+        with pytest.raises(DatabaseTransactionError):
+            await fail_async_flush()
+
+        assert (
+            await EventRecord.query().where("id", first.id).value_async("name")
+            == "first"
+        )
+
+
+async def test_failed_sync_flush_rolls_back_dirty_model_state(
+    application: Application,
+) -> None:
+    """Roll back a failed synchronous write and retain the stored value.
+
+    Args:
+        application: Application configured by the test fixture.
+    """
+    async with application:
+        await DB.statement_async(
+            "CREATE TABLE event_records ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP)"
+        )
+        first = await EventRecord.create_async({"name": "first"})
+        second = await EventRecord.create_async({"name": "second"})
+
+        def attempt_sync_flush() -> None:
+            """Attempt a conflicting update in a sync transaction."""
+            with DB.transaction():
+                loaded = EventRecord.find(first.id)
+                duplicate = EventRecord.find(second.id)
+                assert loaded is not None
+                assert duplicate is not None
+                loaded.name = duplicate.name
+                loaded.save()
+
+        with pytest.raises(DatabaseTransactionError):
+            await anyio.to_thread.run_sync(attempt_sync_flush)
+        assert (
+            await EventRecord.query().where("id", first.id).value_async("name")
+            == "first"
+        )
 
 
 async def test_cancelled_pending_model_cannot_autoflush(

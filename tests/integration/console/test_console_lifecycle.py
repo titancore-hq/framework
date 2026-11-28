@@ -620,6 +620,91 @@ def test_isolatable_command_exposes_cli_controls() -> None:
     assert calls == ["reindex"]
 
 
+def test_parser_converts_array_arguments_and_repeated_options() -> None:
+    """Parse repeated arguments and options into typed lists.
+
+    Typer owns conversion while the handler receives Python-native values.
+    """
+    console = Console()
+    received: list[tuple[list[int], list[str]]] = []
+
+    @console.command("dispatch")
+    def dispatch(
+        recipients: Annotated[list[int], Argument()],
+        *,
+        channels: Annotated[list[str], Option("--channel")],
+    ) -> None:
+        """Record converted repeated CLI values.
+
+        Args:
+            recipients: Integer IDs supplied as positional arguments.
+            channels: Repeated transport names supplied as options.
+        """
+        received.append((recipients, channels))
+
+    result = ConsoleTester(console).invoke(
+        [
+            "dispatch",
+            "4",
+            "9",
+            "--channel",
+            "email",
+            "--channel",
+            "sms",
+        ]
+    )
+
+    assert result.exit_code == 0
+    assert received == [([4, 9], ["email", "sms"])]
+
+
+def test_parser_rejects_missing_arguments_and_invalid_option_types() -> None:
+    """Reject absent required values and failed typed option conversion.
+
+    Parser errors happen before application boot or handler execution.
+    """
+    calls: list[int] = []
+    factory_calls: list[bool] = []
+
+    def application_factory(provider: ServiceProvider) -> Application:
+        """Track whether parser validation reaches Foundation setup.
+
+        Args:
+            provider: Console output provider for command composition.
+
+        Returns:
+            A native Application for the test Console.
+        """
+        factory_calls.append(True)
+        return Application.builder().with_service_provider(provider).build()
+
+    console = Console(application_factory=application_factory)
+
+    @console.command("publish")
+    def publish(
+        revision: Annotated[int, Argument()],
+        *,
+        retries: Annotated[int, Option("--retries")] = 0,
+    ) -> None:
+        """Record valid values only after parser validation succeeds.
+
+        Args:
+            revision: Required integer revision number.
+            retries: Optional integer retry count.
+        """
+        calls.append(revision + retries)
+
+    missing = ConsoleTester(console).invoke(["publish"])
+    invalid = ConsoleTester(console).invoke(
+        ["publish", "5", "--retries", "many"]
+    )
+
+    assert missing.exit_code != 0
+    assert invalid.exit_code != 0
+    assert calls == []
+    assert factory_calls == []
+
+
 @pytest.mark.anyio
 async def test_isolation_uses_cache_lock_and_command_key() -> None:
     """Skip same-key work and allow independent keys to proceed.

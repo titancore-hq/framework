@@ -87,6 +87,11 @@ admin.register_command("rebuild", rebuild_index)
 Group state belongs to one `Console`. Names cannot conflict with another
 command or group at the same path.
 
+Use `list[T]` annotations for repeated command-line inputs. Positional values
+are collected in order, and repeated options such as `--channel email` and
+`--channel sms` become a Python list. Typer validates declared types and
+required arguments before Console starts the Application.
+
 ## Hide commands and add aliases
 
 Set `hidden=True` to keep a command executable while leaving it out of help.

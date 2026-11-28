@@ -16,6 +16,7 @@ application composition and resource cleanup.
 | Decorator registration | Implemented | Handler identity and invocation tests |
 | Nested command groups | Implemented | Real Typer invocation tests |
 | Typed arguments and options | Implemented | `Annotated` metadata and default-value tests |
+| Repeated inputs and parser validation | Implemented | `test_parser_converts_array_arguments_and_repeated_options` and `test_parser_rejects_missing_arguments_and_invalid_option_types` |
 | Function and class handlers | Implemented | Sync function and async class command tests |
 | Callable object handlers | Implemented | Bound `__call__` signature and injection test |
 | Container injection | Implemented | Unit and Foundation integration tests; installed-wheel smoke invokes an injected command and captures its application logger |

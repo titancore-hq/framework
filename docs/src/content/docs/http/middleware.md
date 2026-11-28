@@ -139,9 +139,25 @@ alias or class inside a parameterized declaration retains the declaration's
 parameter values. Unknown groups and changes after route registration freezes
 raise native Routing errors.
 
+Register route aliases and groups through the canonical ApplicationBuilder.
+It installs these declarations on each built Application's own Router, so
+building multiple Applications does not share mutable routing configuration.
+
 ```python
+from titanspan.contracts.http import MiddlewareDeclaration
+from titanspan.foundation import Application
+
+application = (
+    Application.builder()
+    .with_route_middleware_alias("access", AccessPolicyMiddleware)
+    .with_route_middleware_group(
+        "staff",
+        (MiddlewareDeclaration("access", ("staff", "read")),),
+    )
+    .build()
+)
 application.router.configure_middleware_group(
-    "api",
+    "staff",
     prepend=(RequestIdMiddleware,),
     remove=(LegacyAuditMiddleware,),
     replace={OldPolicyMiddleware: AccessPolicyMiddleware},

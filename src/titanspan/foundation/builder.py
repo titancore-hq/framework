@@ -16,7 +16,7 @@ from titanspan.contracts.foundation import ServiceProvider
 from titanspan.foundation.exceptions import ProviderDiscoveryError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
     from pathlib import Path
 
     from titanspan.config import Settings
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
         ApplicationExceptionHandler,
         ApplicationLifecycleCallback,
     )
-    from titanspan.contracts.http import HttpMiddleware
+    from titanspan.contracts.http import HttpMiddleware, MiddlewareItem
     from titanspan.foundation.application import Application
     from titanspan.logging import LogCustomizer, LoggingConfiguration
     from titanspan.logging.logger import Logger
@@ -55,6 +55,12 @@ class ApplicationBuilder:
         self._external_providers: list[object] = []
         self._middleware: list[type[HttpMiddleware]] = []
         self._asgi_middleware: list[Middleware] = []
+        self._route_middleware_aliases: list[
+            tuple[str, type[HttpMiddleware]]
+        ] = []
+        self._route_middleware_groups: list[
+            tuple[str, tuple[MiddlewareItem, ...]]
+        ] = []
         self._logging: LoggingConfiguration | Mapping[str, object] | None = None
         self._logging_customizers: dict[str, LogCustomizer[Logger]] = {}
         self._startup_callbacks: list[ApplicationLifecycleCallback] = []
@@ -172,6 +178,40 @@ class ApplicationBuilder:
             This builder for chained configuration.
         """
         self._middleware.extend(middleware)
+        return self
+
+    def with_route_middleware_alias(
+        self,
+        alias: str,
+        middleware: type[HttpMiddleware],
+    ) -> Self:
+        """Register one route middleware alias on the built Router.
+
+        Args:
+            alias: Stable name used by route and group declarations.
+            middleware: Middleware type resolved by the application Container.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._route_middleware_aliases.append((alias, middleware))
+        return self
+
+    def with_route_middleware_group(
+        self,
+        name: str,
+        middleware: Sequence[MiddlewareItem],
+    ) -> Self:
+        """Register one route middleware group on the built Router.
+
+        Args:
+            name: Group name referenced by route declarations.
+            middleware: Declarations stored in their execution order.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._route_middleware_groups.append((name, tuple(middleware)))
         return self
 
     def with_asgi_middleware(self, middleware: Middleware) -> Self:
@@ -348,6 +388,10 @@ class ApplicationBuilder:
             shutdown_callbacks=tuple(self._shutdown_callbacks),
             exception_handlers=self._exception_handlers,
         )
+        for alias, middleware in self._route_middleware_aliases:
+            application.router.alias_middleware(alias, middleware)
+        for name, middleware in self._route_middleware_groups:
+            application.router.middleware_group(name, middleware)
         for middleware in reversed(self._asgi_middleware):
             application.asgi.add_middleware(
                 middleware.cls,
@@ -364,6 +408,8 @@ class ApplicationBuilder:
     _external_providers: list[object]
     _middleware: list[type[HttpMiddleware]]
     _asgi_middleware: list[Middleware]
+    _route_middleware_aliases: list[tuple[str, type[HttpMiddleware]]]
+    _route_middleware_groups: list[tuple[str, tuple[MiddlewareItem, ...]]]
     _logging: LoggingConfiguration | Mapping[str, object] | None
     _logging_customizers: dict[str, LogCustomizer[Logger]]
     _startup_callbacks: list[ApplicationLifecycleCallback]

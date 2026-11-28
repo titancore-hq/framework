@@ -12,6 +12,8 @@ public release.
 - Order route middleware by application-local priority with before and after insertion.
 - Customize registered route middleware groups with ordered prepend, append,
   removal, and replacement while retaining declaration parameters.
+- Register route middleware aliases and groups through the canonical
+  ApplicationBuilder with per-application Router isolation.
 - Configure Starlette-backed ASGI middleware through ApplicationBuilder.
 - Normalize parsed request input with application-scoped trim and empty-string settings.
 - Add opt-in Cache-backed command isolation with custom keys, bounded leases,

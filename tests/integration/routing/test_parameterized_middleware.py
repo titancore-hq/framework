@@ -230,6 +230,37 @@ def test_middleware_group_customization_controls_real_dispatch() -> None:
     assert response.headers["x-middleware-order"] == "outer"
 
 
+def test_application_builder_registers_isolated_route_groups() -> None:
+    """Compose aliases and middleware groups through each native Router.
+
+    Building twice from one builder does not share mutable route metadata.
+    """
+    builder = (
+        Application.builder()
+        .with_service_provider(_PolicyProvider())
+        .with_route_middleware_alias("policy", _PolicyMiddleware)
+        .with_route_middleware_group(
+            "staff",
+            (MiddlewareDeclaration("policy", ("staff", "read")),),
+        )
+    )
+    first = builder.build()
+    second = builder.build()
+    first.router.configure_middleware_group("staff", remove=("policy",))
+    first.router.get("/document", _document_payload).middleware("staff")
+    second.router.get("/document", _document_payload).middleware("staff")
+
+    with TestClient(first.asgi) as first_client:
+        first_response = first_client.get("/document")
+    with TestClient(second.asgi) as second_client:
+        second_response = second_client.get("/document")
+
+    assert first_response.status_code == HTTPStatus.OK
+    assert "x-policy" not in first_response.headers
+    assert second_response.status_code == HTTPStatus.OK
+    assert second_response.headers["x-policy"] == "staff,read"
+
+
 @pytest.mark.anyio
 async def test_concurrent_routes_keep_parameters_on_their_declarations() -> (
     None

@@ -27,6 +27,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Global middleware stack append, prepend, replace, and remove | `ApplicationBuilder` | `test_application_builder_configures_an_isolated_global_stack` exercises real ASGI requests and post-build isolation |
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
+| Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups` |
 | Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `tests/unit/routing/test_groups_and_resources.py` |
 | Ordered customization of registered route middleware groups | `Router.configure_middleware_group` | `test_middleware_group_customization_controls_real_dispatch`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
@@ -43,12 +44,13 @@ Filesystem, Concurrency, or Telemetry components.
 ## Middleware parity status
 
 `ApplicationBuilder` appends, prepends, replaces, and removes global
-middleware classes before building an application. Routing owns route aliases,
-groups, parameters, exclusions, controller middleware, and per-application
-route middleware priority. Registered route groups support ordered removal,
-replacement, prepend, and append operations before startup. Priority changes
-only the positions occupied by configured classes; other declarations retain
-their positions. Global group and alias configuration remains outstanding.
+middleware classes before building an application. ApplicationBuilder can
+register route aliases and groups on each built Application's Router. Routing
+owns route declarations, parameters, exclusions, controller middleware, and
+per-application route middleware priority. Registered route groups support
+ordered removal, replacement, prepend, and append operations before startup.
+Priority changes only configured classes' positions; other declarations keep
+their positions. Global middleware groups and aliases remain outstanding.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through

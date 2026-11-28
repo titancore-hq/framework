@@ -6,7 +6,7 @@ have completed registration and before the ASGI host accepts requests.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from typing import TYPE_CHECKING, cast, overload
@@ -54,6 +54,7 @@ _INVALID_ALIAS_ERROR = "Middleware aliases must be non-empty names."
 _MIDDLEWARE_GROUP_CYCLE_ERROR = "Middleware groups cannot include themselves."
 _DUPLICATE_MIDDLEWARE_GROUP_ERROR = "Middleware group is already registered."
 _MISSING_MIDDLEWARE_ALIAS_ERROR = "Unknown route middleware alias."
+_MISSING_MIDDLEWARE_GROUP_ERROR = "Middleware group is not registered."
 _MISSING_MIDDLEWARE_PRIORITY_REFERENCE_ERROR = (
     "Middleware priority insertion target is not configured."
 )
@@ -899,6 +900,56 @@ class Router:
             raise DuplicateRouteError(_DUPLICATE_MIDDLEWARE_GROUP_ERROR)
         self._middleware_groups[name] = tuple(middleware)
 
+    def configure_middleware_group(
+        self,
+        name: str,
+        *,
+        prepend: Sequence[MiddlewareItem] = (),
+        append: Sequence[MiddlewareItem] = (),
+        remove: Sequence[MiddlewareItem] = (),
+        replace: Mapping[MiddlewareItem, MiddlewareItem] | None = None,
+    ) -> None:
+        """Customize an existing group's ordered middleware declarations.
+
+        Removal and replacement operate on direct group members. Replacing a
+        parameterized declaration with an alias or class retains its values.
+
+        Args:
+            name: Existing middleware group to customize.
+            prepend: Declarations inserted before the current members.
+            append: Declarations inserted after the current members.
+            remove: Direct members removed before replacements are applied.
+            replace: Direct members mapped to their replacement declarations.
+
+        Raises:
+            InvalidRouteError: If the named middleware group is unknown.
+            RouterFrozenError: If application startup has frozen the router.
+        """
+        self._ensure_mutable()
+        group = self._middleware_groups.get(name)
+        if group is None:
+            raise InvalidRouteError(_MISSING_MIDDLEWARE_GROUP_ERROR)
+
+        members = [
+            item
+            for item in group
+            if not any(
+                self._matches_group_member(item, selector)
+                for selector in remove
+            )
+        ]
+        for selector, replacement in (replace or {}).items():
+            members = [
+                self._replace_group_member(item, selector, replacement)
+                for item in members
+            ]
+
+        self._middleware_groups[name] = (
+            *prepend,
+            *members,
+            *append,
+        )
+
     def set_middleware_priority(
         self,
         *middleware: type[HttpMiddleware],
@@ -1081,6 +1132,64 @@ class Router:
             index += 1
         ordered.insert(index, middleware)
         self._middleware_priority = tuple(ordered)
+
+    def _matches_group_member(
+        self,
+        item: MiddlewareItem,
+        selector: MiddlewareItem,
+    ) -> bool:
+        """Match one direct group member by declaration or middleware type.
+
+        Args:
+            item: Group member being inspected.
+            selector: Alias, class, or exact declaration being matched.
+
+        Returns:
+            Whether the selector identifies the group member.
+        """
+        if isinstance(selector, MiddlewareDeclaration):
+            return item == selector
+        if isinstance(item, MiddlewareDeclaration):
+            target = item.target
+            if target == selector:
+                return True
+            if isinstance(selector, type):
+                if isinstance(target, str):
+                    target = self._middleware_aliases.get(target, target)
+                return target is selector
+            return False
+        if item == selector:
+            return True
+        return (
+            isinstance(item, str)
+            and isinstance(selector, type)
+            and self._middleware_aliases.get(item) is selector
+        )
+
+    def _replace_group_member(
+        self,
+        item: MiddlewareItem,
+        selector: MiddlewareItem,
+        replacement: MiddlewareItem,
+    ) -> MiddlewareItem:
+        """Replace one matching member while retaining its parameter values.
+
+        Args:
+            item: Group member being inspected.
+            selector: Alias, class, or exact declaration being matched.
+            replacement: Declaration that takes the member's position.
+
+        Returns:
+            The original or replacement declaration.
+        """
+        if not self._matches_group_member(item, selector):
+            return item
+        if isinstance(item, MiddlewareDeclaration) and not isinstance(
+            replacement,
+            MiddlewareDeclaration,
+        ):
+            return MiddlewareDeclaration(replacement, item.parameters)
+        return replacement
 
     def _apply_middleware_priority(
         self,

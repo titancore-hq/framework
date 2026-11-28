@@ -10,6 +10,8 @@ public release.
 - Bound single-choice retries and return `None` when the attempt limit expires.
 - Configure application-wide middleware with ordered append, prepend, replace, and remove operations.
 - Order route middleware by application-local priority with before and after insertion.
+- Customize registered route middleware groups with ordered prepend, append,
+  removal, and replacement while retaining declaration parameters.
 - Configure Starlette-backed ASGI middleware through ApplicationBuilder.
 - Normalize parsed request input with application-scoped trim and empty-string settings.
 - Add opt-in Cache-backed command isolation with custom keys, bounded leases,

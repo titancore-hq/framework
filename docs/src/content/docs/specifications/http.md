@@ -28,6 +28,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `tests/unit/routing/test_groups_and_resources.py` |
+| Ordered customization of registered route middleware groups | `Router.configure_middleware_group` | `test_middleware_group_customization_controls_real_dispatch`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
 | Sync/async pooled outgoing requests | `HttpClient`, `Http` | Loopback client integration tests |
 | Multipart uploads and response cookies | `PendingRequest`, `ClientResponse` | `tests/integration/http/test_client.py` |
@@ -44,9 +45,10 @@ Filesystem, Concurrency, or Telemetry components.
 `ApplicationBuilder` appends, prepends, replaces, and removes global
 middleware classes before building an application. Routing owns route aliases,
 groups, parameters, exclusions, controller middleware, and per-application
-route middleware priority. Priority changes only the positions occupied by
-configured classes; other declarations retain their positions. Global group
-and alias configuration remains outstanding.
+route middleware priority. Registered route groups support ordered removal,
+replacement, prepend, and append operations before startup. Priority changes
+only the positions occupied by configured classes; other declarations retain
+their positions. Global group and alias configuration remains outstanding.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through

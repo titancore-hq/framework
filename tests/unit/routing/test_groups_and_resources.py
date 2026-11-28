@@ -356,6 +356,106 @@ def test_middleware_aliases_and_groups_reject_conflicts() -> None:
     assert router.resolve_middleware(direct) == (FirstMiddleware,)
 
 
+def test_middleware_group_supports_ordered_customization() -> None:
+    """Apply prepend, removal, replacement, and append to one group.
+
+    Replacing an alias inside a parameterized declaration retains its values.
+    """
+    router = Router()
+    router.alias_middleware("auth", FirstMiddleware)
+    router.middleware_group(
+        "api",
+        (
+            MiddlewareDeclaration("auth", ("staff",)),
+            SecondMiddleware,
+        ),
+    )
+    router.configure_middleware_group(
+        "api",
+        prepend=(SecondMiddleware,),
+        remove=(SecondMiddleware,),
+        replace={"auth": ParameterizedFirstMiddleware},
+        append=(FirstMiddleware,),
+    )
+    route = router.get("/customized", endpoint).middleware("api")
+
+    assert router.resolve_middleware_declarations(route) == (
+        MiddlewareDeclaration(SecondMiddleware),
+        MiddlewareDeclaration(ParameterizedFirstMiddleware, ("staff",)),
+        MiddlewareDeclaration(FirstMiddleware),
+    )
+
+
+def test_middleware_group_customization_requires_mutable_group() -> None:
+    """Reject a missing group and freeze group configuration at startup.
+
+    The group remains isolated in the owning Router instance.
+    """
+    router = Router()
+
+    with pytest.raises(InvalidRouteError, match="group"):
+        router.configure_middleware_group("missing", append=(FirstMiddleware,))
+
+    router.middleware_group("api", ())
+    router.freeze()
+
+    with pytest.raises(RouterFrozenError):
+        router.configure_middleware_group("api", prepend=(FirstMiddleware,))
+
+
+def test_middleware_group_customization_matches_alias_targets() -> None:
+    """Match a middleware class through an aliased parameter declaration.
+
+    An explicit declaration replacement supplies its own parameter values.
+    """
+    router = Router()
+    router.alias_middleware("auth", FirstMiddleware)
+    router.middleware_group(
+        "api",
+        (
+            MiddlewareDeclaration("auth", ("staff",)),
+            SecondMiddleware,
+        ),
+    )
+    router.configure_middleware_group(
+        "api",
+        replace={
+            MiddlewareDeclaration("auth", ("guest",)): FirstMiddleware,
+            "unknown": FirstMiddleware,
+            FirstMiddleware: MiddlewareDeclaration(
+                ParameterizedFirstMiddleware,
+                ("manager",),
+            ),
+        },
+    )
+    route = router.get("/customized", endpoint).middleware("api")
+
+    assert router.resolve_middleware_declarations(route) == (
+        MiddlewareDeclaration(ParameterizedFirstMiddleware, ("manager",)),
+        MiddlewareDeclaration(SecondMiddleware),
+    )
+
+
+def test_middleware_group_removes_exact_parameterized_declaration() -> None:
+    """Remove a declaration only when its immutable values also match.
+
+    A selector with another parameter tuple leaves the group unchanged.
+    """
+    router = Router()
+    router.alias_middleware("auth", FirstMiddleware)
+    router.middleware_group(
+        "api",
+        (MiddlewareDeclaration("auth", ("staff",)),),
+    )
+    router.configure_middleware_group(
+        "api",
+        remove=(MiddlewareDeclaration("auth", ("staff",)),),
+    )
+    route = router.get("/customized", endpoint).middleware("api")
+
+    assert router.resolve_middleware_declarations(route) == ()
+
+
 def test_route_middleware_aliases_are_deduplicated_and_excludable() -> None:
     """Preserve middleware order while applying route-local exclusions.
 

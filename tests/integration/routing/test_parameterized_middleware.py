@@ -205,6 +205,31 @@ def test_route_middleware_priority_controls_real_dispatch_order() -> None:
     assert response.headers["x-middleware-order"] == "outer,inner"
 
 
+def test_middleware_group_customization_controls_real_dispatch() -> None:
+    """Apply group replacement before the route enters real ASGI dispatch.
+
+    The application Router remains the source of route middleware metadata.
+    """
+    application = Application()
+    application.router.middleware_group(
+        "api",
+        (_PriorityInnerMiddleware,),
+    )
+    application.router.configure_middleware_group(
+        "api",
+        replace={_PriorityInnerMiddleware: _PriorityOuterMiddleware},
+    )
+    application.router.get("/custom-group", _document_payload).middleware(
+        "api",
+    )
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/custom-group")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["x-middleware-order"] == "outer"
+
+
 @pytest.mark.anyio
 async def test_concurrent_routes_keep_parameters_on_their_declarations() -> (
     None

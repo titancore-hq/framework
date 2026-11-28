@@ -132,6 +132,23 @@ without a priority entry keeps its declared stack position. Parameterized
 declarations keep their values and relative order. Priority configuration is
 application-local and freezes with route registration at startup.
 
+Customize a registered group before application startup with
+`configure_middleware_group()`. It applies removal, replacement, prepend,
+and append operations to direct group members in that order. Replacing an
+alias or class inside a parameterized declaration retains the declaration's
+parameter values. Unknown groups and changes after route registration freezes
+raise native Routing errors.
+
+```python
+application.router.configure_middleware_group(
+    "api",
+    prepend=(RequestIdMiddleware,),
+    remove=(LegacyAuditMiddleware,),
+    replace={OldPolicyMiddleware: AccessPolicyMiddleware},
+    append=(AuditMiddleware,),
+)
+```
+
 The middleware class must implement both `HttpMiddleware` and
 `ParameterizedHttpMiddleware`. Routing validates this capability during
 application startup. The same class may appear with different parameter

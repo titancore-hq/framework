@@ -8,12 +8,20 @@ from contextlib import AbstractContextManager, contextmanager
 
 from rich.console import Console as RichConsole
 from rich.progress import Progress, TaskID
-from rich.prompt import Confirm
+from rich.prompt import Confirm, Prompt
 from rich.table import Table
 from rich.text import Text
 
 from titanspan.console.exceptions import ConsoleOutputError
 from titanspan.contracts.console import ProgressTask
+
+_INVALID_CHOICES_ERROR = (
+    "Choice prompts require distinct, non-empty values without padding."
+)
+_INVALID_CHOICE_DEFAULT_ERROR = (
+    "A choice prompt default must be one of its configured values."
+)
+_INVALID_PROMPT_RESPONSE_ERROR = "Terminal prompts must return text values."
 
 
 class _RichProgressTask:
@@ -136,6 +144,102 @@ class RichConsoleOutput:
             Text(prompt, style="prompt"), default=default, console=self._stdout
         )
 
+    def ask(self, prompt: str, *, default: str | None = None) -> str:
+        """Read one text response through Rich's validated prompt loop.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        styled_prompt = Text(prompt, style="prompt")
+        if default is None:
+            response = Prompt.ask(styled_prompt, console=self._stdout)
+        else:
+            response = Prompt.ask(
+                styled_prompt,
+                default=default,
+                console=self._stdout,
+            )
+        return _text_response(response)
+
+    def secret(self, prompt: str, *, default: str | None = None) -> str:
+        """Read a response using Rich's hidden terminal input.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The secret entered by the user or the supplied default.
+        """
+        styled_prompt = Text(prompt, style="prompt")
+        if default is None:
+            response = Prompt.ask(
+                styled_prompt,
+                password=True,
+                show_default=False,
+                console=self._stdout,
+            )
+        else:
+            response = Prompt.ask(
+                styled_prompt,
+                password=True,
+                show_default=False,
+                default=default,
+                console=self._stdout,
+            )
+        return _text_response(response)
+
+    def choice(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Read one configured value and let Rich retry invalid responses.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct, non-empty values accepted by the prompt.
+            default: Choice returned when the user submits an empty response.
+
+        Returns:
+            The selected choice.
+
+        Raises:
+            ConsoleOutputError: If the choice list or default is invalid.
+        """
+        values = tuple(choices)
+        if (
+            isinstance(choices, str)
+            or not values
+            or any(not value or value != value.strip() for value in values)
+            or len(set(values)) != len(values)
+        ):
+            raise ConsoleOutputError(_INVALID_CHOICES_ERROR)
+        if default is not None and default not in values:
+            raise ConsoleOutputError(_INVALID_CHOICE_DEFAULT_ERROR)
+
+        styled_prompt = Text(prompt, style="prompt")
+        if default is None:
+            response = Prompt.ask(
+                styled_prompt,
+                choices=list(values),
+                console=self._stdout,
+            )
+        else:
+            response = Prompt.ask(
+                styled_prompt,
+                choices=list(values),
+                default=default,
+                console=self._stdout,
+            )
+        return _text_response(response)
+
     def progress(
         self,
         total: int,
@@ -179,6 +283,23 @@ class RichConsoleOutput:
 
     _stdout: RichConsole
     _stderr: RichConsole
+
+
+def _text_response(response: object) -> str:
+    """Constrain Rich's dynamically typed prompt result to native text.
+
+    Args:
+        response: Value returned by the third-party prompt implementation.
+
+    Returns:
+        The validated text response.
+
+    Raises:
+        ConsoleOutputError: If Rich returns a value outside the text contract.
+    """
+    if not isinstance(response, str):
+        raise ConsoleOutputError(_INVALID_PROMPT_RESPONSE_ERROR)
+    return response
 
 
 __all__ = ["RichConsoleOutput"]

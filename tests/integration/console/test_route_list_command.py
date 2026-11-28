@@ -88,6 +88,52 @@ class _RecordingOutput:
         _ = prompt
         return default
 
+    def ask(self, prompt: str, *, default: str | None = None) -> str:
+        """Reject an unexpected text prompt in route-listing tests.
+
+        Args:
+            prompt: Question that the route command should not display.
+            default: Optional response fallback.
+
+        Raises:
+            AssertionError: Route listing must not request arbitrary text.
+        """
+        _ = prompt, default
+        raise AssertionError
+
+    def secret(self, prompt: str, *, default: str | None = None) -> str:
+        """Reject an unexpected secret prompt in route-listing tests.
+
+        Args:
+            prompt: Question that the route command should not display.
+            default: Optional response fallback.
+
+        Raises:
+            AssertionError: Route listing must not request secret input.
+        """
+        _ = prompt, default
+        raise AssertionError
+
+    def choice(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Reject an unexpected choice prompt in route-listing tests.
+
+        Args:
+            prompt: Question that the route command should not display.
+            choices: Values that the route command should not ask to choose.
+            default: Optional response fallback.
+
+        Raises:
+            AssertionError: Route listing must not request a choice.
+        """
+        _ = prompt, choices, default
+        raise AssertionError
+
     def progress(
         self,
         total: int,

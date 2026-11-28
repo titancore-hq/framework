@@ -37,7 +37,7 @@ class _SilentProgressTask:
 
 
 class SilentConsoleOutput:
-    """Suppress command output while preserving interactive confirmations.
+    """Suppress display output while preserving interactive prompts.
 
     The wrapped output remains responsible for reading user input.
     """
@@ -97,6 +97,53 @@ class SilentConsoleOutput:
             The user's answer or the supplied default.
         """
         return self._interactive_output.confirm(prompt, default=default)
+
+    def ask(self, prompt: str, *, default: str | None = None) -> str:
+        """Keep text prompts interactive during silent execution.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        return self._interactive_output.ask(prompt, default=default)
+
+    def secret(self, prompt: str, *, default: str | None = None) -> str:
+        """Keep secret prompts interactive during silent execution.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The secret entered by the user or the supplied default.
+        """
+        return self._interactive_output.secret(prompt, default=default)
+
+    def choice(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Keep validated choice prompts interactive while output is silent.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct, non-empty values accepted by the prompt.
+            default: Choice returned when the user submits an empty response.
+
+        Returns:
+            The selected choice.
+        """
+        return self._interactive_output.choice(
+            prompt,
+            choices,
+            default=default,
+        )
 
     def progress(
         self,
@@ -179,6 +226,49 @@ class TerminalOutput:
             The user's answer or the supplied default.
         """
         return self._backend.confirm(prompt, default=default)
+
+    def ask(self, prompt: str, *, default: str | None = None) -> str:
+        """Read text through the Rich terminal prompt.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        return self._backend.ask(prompt, default=default)
+
+    def secret(self, prompt: str, *, default: str | None = None) -> str:
+        """Read hidden input through the Rich terminal prompt.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The secret entered by the user or the supplied default.
+        """
+        return self._backend.secret(prompt, default=default)
+
+    def choice(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Read a validated choice through the Rich terminal prompt.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct, non-empty values accepted by the prompt.
+            default: Choice returned when the user submits an empty response.
+
+        Returns:
+            The selected choice.
+        """
+        return self._backend.choice(prompt, choices, default=default)
 
     def progress(
         self,

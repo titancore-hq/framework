@@ -247,6 +247,32 @@ with output.progress(total=2, description="Indexing") as progress:
     progress.complete()
 ```
 
+Use interactive prompts from an injected `ConsoleOutput` service:
+
+```python
+from titanspan.console import Console
+from titanspan.contracts import ConsoleOutput
+
+console = Console()
+
+@console.command("configure")
+def configure(output: ConsoleOutput) -> None:
+    """Collect a name, secret, and deployment target."""
+    name = output.ask("Name", default="Ada")
+    token = output.secret("Access token")
+    target = output.choice(
+        "Target",
+        ("local", "production"),
+        default="local",
+    )
+    output.write(f"Configured {name} for {target}.")
+```
+
+Choice prompts retry invalid values. The secret prompt delegates hidden input
+to the platform's password input support. A non-terminal environment may warn
+when it cannot control terminal echo. Silent command execution suppresses
+ordinary output but keeps confirmation, text, secret, and choice prompts active.
+
 `ConsoleExitError` selects a process status from 0 through 255. Other command
 exceptions are reported and return status 1. Foundation shuts down the
 application before the CLI returns its status. The default terminal message

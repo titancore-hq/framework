@@ -578,6 +578,9 @@ def test_silent_output_preserves_validation_and_confirmation() -> None:
     interactive_output = cast("ConsoleOutput", interactive_mock)
     silent_output = SilentConsoleOutput(interactive_output)
     interactive_mock.confirm.return_value = True
+    interactive_mock.ask.return_value = "Ada"
+    interactive_mock.secret.return_value = "token"
+    interactive_mock.choice.return_value = "local"
 
     with pytest.raises(ConsoleOutputError, match="at least one header"):
         silent_output.table([], [])
@@ -587,9 +590,19 @@ def test_silent_output_preserves_validation_and_confirmation() -> None:
         silent_output.progress(-1, "hidden")
 
     assert silent_output.confirm("Continue?", default=False)
+    assert silent_output.ask("Name", default="Ada") == "Ada"
+    assert silent_output.secret("Token") == "token"
+    assert silent_output.choice("Target", ("local",)) == "local"
     interactive_mock.confirm.assert_called_once_with(
         "Continue?",
         default=False,
+    )
+    interactive_mock.ask.assert_called_once_with("Name", default="Ada")
+    interactive_mock.secret.assert_called_once_with("Token", default=None)
+    interactive_mock.choice.assert_called_once_with(
+        "Target",
+        ("local",),
+        default=None,
     )
 
 
@@ -664,6 +677,108 @@ def test_terminal_output_passes_confirmation_defaults(
     assert TerminalOutput().confirm(prompt, default=False)
     assert calls[0][0].plain == prompt
     assert calls[0][1] is False
+
+
+def test_terminal_output_uses_rich_text_secret_and_choice_prompts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep prompt defaults and validation in the Rich adapter boundary.
+
+    Secret responses must use hidden input and must not display their default.
+    """
+    prompt_calls: list[tuple[str, dict[str, object]]] = []
+    responses = iter(("Ada", "token", "secret-default", "production", "local"))
+
+    def ask(prompt: Text, **options: object) -> object:
+        """Record one Rich prompt request and return its text response.
+
+        Args:
+            prompt: Plain text prompt supplied by the adapter.
+            **options: Rich prompt mode, default, and Console settings.
+        """
+        prompt_calls.append((prompt.plain, options))
+        return next(responses)
+
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.Prompt.ask",
+        ask,
+    )
+
+    output = TerminalOutput()
+
+    assert output.ask("Name") == "Ada"
+    assert output.secret("Token") == "token"
+    assert output.secret("Fallback token", default="fallback") == (
+        "secret-default"
+    )
+    assert output.choice("Target", ("local", "production")) == "production"
+    assert output.choice("Fallback", ("local",), default="local") == "local"
+
+    assert [prompt for prompt, _ in prompt_calls] == [
+        "Name",
+        "Token",
+        "Fallback token",
+        "Target",
+        "Fallback",
+    ]
+    assert prompt_calls[0][1]["console"] is not None
+    assert prompt_calls[1][1]["password"] is True
+    assert prompt_calls[1][1]["show_default"] is False
+    assert prompt_calls[2][1]["default"] == "fallback"
+    assert prompt_calls[2][1]["show_default"] is False
+    assert prompt_calls[3][1]["choices"] == ["local", "production"]
+    assert "default" not in prompt_calls[3][1]
+    assert prompt_calls[4][1]["default"] == "local"
+
+
+@pytest.mark.parametrize(
+    "choices",
+    [
+        (),
+        "local",
+        ("",),
+        ("local", "local"),
+        (" local",),
+    ],
+)
+def test_terminal_output_rejects_invalid_choice_values(
+    choices: Sequence[str],
+) -> None:
+    """Reject empty, padded, duplicate, and scalar choice lists.
+
+    The Rich prompt never receives invalid configuration.
+    """
+    with pytest.raises(ConsoleOutputError, match="distinct, non-empty"):
+        TerminalOutput().choice("Target", choices)
+
+
+def test_terminal_output_rejects_choice_default_outside_choices() -> None:
+    """Require a choice default to be one of the accepted values.
+
+    The prompt cannot silently select a value the user cannot enter.
+    """
+    with pytest.raises(ConsoleOutputError, match="one of its configured"):
+        TerminalOutput().choice(
+            "Target",
+            ("local", "production"),
+            default="staging",
+        )
+
+
+def test_terminal_output_rejects_non_text_prompt_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep third-party prompt return values within the text contract.
+
+    Prompt implementations must not leak dynamically typed values to callers.
+    """
+    monkeypatch.setattr(
+        "titanspan.console._backends.rich_output.Prompt.ask",
+        Mock(return_value=object()),
+    )
+
+    with pytest.raises(ConsoleOutputError, match="must return text"):
+        TerminalOutput().ask("Name")
 
 
 def test_command_discovery_loads_trusted_entries_once(

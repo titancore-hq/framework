@@ -134,6 +134,52 @@ class ConsoleOutput(Protocol):
         """
         ...
 
+    def ask(self, prompt: str, *, default: str | None = None) -> str:
+        """Read one text response with an optional default value.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The text entered by the user or the supplied default.
+        """
+        ...
+
+    def secret(self, prompt: str, *, default: str | None = None) -> str:
+        """Read one response without echoing typed characters.
+
+        Args:
+            prompt: Question displayed to the user.
+            default: Value returned when the user submits an empty response.
+
+        Returns:
+            The secret entered by the user or the supplied default.
+        """
+        ...
+
+    def choice(
+        self,
+        prompt: str,
+        choices: Sequence[str],
+        *,
+        default: str | None = None,
+    ) -> str:
+        """Read and validate one response from the available choices.
+
+        Args:
+            prompt: Question displayed to the user.
+            choices: Distinct, non-empty values accepted by the prompt.
+            default: Choice returned when the user submits an empty response.
+
+        Returns:
+            The selected choice.
+
+        Raises:
+            ValueError: If the choices or default are invalid.
+        """
+        ...
+
     def progress(
         self,
         total: int,

@@ -618,6 +618,43 @@ def test_isolatable_command_executes_cli_controls() -> None:
     assert help_result.exit_code == 0
 
 
+def test_commands_support_interactive_text_secret_and_choice_prompts() -> None:
+    """Collect typed prompt values through the real Console lifecycle.
+
+    Choice input must be validated and secret input must not be echoed.
+    """
+    console = Console()
+    answers: list[tuple[str, str, str]] = []
+
+    @console.command("configure")
+    def configure(output: ConsoleOutput) -> None:
+        """Collect terminal values before recording configuration.
+
+        Args:
+            output: Application-owned interactive Console output service.
+        """
+        name = output.ask("Name", default="Ada")
+        token = output.secret("Token")
+        target = output.choice(
+            "Target",
+            ("local", "production"),
+            default="local",
+        )
+        answers.append((name, token, target))
+
+    result = ConsoleTester(console).invoke(
+        ["configure"],
+        stdin="\nTOKEN-MUST-STAY-HIDDEN\ninvalid\nproduction\n",
+    )
+
+    assert result.exit_code == 0
+    assert answers == [("Ada", "TOKEN-MUST-STAY-HIDDEN", "production")]
+    assert "Name" in result.stdout
+    assert "Token" in result.stdout
+    assert "Target" in result.stdout
+    assert "TOKEN-MUST-STAY-HIDDEN" not in result.stdout + result.stderr
+
+
 def test_parser_converts_array_arguments_and_repeated_options() -> None:
     """Parse repeated arguments and options into typed lists.
 

@@ -5,6 +5,7 @@ public release.
 
 ## Unreleased
 
+- Add Rich-backed text, secret, and validated choice prompts to ConsoleOutput.
 - Add opt-in Cache-backed command isolation with custom keys, bounded leases,
   CLI controls, and programmatic sync and async execution options.
 - Preserve the installed framework and component command catalog when a

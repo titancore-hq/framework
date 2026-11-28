@@ -25,7 +25,7 @@ application composition and resource cleanup.
 | Installed application provider discovery | Implemented | Default factory uses Foundation provider discovery |
 | Canonical application factory selection | Implemented | `test_default_factory_uses_conventional_application_bootstrap` |
 | Conventional application commands | Implemented | `routes/console.py` handlers exposed through trusted `titanspan.commands` entry points |
-| Terminal text, tables, prompts, and progress | Implemented | `TerminalOutput` implements `ConsoleOutput` |
+| Terminal text, tables, confirmations, text/secret/choice prompts, and progress | Implemented | Real parser and Foundation integration in `test_commands_support_interactive_text_secret_and_choice_prompts`; Rich adapter and silent delegation tests in `tests/unit/console/test_console.py` |
 | Process status and error reporting | Implemented | Exit-code, failure, and cleanup tests |
 | Keyboard interrupt handling | Implemented at the CLI boundary | `test_keyboard_interrupt_reports_shell_status_and_cleans_application`; Click returns status 130 |
 | Async programmatic execution | Implemented | Active app reuse, standalone lifecycle, input checks, and cancellation tests |
@@ -57,6 +57,7 @@ application composition and resource cleanup.
 | `execute_async(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a registered command from Python; silent calls suppress output and retain status |
 | `execute_sync(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a nested command from a synchronous handler in the current Application |
 | `output` | Return the configured `ConsoleOutput` implementation |
+| `ConsoleOutput.ask()`, `secret()`, `choice()` | Read text, hidden input, and a validated configured choice |
 | `command_names` | Return registered command paths in sorted order |
 | `Argument(...)`, `Option(...)` | Mark typed parameters as CLI values |
 | `TerminalOutput` | Implement text, table, prompt, and progress output |
@@ -79,8 +80,8 @@ discovers trusted `titanspan.providers` entry points through Foundation.
 a synchronous handler's AnyIO worker thread to the same runtime; it does not
 create a nested event loop. Async handlers should await `execute_async()`.
 Passing `silent=True` suppresses `ConsoleOutput` messages, errors, tables,
-and progress while preserving the command status. Confirmation prompts remain
-interactive so silent calls do not guess an answer.
+and progress while preserving the command status. Confirmation, text, secret,
+and choice prompts remain interactive so silent calls do not guess answers.
 Without an active context, `execute_async()`
 creates and closes one Application through the same factory.
 

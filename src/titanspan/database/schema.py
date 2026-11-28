@@ -1606,6 +1606,15 @@ class Blueprint:
             schema=self._schema,
         ) as batch:
             self._apply_alter_batch(batch)
+        for name, column_names, unique in self._indexes:
+            index_name = name or _index_name(self._table_name, column_names)
+            operations.create_index(
+                index_name,
+                self._table_name,
+                list(column_names),
+                unique=unique,
+                schema=self._schema,
+            )
         self._apply_table_comment(operations)
 
     def _apply_alter_batch(self, operations: BatchOperations) -> None:
@@ -1645,13 +1654,6 @@ class Blueprint:
             )
         for column_name in self._drop_columns:
             operations.drop_column(column_name)
-        for name, column_names, unique in self._indexes:
-            index_name = name or _index_name(self._table_name, column_names)
-            operations.create_index(
-                index_name,
-                list(column_names),
-                unique=unique,
-            )
 
     def _apply_table_comment(self, operations: Operations) -> None:
         """Apply comment changes through Alembic's dialect-aware API.

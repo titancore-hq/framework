@@ -20,6 +20,7 @@ from titanspan.database import (
     DatabaseManager,
     DatabaseMigrationError,
     DatabaseServiceProvider,
+    DatabaseTransactionError,
     MigrationManager,
     Schema,
 )
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 _EXPECTED_MIGRATION_HEAD_COUNT = 2
 _EXPECTED_VERSION_ROW_COUNT = 2
+_MISSING_MIGRATION_NOTE_ID = 997
 _UP_BODY = '''    def up(self) -> None:
         """Apply this revision's schema changes."""
         with Schema.create("notes") as table:
@@ -47,9 +49,14 @@ _UP_BODY = '''    def up(self) -> None:
                 type_=String(512),
                 nullable=True,
             )
+        with Schema.create("note_links") as table:
+            table.id()
+            table.foreign_id("note_id").references("notes")
 '''
 _DOWN_BODY = '''    def down(self) -> None:
         """Reverse this revision's schema changes."""
+        with Schema.drop_if_exists("note_links"):
+            pass
         with Schema.drop_if_exists("notes"):
             pass
 '''
@@ -132,8 +139,18 @@ async def test_generated_native_migration_upgrades_and_rolls_back(
         await manager.upgrade_async()
 
         assert await Schema.has_table_async("notes")
+        assert await Schema.has_table_async("note_links")
+        assert await DB.scalar_async("PRAGMA foreign_keys") == 1
         await DB.table("notes").insert_async({"title": None})
+        note_id = await DB.table("notes").value_async("id")
+        assert isinstance(note_id, int)
+        await DB.table("note_links").insert_async({"note_id": note_id})
+        with pytest.raises(DatabaseTransactionError):
+            await DB.table("note_links").insert_async(
+                {"note_id": _MISSING_MIGRATION_NOTE_ID},
+            )
         assert await DB.table("notes").count_async() == 1
+        assert await DB.table("note_links").count_async() == 1
         statuses = await manager.status_async()
         assert len(statuses) == 1
         assert statuses[0].applied
@@ -142,6 +159,7 @@ async def test_generated_native_migration_upgrades_and_rolls_back(
         await manager.rollback_async()
 
         assert not await Schema.has_table_async("notes")
+        assert not await Schema.has_table_async("note_links")
         assert not (await manager.status_async())[0].applied
 
 

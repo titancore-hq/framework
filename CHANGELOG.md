@@ -40,6 +40,8 @@ public release.
   active service.
 - Reject step-based migration rollback when Alembic reports multiple current
   heads, preserving revision state until the graph has one head.
+- Apply SQLite schema alterations through Alembic batch operations, preserving
+  existing rows when the dialect requires a table rebuild.
 - Support direct, nested, and self-referential relationship aggregates,
   including deferred collection loading.
 - Add read-only `latest_of_many()`, `oldest_of_many()`, and `of_many()` model

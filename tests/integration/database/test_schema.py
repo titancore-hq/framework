@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 _SCHEMA_BODY_FAILURE = "schema body failed"
+_EXPECTED_BATCH_ALTER_ROW_COUNT = 2
 
 
 @pytest.fixture
@@ -90,6 +91,41 @@ async def test_async_schema_create_alter_and_inspection(
             {"email": "ada@example.test", "active": True},
         )
         assert await DB.table("users").count_async() == 1
+
+
+async def test_sqlite_batch_alter_preserves_rows_and_updates_column(
+    application: Application,
+) -> None:
+    """Rebuild SQLite tables when altering type and nullability.
+
+    Args:
+        application: Isolated application fixture.
+    """
+    async with application:
+        async with Schema.create("batch_alter_rows") as table:
+            table.id()
+            table.string("label", length=32)
+        await DB.table("batch_alter_rows").insert_async(
+            {"label": "retained"},
+        )
+
+        async with Schema.alter("batch_alter_rows") as table:
+            table.alter_column(
+                "label",
+                existing_type=String(32),
+                type_=String(64),
+                nullable=True,
+            )
+
+        labels = await (
+            DB.table("batch_alter_rows").order_by("id").pluck_async("label")
+        )
+        assert labels == ["retained"]
+        await DB.table("batch_alter_rows").insert_async({"label": None})
+        assert (
+            await DB.table("batch_alter_rows").count_async()
+            == _EXPECTED_BATCH_ALTER_ROW_COUNT
+        )
 
 
 async def test_async_schema_view_and_table_descriptions(

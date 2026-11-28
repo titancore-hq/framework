@@ -40,6 +40,13 @@ _UP_BODY = '''    def up(self) -> None:
         with Schema.create("notes") as table:
             table.id()
             table.string("title")
+        with Schema.alter("notes") as table:
+            table.alter_column(
+                "title",
+                existing_type=String(255),
+                type_=String(512),
+                nullable=True,
+            )
 '''
 _DOWN_BODY = '''    def down(self) -> None:
         """Reverse this revision's schema changes."""
@@ -105,6 +112,7 @@ async def test_generated_native_migration_upgrades_and_rolls_back(
         source = path.read_text(encoding="utf-8")
         source = source.replace(
             "from titanspan.database import Migration, run_migration",
+            "from sqlalchemy import String\n"
             "from titanspan.database import Migration, Schema, run_migration",
         )
         source = source.replace(
@@ -124,6 +132,8 @@ async def test_generated_native_migration_upgrades_and_rolls_back(
         await manager.upgrade_async()
 
         assert await Schema.has_table_async("notes")
+        await DB.table("notes").insert_async({"title": None})
+        assert await DB.table("notes").count_async() == 1
         statuses = await manager.status_async()
         assert len(statuses) == 1
         assert statuses[0].applied

@@ -1285,7 +1285,8 @@ async def create_user_schema() -> None:
 The current schema API creates, alters, and drops tables; defines common
 columns and constraints; and inspects tables, views, columns, indexes, and
 foreign keys through SQLAlchemy. SQLite alterations use Alembic batch
-operations.
+operations. A type or nullability change rebuilds the table when SQLite
+cannot express it directly and copies existing rows into the new structure.
 Use `Blueprint.comment()` when creating or altering a table, and
 `Blueprint.drop_comment()` to remove its comment. Table comments require a
 dialect that advertises comment DDL support; unsupported table comment changes

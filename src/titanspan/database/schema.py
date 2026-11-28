@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, Unpack
 
 from alembic.migration import MigrationContext
-from alembic.operations import Operations
+from alembic.operations import BatchOperations, Operations
 from sqlalchemy import (
     CHAR,
     JSON,
@@ -1599,31 +1599,34 @@ class Blueprint:
         Args:
             operations: Alembic operations bound to the owned SQL connection.
         """
+        # Alembic batch mode rebuilds SQLite tables only when the dialect
+        # cannot express a requested alteration with native DDL.
+        with operations.batch_alter_table(
+            self._table_name,
+            schema=self._schema,
+        ) as batch:
+            self._apply_alter_batch(batch)
+        self._apply_table_comment(operations)
+
+    def _apply_alter_batch(self, operations: BatchOperations) -> None:
+        """Apply table-bound changes through Alembic's batch API.
+
+        Args:
+            operations: Batch operations bound to the selected table.
+        """
         for index_name in self._drop_indexes:
-            operations.drop_index(
-                index_name,
-                table_name=self._table_name,
-                schema=self._schema,
-            )
+            operations.drop_index(index_name)
         for constraint_name, constraint_type in self._drop_constraints:
             operations.drop_constraint(
                 constraint_name,
-                self._table_name,
                 type_=constraint_type,
-                schema=self._schema,
             )
         for definition in self._columns:
-            operations.add_column(
-                self._table_name,
-                definition.build(),
-                schema=self._schema,
-            )
+            operations.add_column(definition.build())
         for old_name, new_name in self._rename_columns:
             operations.alter_column(
-                self._table_name,
                 old_name,
                 new_column_name=new_name,
-                schema=self._schema,
             )
         for alteration in self._alterations:
             if alteration["comment"] is not False:
@@ -1632,7 +1635,6 @@ class Blueprint:
                     _COLUMN_COMMENT_UNSUPPORTED,
                 )
             operations.alter_column(
-                self._table_name,
                 alteration["name"],
                 existing_type=alteration["existing_type"],
                 type_=alteration["type_"],
@@ -1640,24 +1642,16 @@ class Blueprint:
                 server_default=alteration["server_default"],
                 comment=alteration["comment"],
                 existing_comment=alteration["existing_comment"],
-                schema=self._schema,
             )
         for column_name in self._drop_columns:
-            operations.drop_column(
-                self._table_name,
-                column_name,
-                schema=self._schema,
-            )
+            operations.drop_column(column_name)
         for name, column_names, unique in self._indexes:
             index_name = name or _index_name(self._table_name, column_names)
             operations.create_index(
                 index_name,
-                self._table_name,
                 list(column_names),
                 unique=unique,
-                schema=self._schema,
             )
-        self._apply_table_comment(operations)
 
     def _apply_table_comment(self, operations: Operations) -> None:
         """Apply comment changes through Alembic's dialect-aware API.
@@ -1688,13 +1682,13 @@ class Blueprint:
 
     @staticmethod
     def _require_comment_support(
-        operations: Operations,
+        operations: Operations | BatchOperations,
         message: str,
     ) -> None:
         """Require the selected SQLAlchemy dialect to support comments.
 
         Args:
-            operations: Alembic operations bound to the owned SQL connection.
+            operations: Table-bound Alembic operations on the owned connection.
             message: Typed schema error used when comments are unsupported.
 
         Raises:

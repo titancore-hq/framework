@@ -159,9 +159,12 @@ class TyperBridge:
         Returns:
             Exit status, standard output, and standard error.
         """
+        # Rich truncates option names below its minimum useful width. Keep
+        # captured help stable across CI runners and developer terminals.
         result = CliRunner().invoke(
             self._application,
             list(arguments),
+            env={"COLUMNS": "80"},
             input=stdin,
             color=False,
         )

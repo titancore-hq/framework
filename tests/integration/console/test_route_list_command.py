@@ -487,6 +487,74 @@ def test_controller_generator_creates_an_executable_application_route(
     assert active_application_context() is None
 
 
+def test_generated_middleware_imports_and_runs_in_route_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Generate middleware at its convention and use it in a real route.
+
+    The generated class is imported from the emitted source before routing.
+    """
+    (tmp_path / "routes").mkdir()
+    output = _RecordingOutput()
+
+    def make_application(provider: ServiceProvider) -> Application:
+        """Build the generator command with the selected app root.
+
+        Args:
+            provider: Console output provider for this invocation.
+
+        Returns:
+            The unstarted generator application.
+        """
+        return (
+            Application.builder()
+            .with_base_path(tmp_path)
+            .with_service_provider(provider)
+            .build()
+        )
+
+    monkeypatch.setattr(console, "_output", output)
+    monkeypatch.setattr(console, "_application_factory", make_application)
+    result = ConsoleTester(console).invoke(
+        ["make:middleware", "RequestId"],
+    )
+    target = (
+        tmp_path / "app" / "http" / "middleware" / "request_id_middleware.py"
+    )
+    assert result.exit_code == 0
+    assert target.is_file()
+
+    specification = spec_from_file_location(
+        "_generated_request_id_middleware",
+        target,
+    )
+    assert specification is not None
+    assert specification.loader is not None
+    module = module_from_spec(specification)
+    monkeypatch.setitem(sys.modules, specification.name, module)
+    specification.loader.exec_module(module)
+
+    application = Application(base_path=tmp_path)
+
+    async def endpoint() -> dict[str, str]:
+        """Return one marker response through generated middleware.
+
+        Returns:
+            A JSON-compatible success result.
+        """
+        return {"status": "ok"}
+
+    application.router.get("/generated", endpoint).middleware(
+        module.RequestIdMiddleware,
+    )
+    with TestClient(application.asgi) as client:
+        response = client.get("/generated")
+
+    assert response.status_code == _HTTP_OK
+    assert response.json() == {"status": "ok"}
+
+
 @pytest.mark.parametrize(
     ("command", "name", "event_option", "relative_path"),
     [
@@ -494,7 +562,7 @@ def test_controller_generator_creates_an_executable_application_route(
             "make:middleware",
             "RequestId",
             (),
-            "app/middleware/request_id_middleware.py",
+            "app/http/middleware/request_id_middleware.py",
         ),
         (
             "make:provider",

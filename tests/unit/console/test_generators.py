@@ -31,7 +31,7 @@ _GENERATED_ARTIFACTS: tuple[
         "middleware",
         "RequestId",
         None,
-        "app/middleware/request_id_middleware.py",
+        "app/http/middleware/request_id_middleware.py",
         "class RequestIdMiddleware:",
     ),
     (

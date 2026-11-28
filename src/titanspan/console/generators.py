@@ -34,7 +34,7 @@ type ArtifactKind = Literal[
 
 _ARTIFACT_LAYOUT: dict[ArtifactKind, tuple[tuple[str, ...], str, str]] = {
     "controller": (("app", "controllers"), "", "_controller"),
-    "middleware": (("app", "middleware"), "", "_middleware"),
+    "middleware": (("app", "http", "middleware"), "", "_middleware"),
     "provider": (("app", "providers"), "", "_service_provider"),
     "command": (("app", "commands"), "", "_command"),
     "event": (("app", "events"), "", "_event"),

@@ -349,8 +349,10 @@ titanspan make:test documents
 
 Names may use dotted application module paths. Generators create parent
 directories, reject paths outside the root, and never replace existing files.
-The listener generator requires a trusted event class path. Review generated
-files before registering providers, middleware, listeners, or commands.
+`make:middleware` writes HTTP middleware under `app/http/middleware/`, where
+it can be imported and registered with the application Router. The listener
+generator requires a trusted event class path. Review generated files before
+registering providers, middleware, listeners, or commands.
 
 ## Current limits
 

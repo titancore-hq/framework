@@ -4,10 +4,11 @@ Local fixtures keep these assertions deterministic.
 """
 
 from collections.abc import AsyncIterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pytest
 
+from titanspan.http.configuration import ServerConfiguration
 from titanspan.http.exceptions import (
     RequestBodyConsumedError,
     RequestError,
@@ -148,6 +149,7 @@ def _request(
     backend: RequestBackendFake,
     *,
     content_type: str | None = None,
+    configuration: ServerConfiguration | None = None,
 ) -> Request:
     """Create a request wrapper with representative multipart limits.
 
@@ -157,12 +159,13 @@ def _request(
     if content_type is not None:
         headers.append(("content-type", content_type))
         backend.headers = tuple(headers)
+    selected_configuration = (
+        ServerConfiguration() if configuration is None else configuration
+    )
     return Request(
         backend,
         request_id="req-unit-test",
-        max_form_files=4,
-        max_form_fields=16,
-        max_part_size=1024,
+        configuration=selected_configuration,
     )
 
 
@@ -419,6 +422,96 @@ async def test_body_values_override_query_without_losing_false_or_none() -> (
     assert await request.filled("count")
     assert not await request.filled("empty")
     assert backend.body_reads == 1
+
+
+@pytest.mark.anyio
+async def test_request_input_trims_strings_and_converts_empty_values() -> None:
+    """Normalize query and nested JSON values before application access.
+
+    Password fields remain unchanged while empty normalized fields become
+    ``None``.
+    """
+    backend = RequestBackendFake(
+        query_items=(
+            ("search", "  guide  "),
+            ("blank_query", "   "),
+        ),
+        body_content=(
+            b'{"title":"  Guide  ","blank":"  ",'
+            b'"password":"  secret  ","items":[" a ",""],'
+            b'"nul":"\\u0000 value \\u0000"}'
+        ),
+    )
+    request = _request(backend, content_type="application/json")
+
+    assert request.query("search") == "guide"
+    assert request.query("blank_query") is None
+    assert request.query_values("blank_query") == (None,)
+    assert await request.json() == {
+        "title": "Guide",
+        "blank": None,
+        "password": "  secret  ",
+        "items": ["a", None],
+        "nul": "value",
+    }
+    assert await request.all() == {
+        "search": "guide",
+        "blank_query": None,
+        "title": "Guide",
+        "blank": None,
+        "password": "  secret  ",
+        "items": ["a", None],
+        "nul": "value",
+    }
+
+
+@pytest.mark.anyio
+async def test_request_input_normalization_is_configurable() -> None:
+    """Allow applications to disable trimming and null conversion separately.
+
+    The options belong to one Request instance rather than process-global state.
+    """
+    backend = RequestBackendFake(
+        body_content=b'{"title":"  Guide  ","blank":""}',
+    )
+    request = _request(
+        backend,
+        content_type="application/json",
+        configuration=replace(
+            ServerConfiguration(),
+            trim_strings=False,
+            convert_empty_strings_to_null=False,
+            trim_exceptions=(),
+        ),
+    )
+
+    assert await request.json() == {"title": "  Guide  ", "blank": ""}
+
+
+@pytest.mark.anyio
+async def test_request_input_normalization_matches_nested_exceptions() -> None:
+    """Honor wildcard paths without trimming sibling input fields.
+
+    Matching affects trimming, while empty-string conversion remains active.
+    """
+    backend = RequestBackendFake(
+        body_content=(
+            b'{"profile":{"token":"  secret  ","name":"  Ada  "},"empty":""}'
+        ),
+    )
+    request = _request(
+        backend,
+        content_type="application/json",
+        configuration=replace(
+            ServerConfiguration(),
+            trim_exceptions=("profile.token",),
+        ),
+    )
+
+    assert await request.json() == {
+        "profile": {"token": "  secret  ", "name": "Ada"},
+        "empty": None,
+    }
 
 
 @pytest.mark.anyio

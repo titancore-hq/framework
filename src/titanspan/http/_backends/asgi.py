@@ -507,9 +507,7 @@ def _request_from_bounded_receive(
     return Request(
         cast("RequestBackend", backend),
         request_id=request_id,
-        max_form_files=configuration.max_form_files,
-        max_form_fields=configuration.max_form_fields,
-        max_part_size=configuration.max_part_size,
+        configuration=configuration,
     )
 
 

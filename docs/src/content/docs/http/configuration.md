@@ -18,6 +18,13 @@ application = Application(
                 "max_form_files": 100,
                 "max_form_fields": 1000,
                 "max_part_size": 1_048_576,
+                "trim_strings": True,
+                "convert_empty_strings_to_null": True,
+                "trim_exceptions": [
+                    "current_password",
+                    "password",
+                    "password_confirmation",
+                ],
             },
             "client": {
                 "timeout": 30.0,
@@ -39,6 +46,13 @@ Limits must be positive integers. Timeouts must be positive finite numbers;
 booleans are not accepted as numbers. `max_keepalive_connections` cannot be
 greater than `max_connections`. Validation errors name the configuration
 path but do not include configured values.
+
+Parsed query, JSON, urlencoded form, and multipart fields trim surrounding
+whitespace and convert empty strings to `None` by default. Configure these
+behaviors independently with `trim_strings` and
+`convert_empty_strings_to_null`. `trim_exceptions` accepts dotted input paths
+and `*` wildcards; the password fields above are not trimmed. Upload objects,
+raw body bytes, and body streams are unchanged.
 
 Precedence is framework defaults, canonical application configuration,
 explicit `Application` configuration values, then immutable per-request

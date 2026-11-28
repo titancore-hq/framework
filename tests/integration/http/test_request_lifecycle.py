@@ -105,6 +105,96 @@ def test_request_exposes_route_metadata_from_native_dispatch() -> None:
     }
 
 
+def test_native_request_normalizes_json_and_form_input() -> None:
+    """Normalize strings before native route handlers inspect request data.
+
+    Query, nested JSON, urlencoded, and multipart values share one policy.
+    """
+    application = Application(config={"app": {"name": "normalization"}})
+
+    async def endpoint(request: HttpRequest) -> dict[str, object]:
+        """Return normalized values and report whether a file was retained.
+
+        Upload objects remain request-owned and are not transformed.
+        """
+        values = dict(await request.all())
+        values.pop("upload", None)
+        return {
+            "values": values,
+            "file": await request.file("upload") is not None,
+        }
+
+    application.router.post("/normalize", endpoint)
+
+    with TestClient(application.asgi) as client:
+        json_result = client.post(
+            "/normalize?search=%20guide%20&blank_query=%20%20",
+            json={
+                "title": "  Guide  ",
+                "blank": "  ",
+                "password": "  secret  ",
+                "items": [" one ", ""],
+            },
+        )
+        form_result = client.post(
+            "/normalize",
+            data={"title": "  Form  ", "blank": ""},
+            files={"upload": ("guide.txt", b"guide", "text/plain")},
+        )
+
+    assert json_result.status_code == HTTPStatus.OK
+    assert json_result.json() == {
+        "values": {
+            "search": "guide",
+            "blank_query": None,
+            "title": "Guide",
+            "blank": None,
+            "password": "  secret  ",
+            "items": ["one", None],
+        },
+        "file": False,
+    }
+    assert form_result.status_code == HTTPStatus.OK
+    assert form_result.json() == {
+        "values": {"title": "Form", "blank": None},
+        "file": True,
+    }
+
+
+def test_application_configuration_disables_input_normalization() -> None:
+    """Apply normalization policy from the canonical HTTP configuration.
+
+    One application's input options do not rely on process-global middleware.
+    """
+    application = Application(
+        config={
+            "http": {
+                "server": {
+                    "trim_strings": False,
+                    "convert_empty_strings_to_null": False,
+                },
+            },
+        },
+    )
+
+    async def endpoint(request: HttpRequest) -> dict[str, object]:
+        """Return parsed values after the selected application policy.
+
+        The request stays inside the application-owned request scope.
+        """
+        return dict(await request.all())
+
+    application.router.post("/normalization-policy", endpoint)
+    with TestClient(application.asgi) as client:
+        response = client.post(
+            "/normalization-policy",
+            json={"title": "  Guide  ", "blank": ""},
+        )
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json() == {"title": "  Guide  ", "blank": ""}
+
+
 def test_request_scope_remains_active_until_stream_finishes() -> None:
     """Keep request context available after the endpoint returned.
 

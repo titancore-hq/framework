@@ -16,6 +16,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Incoming metadata and typed input | `HttpRequest`, `Request` | `tests/unit/http/test_request.py` |
 | Application schema validation of request input | `Validation.validate_request` | `tests/integration/validation/test_validation_application.py` |
 | Bounded body and multipart parsing | `ServerConfiguration`, `Request` | Request unit and ASGI tests |
+| Query, JSON, and form input trimming and empty-string conversion | `ServerConfiguration`, `Request` | `tests/unit/http/test_request.py`; `tests/integration/http/test_request_lifecycle.py` exercises JSON, urlencoded, multipart, and application overrides |
 | Request-owned upload lifecycle | `UploadedFile` | `tests/unit/http/test_uploaded_file.py` |
 | Route metadata and request/correlation identifiers | `Request` | Request and dispatch integration tests |
 | Native response construction, bodyless status and HEAD semantics | `ResponseFactory`, response classes | `tests/unit/http/test_response.py`, `tests/integration/http/test_asgi_backend.py` |
@@ -50,9 +51,11 @@ and alias configuration remains outstanding.
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through
 `ApplicationBuilder.with_asgi_middleware()`. HTTP does not implement
-trusted-proxy handling, string trimming, empty-string conversion,
-maintenance-mode responses, or general security headers. Do not enable
-forwarded headers without an explicit trusted proxy boundary.
+trusted-proxy handling, maintenance-mode responses, or general security
+headers. Parsed request input defaults to trimming and empty-string
+conversion through the application-scoped `ServerConfiguration`; raw request
+bytes remain unchanged. Do not enable forwarded headers without an explicit
+trusted proxy boundary.
 
 Authentication, authorization, sessions, encrypted cookies, CSRF, signed
 URLs, and rate limiting require their owning application components and

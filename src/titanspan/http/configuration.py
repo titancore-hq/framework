@@ -6,8 +6,9 @@ the request boundary and pooled outgoing clients.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from titanspan.http.exceptions import HttpConfigurationError
 
@@ -15,6 +16,11 @@ if TYPE_CHECKING:
     from titanspan.contracts.config import ConfigReader
 
 _DEFAULT_BODY_LIMIT = 10 * 1024 * 1024
+_DEFAULT_TRIM_EXCEPTIONS = (
+    "current_password",
+    "password",
+    "password_confirmation",
+)
 _KEEPALIVE_EXCEEDS_CONNECTIONS_ERROR = (
     "[http.client.max_keepalive_connections] cannot exceed "
     "[http.client.max_connections]."
@@ -30,12 +36,18 @@ class ServerConfiguration:
         max_form_files: Maximum uploaded files accepted in one form.
         max_form_fields: Maximum non-file form fields accepted.
         max_part_size: Maximum size of a non-file multipart part.
+        trim_strings: Whether parsed request strings are trimmed.
+        convert_empty_strings_to_null: Whether empty strings become ``None``.
+        trim_exceptions: Input paths whose string values are not trimmed.
     """
 
     max_body_size: int = _DEFAULT_BODY_LIMIT
     max_form_files: int = 100
     max_form_fields: int = 1000
     max_part_size: int = 1024 * 1024
+    trim_strings: bool = True
+    convert_empty_strings_to_null: bool = True
+    trim_exceptions: tuple[str, ...] = _DEFAULT_TRIM_EXCEPTIONS
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +120,24 @@ class HttpConfiguration:
             max_part_size=_positive_int(
                 repository.get("http.server.max_part_size", 1024 * 1024),
                 "http.server.max_part_size",
+            ),
+            trim_strings=_boolean(
+                repository.get("http.server.trim_strings", True),
+                "http.server.trim_strings",
+            ),
+            convert_empty_strings_to_null=_boolean(
+                repository.get(
+                    "http.server.convert_empty_strings_to_null",
+                    True,
+                ),
+                "http.server.convert_empty_strings_to_null",
+            ),
+            trim_exceptions=_string_sequence(
+                repository.get(
+                    "http.server.trim_exceptions",
+                    _DEFAULT_TRIM_EXCEPTIONS,
+                ),
+                "http.server.trim_exceptions",
             ),
         )
         client = ClientConfiguration(
@@ -215,6 +245,32 @@ def _boolean(value: object, key: str) -> bool:
         message = f"[{key}] must be a boolean."
         raise HttpConfigurationError(message)
     return value
+
+
+def _string_sequence(value: object, key: str) -> tuple[str, ...]:
+    """Validate non-empty string patterns from one configuration value.
+
+    Args:
+        value: Candidate sequence read from configuration.
+        key: Safe configuration path used in the error message.
+
+    Returns:
+        An immutable tuple of patterns.
+
+    Raises:
+        HttpConfigurationError: If any item is empty or not a string.
+    """
+    if isinstance(value, str) or not isinstance(value, Sequence):
+        message = f"[{key}] must be a sequence of non-empty strings."
+        raise HttpConfigurationError(message)
+    items = cast("Sequence[object]", value)
+    values: list[str] = []
+    for item in items:
+        if not isinstance(item, str) or not item:
+            message = f"[{key}] must be a sequence of non-empty strings."
+            raise HttpConfigurationError(message)
+        values.append(item)
+    return tuple(values)
 
 
 def _string(value: object, key: str) -> str:

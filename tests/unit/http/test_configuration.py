@@ -41,7 +41,12 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
     repository = Repository(
         {
             "http": {
-                "server": {"max_body_size": _BODY_LIMIT},
+                "server": {
+                    "max_body_size": _BODY_LIMIT,
+                    "trim_strings": False,
+                    "convert_empty_strings_to_null": False,
+                    "trim_exceptions": ["token", "profile.*"],
+                },
                 "client": {
                     "timeout": _TIMEOUT_SECONDS,
                     "max_connections": _CONNECTION_LIMIT,
@@ -57,6 +62,9 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
     configuration = HttpConfiguration.from_repository(repository)
 
     assert configuration.server.max_body_size == _BODY_LIMIT
+    assert not configuration.server.trim_strings
+    assert not configuration.server.convert_empty_strings_to_null
+    assert configuration.server.trim_exceptions == ("token", "profile.*")
     assert configuration.client.timeout == _TIMEOUT_SECONDS
     assert configuration.client.max_connections == _CONNECTION_LIMIT
     assert configuration.client.max_keepalive_connections == _KEEPALIVE_LIMIT
@@ -70,6 +78,9 @@ def test_configuration_reads_values_from_canonical_repository() -> None:
     [
         ("http.server.max_body_size", True),
         ("http.server.max_form_fields", 0),
+        ("http.server.trim_strings", 1),
+        ("http.server.convert_empty_strings_to_null", "yes"),
+        ("http.server.trim_exceptions", ["password", None]),
         ("http.client.timeout", "secret-timeout"),
         ("http.client.verify_tls", 1),
         ("http.client.base_url", None),

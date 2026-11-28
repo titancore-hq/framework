@@ -96,7 +96,7 @@ class HttpRequest(Protocol):
         """
         ...
 
-    def query_values(self, key: str) -> tuple[str, ...]:
+    def query_values(self, key: str) -> tuple[object, ...]:
         """Return all values for a repeated query parameter in order.
 
         Callers rely on native contracts, not concrete backend types.

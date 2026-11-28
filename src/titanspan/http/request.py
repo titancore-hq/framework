@@ -7,12 +7,14 @@ import math
 import re
 from collections.abc import AsyncIterator, Mapping, Sequence
 from enum import Enum, auto
+from fnmatch import fnmatchcase
 from types import MappingProxyType
 from typing import Protocol, TypeVar, cast, runtime_checkable
 
 from pydantic import TypeAdapter, ValidationError
 
 from titanspan.contracts.http import HttpRequest, JsonValue
+from titanspan.http.configuration import ServerConfiguration
 from titanspan.http.exceptions import (
     RequestBodyConsumedError,
     RequestError,
@@ -44,6 +46,7 @@ _REQUEST_LIFECYCLE_ENDED_ERROR = "The request lifecycle has already ended."
 _EMPTY_ATTRIBUTE_NAME_ERROR = "Request attribute names cannot be empty."
 _INVALID_ROUTE_PARAMETERS_ERROR = "Matched route parameters are malformed."
 _MAX_CORRELATION_ID_LENGTH = 128
+_TRIM_CHARACTERS = " \n\r\t\v\x00"
 _MEDIA_TYPE_TOKEN = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
 _ACCEPT_QUALITY = re.compile(r"^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$")
 _ROUTE_ATTRIBUTE = "titanspan.route"
@@ -236,24 +239,18 @@ class Request(HttpRequest):
         backend: RequestBackend,
         *,
         request_id: str,
-        max_form_files: int,
-        max_form_fields: int,
-        max_part_size: int,
+        configuration: ServerConfiguration,
     ) -> None:
         """Wrap an ASGI request adapter created by Foundation middleware.
 
         Args:
             backend: Private adapter around the active ASGI request.
             request_id: Bounded correlation identifier assigned by middleware.
-            max_form_files: Maximum multipart files accepted by the parser.
-            max_form_fields: Maximum non-file form fields accepted.
-            max_part_size: Maximum non-file multipart part size.
+            configuration: Validated parsing and input normalization policy.
         """
         self._backend = backend
         self._request_id = request_id
-        self._max_form_files = max_form_files
-        self._max_form_fields = max_form_fields
-        self._max_part_size = max_part_size
+        self._configuration = configuration
         self._cached_body: bytes | None = None
         self._cached_json: JsonValue | _Missing = _MISSING
         self._cached_form: Mapping[str, object] | None = None
@@ -459,21 +456,23 @@ class Request(HttpRequest):
         Returns:
             The last matching query value or the supplied default.
         """
-        data = dict(self._backend.query_items)
+        data = self._query_data()
         value = Arr.get(data, key, _MISSING)
         return default if value is _MISSING else value
 
-    def query_values(self, key: str) -> tuple[str, ...]:
+    def query_values(self, key: str) -> tuple[object, ...]:
         """Return every query value for a repeated parameter.
 
         Args:
             key: Query parameter name.
 
         Returns:
-            Values in their original request order.
+            Normalized values in their original request order.
         """
         return tuple(
-            value for name, value in self._backend.query_items if name == key
+            self._normalize_input_value(value, key)
+            for name, value in self._backend.query_items
+            if name == key
         )
 
     def attribute(self, key: str, default: object = None) -> object:
@@ -782,7 +781,7 @@ class Request(HttpRequest):
         Returns:
             A new shallow mapping of merged request input.
         """
-        values: dict[str, object] = dict(self._backend.query_items)
+        values = self._query_data()
         body = await self._body_values()
         values.update(body)
         return values
@@ -860,8 +859,11 @@ class Request(HttpRequest):
             parsed = None if not body else _JSON_ADAPTER.validate_json(body)
         except (ValidationError, ValueError) as error:
             raise RequestInputError(_INVALID_JSON_BODY_ERROR) from error
-        self._cached_json = parsed
-        return parsed
+        normalized = _JSON_ADAPTER.validate_python(
+            self._normalize_input_value(parsed, ""),
+        )
+        self._cached_json = normalized
+        return normalized
 
     async def form(self) -> Mapping[str, object]:
         """Parse form fields and uploads with explicit parser limits.
@@ -878,15 +880,19 @@ class Request(HttpRequest):
         if self._cached_form is None:
             try:
                 values = await self._backend.form(
-                    max_files=self._max_form_files,
-                    max_fields=self._max_form_fields,
-                    max_part_size=self._max_part_size,
+                    max_files=self._configuration.max_form_files,
+                    max_fields=self._configuration.max_form_fields,
+                    max_part_size=self._configuration.max_part_size,
                 )
             except RequestError:
                 raise
             except Exception as error:
                 raise RequestInputError(_INVALID_FORM_ERROR) from error
-            self._cached_form = MappingProxyType(dict(values))
+            normalized = {
+                key: self._normalize_input_value(value, key)
+                for key, value in values.items()
+            }
+            self._cached_form = MappingProxyType(normalized)
         return self._cached_form
 
     async def file(self, key: str) -> UploadedFile | None:
@@ -914,9 +920,9 @@ class Request(HttpRequest):
             value
             for value in await self._backend.form_values(
                 key,
-                max_files=self._max_form_files,
-                max_fields=self._max_form_fields,
-                max_part_size=self._max_part_size,
+                max_files=self._configuration.max_form_files,
+                max_fields=self._configuration.max_form_fields,
+                max_part_size=self._configuration.max_part_size,
             )
             if isinstance(value, UploadedFile)
         )
@@ -986,9 +992,61 @@ class Request(HttpRequest):
         Returns:
             The selected value or the private missing sentinel.
         """
-        values: dict[str, object] = dict(self._backend.query_items)
+        values = self._query_data()
         values.update(await self._body_values())
         return Arr.get(values, key, _MISSING)
+
+    def _query_data(self) -> dict[str, object]:
+        """Return normalized query values while preserving last-value rules.
+
+        Returns:
+            The request query mapping used by native input accessors.
+        """
+        values: dict[str, object] = {}
+        for key, value in self._backend.query_items:
+            values[key] = self._normalize_input_value(value, key)
+        return values
+
+    def _normalize_input_value(self, value: object, key: str) -> object:
+        """Transform nested string values without mutating parser-owned data.
+
+        Args:
+            value: Parsed query, JSON, or form value.
+            key: Dotted path used for trim-exception matching.
+
+        Returns:
+            A recursively normalized value preserving uploads and non-strings.
+        """
+        if isinstance(value, Mapping):
+            candidate = cast("Mapping[str, object]", value)
+            return {
+                name: self._normalize_input_value(
+                    item,
+                    name if not key else f"{key}.{name}",
+                )
+                for name, item in candidate.items()
+            }
+        if isinstance(value, list):
+            items = cast("list[object]", value)
+            return [
+                self._normalize_input_value(item, f"{key}.{index}")
+                for index, item in enumerate(items)
+            ]
+        if not isinstance(value, str):
+            return value
+
+        normalized = value
+        if self._configuration.trim_strings and not any(
+            fnmatchcase(key, pattern)
+            for pattern in self._configuration.trim_exceptions
+        ):
+            normalized = normalized.strip(_TRIM_CHARACTERS)
+        if (
+            self._configuration.convert_empty_strings_to_null
+            and normalized == ""
+        ):
+            return None
+        return normalized
 
     def _ensure_open(self) -> None:
         """Reject body access after the owning ASGI scope closes.
@@ -1001,9 +1059,7 @@ class Request(HttpRequest):
 
     _backend: RequestBackend
     _request_id: str
-    _max_form_files: int
-    _max_form_fields: int
-    _max_part_size: int
+    _configuration: ServerConfiguration
     _cached_body: bytes | None
     _cached_json: JsonValue | _Missing
     _cached_form: Mapping[str, object] | None

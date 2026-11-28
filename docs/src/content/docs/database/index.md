@@ -1326,6 +1326,9 @@ requires a supported PostgreSQL or MySQL migration lock; SQLite does not
 provide this cross-process guarantee. PostgreSQL locking has real-server
 coverage. MySQL and MariaDB locking has orchestration tests but no live-server
 integration test.
+`MigrationManager.status()` marks each applied Alembic head. Step-based
+rollback requires one current head and rejects ambiguous multi-head state
+before it changes the version table.
 
 Schema-dump commands and `db:monitor` are not implemented. `make:model`
 generates an importable model with the framework's conventional table name.

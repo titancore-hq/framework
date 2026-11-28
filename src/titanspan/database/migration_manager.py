@@ -38,6 +38,9 @@ _INVALID_CLASS_CHARS = re.compile(r"[^A-Za-z0-9]+")
 _MIGRATION_LOCK_NAMESPACE = 1_414_083_649
 _MIGRATION_LOCK_OBJECT = 1_296_641_874
 _MIGRATION_LOCK_TIMEOUT_SECONDS = 30
+_MULTIPLE_HEADS_ROLLBACK_ERROR = (
+    "Step-based rollback requires a single current migration head."
+)
 _Result = TypeVar("_Result")
 
 _ENVIRONMENT = '''"""Run Alembic revisions on a Titanspan-owned connection."""
@@ -253,7 +256,8 @@ class MigrationManager:
             isolated: Require database-supported cross-process coordination.
 
         Raises:
-            DatabaseMigrationError: If the step count is not positive.
+            DatabaseMigrationError: If steps are invalid or rollback is
+                ambiguous with multiple current heads.
         """
         if steps < 1:
             message = "Migration rollback steps must be positive."
@@ -261,7 +265,7 @@ class MigrationManager:
         target = f"-{steps}"
         self._execute_sync(
             connection,
-            lambda config: command.downgrade(config, target),
+            lambda config: self._rollback_steps(config, target),
             isolated=isolated,
         )
 
@@ -280,7 +284,8 @@ class MigrationManager:
             isolated: Require database-supported cross-process coordination.
 
         Raises:
-            DatabaseMigrationError: If the step count is not positive.
+            DatabaseMigrationError: If steps are invalid or rollback is
+                ambiguous with multiple current heads.
         """
         if steps < 1:
             message = "Migration rollback steps must be positive."
@@ -288,7 +293,7 @@ class MigrationManager:
         target = f"-{steps}"
         await self._execute_async(
             connection,
-            lambda config: command.downgrade(config, target),
+            lambda config: self._rollback_steps(config, target),
             isolated=isolated,
         )
 
@@ -503,6 +508,27 @@ class MigrationManager:
             )
             for script in scripts.walk_revisions()
         )
+
+    @staticmethod
+    def _rollback_steps(config: Config, target: str) -> None:
+        """Reject ambiguous rollback before Alembic changes revision state.
+
+        Args:
+            config: Alembic config bound to the active Database connection.
+            target: Negative Alembic revision step count.
+
+        Raises:
+            DatabaseMigrationError: If several migration heads are applied.
+        """
+        connection = config.attributes["connection"]
+        current_heads = MigrationContext.configure(
+            connection,
+        ).get_current_heads()
+        if len(current_heads) > 1:
+            raise DatabaseMigrationError(
+                _MULTIPLE_HEADS_ROLLBACK_ERROR,
+            )
+        command.downgrade(config, target)
 
     def _create_revision(
         self,

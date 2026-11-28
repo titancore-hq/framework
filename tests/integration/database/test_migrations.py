@@ -5,6 +5,7 @@ The tests cover generated revisions and migration round trips.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, cast
 
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+_EXPECTED_MIGRATION_HEAD_COUNT = 2
+_EXPECTED_VERSION_ROW_COUNT = 2
 _UP_BODY = '''    def up(self) -> None:
         """Apply this revision's schema changes."""
         with Schema.create("notes") as table:
@@ -302,3 +305,55 @@ async def test_autogeneration_uses_native_model_metadata(
         await manager.upgrade_async()
 
         assert await Schema.has_table_async("migration_autogen_records")
+
+
+async def test_multiple_migration_heads_reject_ambiguous_rollback(
+    application: Application,
+) -> None:
+    """Report both applied heads and preserve them after rejected rollback.
+
+    Args:
+        application: Isolated SQLite Database application fixture.
+    """
+    async with application:
+        manager = await application.container.make_async(MigrationManager)
+        first_path = manager.create_revision("first migration branch")
+        second_path = manager.create_revision("second migration branch")
+        second_source, replacements = re.subn(
+            r"(?m)^down_revision\b.*$",
+            "down_revision = None",
+            second_path.read_text(encoding="utf-8"),
+        )
+        assert first_path.exists()
+        assert replacements == 1
+        second_path.write_text(second_source, encoding="utf-8")
+
+        await manager.upgrade_async()
+
+        statuses = await manager.status_async()
+        current_heads = {
+            status.revision for status in statuses if status.current_head
+        }
+        assert len(current_heads) == _EXPECTED_MIGRATION_HEAD_COUNT
+        assert all(status.applied for status in statuses)
+        assert await DB.table("alembic_version").count_async() == (
+            _EXPECTED_VERSION_ROW_COUNT
+        )
+
+        with pytest.raises(
+            DatabaseMigrationError,
+            match="requires a single current migration head",
+        ):
+            await manager.rollback_async()
+        with pytest.raises(
+            DatabaseMigrationError,
+            match="requires a single current migration head",
+        ):
+            await anyio.to_thread.run_sync(manager.rollback)
+
+        remaining_heads = {
+            status.revision
+            for status in await manager.status_async()
+            if status.current_head
+        }
+        assert remaining_heads == current_heads

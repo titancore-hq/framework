@@ -36,6 +36,8 @@ public release.
   Console command.
 - Add sync and async Database test transactions that roll back through the
   active service.
+- Reject step-based migration rollback when Alembic reports multiple current
+  heads, preserving revision state until the graph has one head.
 - Support direct, nested, and self-referential relationship aggregates,
   including deferred collection loading.
 - Add read-only `latest_of_many()`, `oldest_of_many()`, and `of_many()` model

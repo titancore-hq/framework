@@ -7,11 +7,12 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.middleware import Middleware
 
 from titanspan.contracts.container import ServiceRegistry
 from titanspan.contracts.foundation import ServiceProvider
 from titanspan.contracts.http import HttpRequest, HttpResponse, RequestHandler
-from titanspan.foundation import Application
+from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.http import (
     CorsMiddleware,
     HttpsRedirectMiddleware,
@@ -238,15 +239,22 @@ def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:
 
     These ASGI middleware adapters delegate protocol behavior to Starlette.
     """
-    application = Application(config={"app": {"name": "HTTP security"}})
-    application.asgi.add_middleware(
-        CorsMiddleware,
-        allow_origins=["https://client.test"],
-        allow_methods=["GET"],
-    )
-    application.asgi.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=["testserver"],
+    application = (
+        ApplicationBuilder(Application)
+        .with_asgi_middleware(
+            Middleware(
+                CorsMiddleware,
+                allow_origins=["https://client.test"],
+                allow_methods=["GET"],
+            ),
+        )
+        .with_asgi_middleware(
+            Middleware(
+                TrustedHostMiddleware,
+                allowed_hosts=["testserver"],
+            ),
+        )
+        .build()
     )
 
     async def endpoint() -> Response:
@@ -256,7 +264,7 @@ def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:
         """
         return Response("ok")
 
-    application.asgi.add_api_route("/security", endpoint, methods=["GET"])
+    application.router.get("/security", endpoint)
     with TestClient(application.asgi) as client:
         preflight = client.options(
             "/security",
@@ -282,8 +290,11 @@ def test_https_redirect_middleware_uses_secure_scheme() -> None:
 
     The ASGI route remains reachable after the client uses HTTPS.
     """
-    application = Application(config={"app": {"name": "HTTPS redirect"}})
-    application.asgi.add_middleware(HttpsRedirectMiddleware)
+    application = (
+        ApplicationBuilder(Application)
+        .with_asgi_middleware(Middleware(HttpsRedirectMiddleware))
+        .build()
+    )
 
     async def endpoint() -> Response:
         """Return a response that should not run over plain HTTP.
@@ -292,7 +303,7 @@ def test_https_redirect_middleware_uses_secure_scheme() -> None:
         """
         return Response("secure")
 
-    application.asgi.add_api_route("/secure", endpoint, methods=["GET"])
+    application.router.get("/secure", endpoint)
     with TestClient(application.asgi) as client:
         result = client.get("/secure", follow_redirects=False)
 

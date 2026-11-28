@@ -10,6 +10,8 @@ from importlib.metadata import EntryPoint, entry_points
 from inspect import isclass
 from typing import TYPE_CHECKING, Self, cast
 
+from starlette.middleware import Middleware
+
 from titanspan.contracts.foundation import ServiceProvider
 from titanspan.foundation.exceptions import ProviderDiscoveryError
 
@@ -52,6 +54,7 @@ class ApplicationBuilder:
         self._providers: list[ServiceProvider] = []
         self._external_providers: list[object] = []
         self._middleware: list[type[HttpMiddleware]] = []
+        self._asgi_middleware: list[Middleware] = []
         self._logging: LoggingConfiguration | Mapping[str, object] | None = None
         self._logging_customizers: dict[str, LogCustomizer[Logger]] = {}
         self._startup_callbacks: list[ApplicationLifecycleCallback] = []
@@ -169,6 +172,27 @@ class ApplicationBuilder:
             This builder for chained configuration.
         """
         self._middleware.extend(middleware)
+        return self
+
+    def with_asgi_middleware(self, middleware: Middleware) -> Self:
+        """Register ASGI middleware through Starlette's public descriptor.
+
+        Middleware is applied in registration order, outermost first. Starlette
+        owns construction and request handling for these backend components.
+
+        Args:
+            middleware: Starlette middleware class and constructor options.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._asgi_middleware.append(
+            Middleware(
+                middleware.cls,
+                *middleware.args,
+                **middleware.kwargs,
+            ),
+        )
         return self
 
     def prepend_http_middleware(
@@ -311,7 +335,7 @@ class ApplicationBuilder:
         Returns:
             A fully configured, not-yet-started application.
         """
-        return self._application_type(
+        application = self._application_type(
             base_path=self._base_path,
             config=self._config,
             settings=self._settings,
@@ -324,6 +348,13 @@ class ApplicationBuilder:
             shutdown_callbacks=tuple(self._shutdown_callbacks),
             exception_handlers=self._exception_handlers,
         )
+        for middleware in reversed(self._asgi_middleware):
+            application.asgi.add_middleware(
+                middleware.cls,
+                *middleware.args,
+                **middleware.kwargs,
+            )
+        return application
 
     _application_type: type[Application]
     _base_path: str | Path | None
@@ -332,6 +363,7 @@ class ApplicationBuilder:
     _providers: list[ServiceProvider]
     _external_providers: list[object]
     _middleware: list[type[HttpMiddleware]]
+    _asgi_middleware: list[Middleware]
     _logging: LoggingConfiguration | Mapping[str, object] | None
     _logging_customizers: dict[str, LogCustomizer[Logger]]
     _startup_callbacks: list[ApplicationLifecycleCallback]

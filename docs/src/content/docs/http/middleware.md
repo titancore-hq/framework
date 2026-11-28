@@ -141,28 +141,41 @@ all parameter tuples. Console `route:list` shows only a parameterized marker.
 `RouteCache` stores the parameter count. Neither output includes the values.
 
 Starlette-backed `CorsMiddleware`, `TrustedHostMiddleware`, and
-`HttpsRedirectMiddleware` are public ASGI middleware. Add them to the ASGI
-application before startup:
+`HttpsRedirectMiddleware` can be registered through the canonical application
+builder. The `Middleware` descriptor is Starlette's public configuration
+boundary:
 
 ```python
+from starlette.middleware import Middleware
+
+from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.http import CorsMiddleware, TrustedHostMiddleware
 
-application.asgi.add_middleware(
-    CorsMiddleware,
-    allow_origins=["https://client.example.test"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Authorization", "Content-Type"],
-)
-application.asgi.add_middleware(
-    TrustedHostMiddleware,
-    allowed_hosts=["app.example.test", "*.app.example.test"],
+application = (
+    ApplicationBuilder(Application)
+    .with_asgi_middleware(
+        Middleware(
+            CorsMiddleware,
+            allow_origins=["https://client.example.test"],
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        ),
+    )
+    .with_asgi_middleware(
+        Middleware(
+            TrustedHostMiddleware,
+            allowed_hosts=["app.example.test", "*.app.example.test"],
+        ),
+    )
+    .build()
 )
 ```
 
-Starlette owns each middleware's ASGI behavior. CORS settings should name the
-origins, methods, and headers the application uses. Trusted hosts reject
-requests with other host values. HTTPS redirection applies to HTTP and
-WebSocket scopes.
+ASGI middleware runs in registration order, outside the native route
+middleware. Starlette owns its construction and request behavior. CORS
+settings should name the origins, methods, and headers the application uses.
+Trusted hosts reject requests with other host values. HTTPS redirection
+applies to HTTP and WebSocket scopes.
 
 The HTTP server configuration also enforces request body, multipart file,
 field, and part-size limits. The Foundation ASGI boundary assigns and returns

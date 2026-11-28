@@ -10,6 +10,7 @@ public release.
 - Bound single-choice retries and return `None` when the attempt limit expires.
 - Configure application-wide middleware with ordered append, prepend, replace, and remove operations.
 - Order route middleware by application-local priority with before and after insertion.
+- Configure Starlette-backed ASGI middleware through ApplicationBuilder.
 - Add opt-in Cache-backed command isolation with custom keys, bounded leases,
   CLI controls, and programmatic sync and async execution options.
 - Preserve the installed framework and component command catalog when a

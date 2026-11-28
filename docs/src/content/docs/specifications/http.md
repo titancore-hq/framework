@@ -24,6 +24,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Streaming and SSE response encoding | `StreamResponse`, `ServerSentEvent` | Response unit and ASGI lifecycle tests |
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
 | Global middleware stack append, prepend, replace, and remove | `ApplicationBuilder` | `test_application_builder_configures_an_isolated_global_stack` exercises real ASGI requests and post-build isolation |
+| Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
@@ -47,11 +48,11 @@ configured classes; other declarations retain their positions. Global group
 and alias configuration remains outstanding.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
-Starlette behavior when an application registers them through its ASGI host.
-They are not yet configured through the canonical application builder. HTTP
-does not implement trusted-proxy handling, string trimming, empty-string
-conversion, maintenance-mode responses, or general security headers. Do not
-enable forwarded headers without an explicit trusted proxy boundary.
+Starlette behavior and can be configured through
+`ApplicationBuilder.with_asgi_middleware()`. HTTP does not implement
+trusted-proxy handling, string trimming, empty-string conversion,
+maintenance-mode responses, or general security headers. Do not enable
+forwarded headers without an explicit trusted proxy boundary.
 
 Authentication, authorization, sessions, encrypted cookies, CSRF, signed
 URLs, and rate limiting require their owning application components and

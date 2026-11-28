@@ -121,6 +121,40 @@ class SecondMiddleware:
     _trace: TraceRecorder
 
 
+class ThirdMiddleware:
+    """Record the outermost position in a builder-configured stack.
+
+    The marker lets the integration test observe bootstrap ordering.
+    """
+
+    def __init__(self, trace: TraceRecorder) -> None:
+        """Retain this application's trace service.
+
+        Args:
+            trace: Application-owned middleware execution trace.
+        """
+        self._trace = trace
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Record entry before passing control to downstream middleware.
+
+        Args:
+            request: Current native request.
+            next_handler: Remaining middleware and endpoint handler.
+
+        Returns:
+            The downstream response.
+        """
+        self._trace.events.append(f"third:{request.path}")
+        return await next_handler(request)
+
+    _trace: TraceRecorder
+
+
 def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
     None
 ):
@@ -155,6 +189,48 @@ def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
         "second:before",
         "second:after",
     ]
+
+
+def test_application_builder_configures_an_isolated_global_stack() -> None:
+    """Apply middleware stack edits before each application is built.
+
+    Existing applications retain their immutable stack after builder edits.
+    """
+    trace = TraceRecorder()
+    builder = Application.builder().with_service_provider(
+        TraceProvider(trace),
+    )
+    builder.with_http_middleware(FirstMiddleware, SecondMiddleware)
+    builder.prepend_http_middleware(ThirdMiddleware)
+    builder.replace_http_middleware(FirstMiddleware, SecondMiddleware)
+    first_application = builder.build()
+    builder.remove_http_middleware(SecondMiddleware)
+    second_application = builder.build()
+
+    async def endpoint() -> Response:
+        """Return a native response through either built application.
+
+        Returns:
+            A short response proving the selected middleware stack ran.
+        """
+        return Response("ok")
+
+    first_application.asgi.add_api_route("/first", endpoint)
+    second_application.asgi.add_api_route("/second", endpoint)
+    with TestClient(first_application.asgi) as client:
+        assert client.get("/first").text == "ok"
+    assert trace.events == [
+        "third:/first",
+        "second:before",
+        "second:before",
+        "second:after",
+        "second:after",
+    ]
+
+    trace.events.clear()
+    with TestClient(second_application.asgi) as client:
+        assert client.get("/second").text == "ok"
+    assert trace.events == ["third:/second"]
 
 
 def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:

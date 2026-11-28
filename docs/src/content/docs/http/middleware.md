@@ -34,6 +34,13 @@ class RequestIdMiddleware:
         return result
 ```
 
+`ApplicationBuilder.with_http_middleware()` appends middleware in outer-to-
+inner order. `prepend_http_middleware()` inserts classes at the front while
+preserving their order. `replace_http_middleware()` and
+`remove_http_middleware()` affect every matching class. Each built
+`Application` receives its own stack snapshot, so later builder changes do not
+mutate an existing application.
+
 The example uses the current native Request implementation's `request_id`
 metadata. Application middleware dependencies resolve from the same request
 scope used by endpoint injection. The outer pure ASGI middleware keeps the

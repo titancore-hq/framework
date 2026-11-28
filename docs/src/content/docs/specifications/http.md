@@ -23,6 +23,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Single and multiple upload access through injected contract | `HttpRequest`, `HttpUploadedFile` | `tests/integration/http/test_contract_capabilities.py` |
 | Streaming and SSE response encoding | `StreamResponse`, `ServerSentEvent` | Response unit and ASGI lifecycle tests |
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
+| Global middleware stack append, prepend, replace, and remove | `ApplicationBuilder` | `test_application_builder_configures_an_isolated_global_stack` exercises real ASGI requests and post-build isolation |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
 | Sync/async pooled outgoing requests | `HttpClient`, `Http` | Loopback client integration tests |
@@ -34,6 +35,25 @@ Filesystem, Concurrency, or Telemetry components.
 | Outbound URL scheme and credential checks | `PendingRequest`, `HttpClient` | Builder and client integration tests |
 | Application-scoped client and request scope | `HttpServiceProvider`, `Application` | HTTP application integration tests |
 | URI redirects | `ResponseFactory.redirect`, `Uri.redirect`, named Routing redirects | Routing URI integration tests use the canonical generator and native response factory |
+
+## Middleware parity status
+
+`ApplicationBuilder` appends, prepends, replaces, and removes global
+middleware classes before building an application. Routing owns route aliases,
+groups, parameters, exclusions, and controller middleware. Global group and
+alias configuration, middleware priority ordering, and priority insertion are
+not implemented yet.
+
+`CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
+Starlette behavior when an application registers them through its ASGI host.
+They are not yet configured through the canonical application builder. HTTP
+does not implement trusted-proxy handling, string trimming, empty-string
+conversion, maintenance-mode responses, or general security headers. Do not
+enable forwarded headers without an explicit trusted proxy boundary.
+
+Authentication, authorization, sessions, encrypted cookies, CSRF, signed
+URLs, and rate limiting require their owning application components and
+remain outstanding until those integrations exist and pass behavioral tests.
 
 ## Resolution and lifecycle
 

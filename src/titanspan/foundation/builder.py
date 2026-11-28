@@ -171,6 +171,59 @@ class ApplicationBuilder:
         self._middleware.extend(middleware)
         return self
 
+    def prepend_http_middleware(
+        self,
+        *middleware: type[HttpMiddleware],
+    ) -> Self:
+        """Prepend global HTTP middleware without reversing its order.
+
+        Args:
+            *middleware: Middleware classes in outer-to-inner order.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._middleware[0:0] = middleware
+        return self
+
+    def remove_http_middleware(
+        self,
+        *middleware: type[HttpMiddleware],
+    ) -> Self:
+        """Remove every matching middleware class from the global stack.
+
+        Args:
+            *middleware: Middleware classes excluded from this application.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        excluded = set(middleware)
+        self._middleware = [
+            item for item in self._middleware if item not in excluded
+        ]
+        return self
+
+    def replace_http_middleware(
+        self,
+        original: type[HttpMiddleware],
+        replacement: type[HttpMiddleware],
+    ) -> Self:
+        """Replace each matching class while preserving stack positions.
+
+        Args:
+            original: Middleware class selected for replacement.
+            replacement: Middleware class inserted at matching positions.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._middleware = [
+            replacement if item is original else item
+            for item in self._middleware
+        ]
+        return self
+
     def with_logging(
         self,
         configuration: LoggingConfiguration | Mapping[str, object],

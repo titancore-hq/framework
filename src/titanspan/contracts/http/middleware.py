@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 from titanspan.contracts.http.request import HttpRequest
-from titanspan.contracts.http.response import HttpResponse
+from titanspan.contracts.http.response import AsgiResponse, HttpResponse
 
+type MiddlewareResponse = HttpResponse | AsgiResponse
 type RequestHandler = Callable[[HttpRequest], Awaitable[HttpResponse]]
 
 _EMPTY_MIDDLEWARE_ALIAS_ERROR = "Middleware aliases must not be empty."
@@ -31,7 +32,7 @@ class HttpMiddleware(Protocol):
         self,
         request: HttpRequest,
         next_handler: RequestHandler,
-    ) -> HttpResponse:
+    ) -> MiddlewareResponse:
         """Process a request and optionally transform its response.
 
         Args:
@@ -40,7 +41,7 @@ class HttpMiddleware(Protocol):
                 the configured application routes.
 
         Returns:
-            The response that should be transmitted for this request.
+            Native or ASGI-compatible response transmitted for this request.
         """
         ...
 
@@ -58,7 +59,7 @@ class ParameterizedHttpMiddleware(HttpMiddleware, Protocol):
         request: HttpRequest,
         next_handler: RequestHandler,
         parameters: tuple[str, ...],
-    ) -> HttpResponse:
+    ) -> MiddlewareResponse:
         """Process one request using its route declaration parameters.
 
         Args:
@@ -67,7 +68,7 @@ class ParameterizedHttpMiddleware(HttpMiddleware, Protocol):
             parameters: Immutable values from one route declaration.
 
         Returns:
-            The response that should be transmitted for this request.
+            Native or ASGI-compatible response transmitted for this request.
         """
         ...
 
@@ -104,6 +105,7 @@ __all__ = [
     "HttpMiddleware",
     "MiddlewareDeclaration",
     "MiddlewareItem",
+    "MiddlewareResponse",
     "ParameterizedHttpMiddleware",
     "RequestHandler",
 ]

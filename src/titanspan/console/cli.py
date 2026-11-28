@@ -38,6 +38,7 @@ from titanspan.events import (
     clear_event_cache,
     inspect_events,
 )
+from titanspan.http.maintenance import MaintenanceState  # noqa: TC001
 from titanspan.queue.commands import register_queue_commands
 from titanspan.routing import RouteCache, RouteCacheError
 from titanspan.routing.router import Router  # noqa: TC001
@@ -195,6 +196,42 @@ def validate_config(
     except ConfigurationError as error:
         _configuration_error(error)
     console.output.write("Configuration is valid.")
+
+
+@console.command(
+    "down",
+    description="Put the application into maintenance mode.",
+)
+async def maintenance_down(
+    state: MaintenanceState,
+    output: ConsoleOutput,
+) -> None:
+    """Persist maintenance mode for the selected application.
+
+    Args:
+        state: Application-owned maintenance state service.
+        output: Console output shared with the command application.
+    """
+    await state.enable()
+    output.write("Application is now in maintenance mode.")
+
+
+@console.command(
+    "up",
+    description="Restore application request handling.",
+)
+async def maintenance_up(
+    state: MaintenanceState,
+    output: ConsoleOutput,
+) -> None:
+    """Persist the transition out of maintenance mode.
+
+    Args:
+        state: Application-owned maintenance state service.
+        output: Console output shared with the command application.
+    """
+    await state.disable()
+    output.write("Application is now out of maintenance mode.")
 
 
 @console.command(

@@ -6,10 +6,15 @@ Titanspan owns response policy while Starlette handles ASGI protocol details.
 from fnmatch import fnmatchcase
 from http import HTTPStatus
 
-from titanspan.contracts.http import HttpRequest, HttpResponse, RequestHandler
+from titanspan.contracts.http import (
+    HttpRequest,
+    HttpResponse,
+    RequestHandler,
+)
 from titanspan.http._backends.middleware import (
     CorsMiddleware,
     HttpsRedirectMiddleware,
+    PathEncodingMiddleware,
     TrustedHostMiddleware,
     TrustedProxyMiddleware,
 )
@@ -18,6 +23,7 @@ from titanspan.http.exceptions import (
     RequestBodyTooLargeError,
     RequestInputError,
 )
+from titanspan.http.maintenance import MaintenanceState
 from titanspan.http.response import JsonResponse
 
 _BODY_LIMIT_MESSAGE = "Request body exceeds the configured size limit."
@@ -117,13 +123,19 @@ class MaintenanceModeMiddleware:
     Path exceptions, retry guidance, and refresh timing are app-scoped.
     """
 
-    def __init__(self, configuration: HttpConfiguration) -> None:
-        """Capture the immutable maintenance policy for one application.
+    def __init__(
+        self,
+        configuration: HttpConfiguration,
+        state: MaintenanceState,
+    ) -> None:
+        """Capture the policy and application-owned runtime state.
 
         Args:
             configuration: Validated settings owned by the active app.
+            state: Persisted state shared with that app's Console commands.
         """
         self._configuration = configuration
+        self._state = state
 
     async def handle(
         self,
@@ -140,7 +152,10 @@ class MaintenanceModeMiddleware:
             A 503 response or the downstream response for an exempt route.
         """
         server = self._configuration.server
-        if not server.maintenance_enabled or any(
+        enabled = await self._state.is_enabled(
+            default=server.maintenance_enabled,
+        )
+        if not enabled or any(
             fnmatchcase(request.path, pattern)
             for pattern in server.maintenance_exceptions
         ):
@@ -160,12 +175,14 @@ class MaintenanceModeMiddleware:
         return response
 
     _configuration: HttpConfiguration
+    _state: MaintenanceState
 
 
 __all__ = [
     "CorsMiddleware",
     "HttpsRedirectMiddleware",
     "MaintenanceModeMiddleware",
+    "PathEncodingMiddleware",
     "RequestSizeLimitMiddleware",
     "SecurityHeadersMiddleware",
     "TrustedHostMiddleware",

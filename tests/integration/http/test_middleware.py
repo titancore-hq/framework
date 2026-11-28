@@ -7,8 +7,10 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
+from starlette.responses import PlainTextResponse
 
 from titanspan.contracts.container import ServiceRegistry
 from titanspan.contracts.foundation import ServiceProvider
@@ -24,6 +26,7 @@ from titanspan.http import (
 )
 
 pytestmark = pytest.mark.integration
+_PRIVATE_FAILURE_DETAIL = "private failure detail"
 
 
 class TraceRecorder:
@@ -183,6 +186,33 @@ class ShortCircuitMiddleware:
         return Response("blocked", status=HTTPStatus.FORBIDDEN)
 
 
+class StarletteResponseMiddleware:
+    """Return a backend response through the native middleware contract.
+
+    The canonical outer middleware must still transform the response.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> PlainTextResponse:
+        """Return a Starlette response without invoking route dispatch.
+
+        Args:
+            request: Native request that reached this middleware.
+            next_handler: Remaining native middleware and route handler.
+
+        Returns:
+            A backend response accepted by the native application boundary.
+        """
+        _ = request, next_handler
+        return PlainTextResponse(
+            "backend response",
+            status_code=HTTPStatus.ACCEPTED,
+        )
+
+
 def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
     None
 ):
@@ -217,6 +247,58 @@ def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
         "second:before",
         "second:after",
     ]
+
+
+def test_starlette_response_satisfies_native_middleware_contract() -> None:
+    """Adapt a Starlette response and retain outer secure headers.
+
+    The backend object passes through real builder and ASGI middleware.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_http_middleware(StarletteResponseMiddleware)
+        .build()
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.get("/backend-response")
+
+    assert result.status_code == HTTPStatus.ACCEPTED
+    assert result.text == "backend response"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_route_middleware_accepts_starlette_response() -> None:
+    """Normalize a Starlette response through route middleware dispatch.
+
+    Foundation's global middleware still applies its response policy.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_route_middleware_alias(
+            "backend-response",
+            StarletteResponseMiddleware,
+        )
+        .build()
+    )
+
+    async def endpoint() -> dict[str, str]:
+        """Return a receipt if route middleware allows endpoint dispatch.
+
+        The response middleware short-circuits this route.
+        """
+        return {"status": "dispatched"}
+
+    application.router.get("/route-backend-response", endpoint).middleware(
+        "backend-response",
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.get("/route-backend-response")
+
+    assert result.status_code == HTTPStatus.ACCEPTED
+    assert result.text == "backend response"
+    assert result.headers["x-content-type-options"] == "nosniff"
 
 
 def test_application_builder_configures_an_isolated_global_stack() -> None:
@@ -376,7 +458,9 @@ def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:
     assert preflight.headers["access-control-allow-origin"] == (
         "https://client.test"
     )
+    assert preflight.headers["x-content-type-options"] == "nosniff"
     assert rejected.status_code == HTTPStatus.BAD_REQUEST
+    assert rejected.headers["x-content-type-options"] == "nosniff"
 
 
 def test_https_redirect_middleware_uses_secure_scheme() -> None:
@@ -403,6 +487,45 @@ def test_https_redirect_middleware_uses_secure_scheme() -> None:
 
     assert result.status_code == HTTPStatus.TEMPORARY_REDIRECT
     assert result.headers["location"] == "https://testserver/secure"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_security_headers_cover_route_errors_and_server_errors() -> None:
+    """Apply configured headers to rendered client and server errors.
+
+    Both FastAPI exception responses and the generic server response use the
+    same application security policy.
+    """
+    application = ApplicationBuilder(Application).build()
+
+    async def client_error() -> None:
+        """Raise an expected HTTP exception for the native error handler.
+
+        The configured response must retain its original 404 status.
+        """
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND)
+
+    async def server_error() -> None:
+        """Raise an unexpected error rendered by Foundation.
+
+        The response must not expose this private error detail.
+        """
+        raise RuntimeError(_PRIVATE_FAILURE_DETAIL)
+
+    application.router.get("/missing", client_error)
+    application.router.get("/failure", server_error)
+    with TestClient(
+        application.asgi,
+        raise_server_exceptions=False,
+    ) as client:
+        missing = client.get("/missing")
+        failure = client.get("/failure")
+
+    assert missing.status_code == HTTPStatus.NOT_FOUND
+    assert missing.headers["x-content-type-options"] == "nosniff"
+    assert failure.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+    assert failure.headers["x-content-type-options"] == "nosniff"
+    assert _PRIVATE_FAILURE_DETAIL not in failure.text
 
 
 def test_builder_applies_secure_headers_with_application_overrides() -> None:

@@ -26,11 +26,17 @@ public release.
 - Apply the default `web` and `api` middleware groups to their conventional
   route files, with application-scoped group customization.
 - Add application-scoped secure response headers with safe defaults and
-  validated configuration overrides.
+  validated configuration overrides across errors, redirects, streams, and
+  middleware short circuits.
 - Reject declared oversized request bodies before endpoint dispatch while
   preserving bounded streaming reads.
 - Honor configured forwarded request metadata only from trusted IP peers.
-- Add application-scoped HTTP maintenance responses with path exceptions.
+- Validate multi-hop proxy chains, conflicting forwarded fields, and encoded
+  prefixes while preserving effective public URL generation.
+- Add persisted application maintenance state with native Console `down` and
+  `up` commands.
+- Accept FastAPI and Starlette responses through the typed middleware contract.
+- Reject malformed percent-decoded UTF-8 paths before route dispatch.
 - Register route middleware aliases and groups through the canonical
   ApplicationBuilder with per-application Router isolation.
 - Generate HTTP middleware under the conventional

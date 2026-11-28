@@ -40,10 +40,15 @@ from titanspan.contracts.container import Scope
 from titanspan.contracts.http import (
     HttpMiddleware,
     HttpRequest,
+    MiddlewareResponse,
     ParameterizedHttpMiddleware,
     ResponseFactory,
 )
 from titanspan.contracts.validation import ValidationService
+from titanspan.http._middleware_response import (
+    NativeHttpResponseAdapter,
+    adapt_middleware_response,
+)
 from titanspan.http.request import Request
 from titanspan.routing.exceptions import (
     EndpointResponseError,
@@ -506,7 +511,7 @@ async def _invoke_route(execution: _RouteExecution) -> object:
 
 async def _invoke_with_middleware(
     execution: _RouteExecution,
-) -> HttpResponse:
+) -> MiddlewareResponse:
     """Run the endpoint and response normalization through route middleware.
 
     Args:
@@ -532,7 +537,7 @@ async def _invoke_with_middleware(
         )
         if definition.response_model_type is not None:
             if isinstance(result, StarletteResponse):
-                return cast("HttpResponse", result)
+                return adapt_middleware_response(result)
             # Pydantic accepts model classes and generic aliases through this
             # adapter boundary, while native metadata stores the value broadly.
             adapter = TypeAdapter(
@@ -555,8 +560,7 @@ async def _invoke_with_middleware(
                     else definition.response_status
                 ),
             )
-        return cast(
-            "HttpResponse",
+        return adapt_middleware_response(
             _normalize_response(
                 result,
                 execution.factory,
@@ -608,18 +612,23 @@ async def _invoke_with_middleware(
                     raise InvalidRouteError(
                         _INVALID_PARAMETERIZED_MIDDLEWARE_ERROR,
                     )
-                return await middleware.handle_with_parameters(
+                response = await middleware.handle_with_parameters(
                     execution.native_request,
                     next_request,
                     parameters,
                 )
-            return await middleware.handle(
-                execution.native_request,
-                next_request,
-            )
+            else:
+                response = await middleware.handle(
+                    execution.native_request,
+                    next_request,
+                )
+            return adapt_middleware_response(response)
 
         handler = apply_middleware
-    return await handler()
+    response = await handler()
+    if isinstance(response, NativeHttpResponseAdapter):
+        return response.asgi_response()
+    return response
 
 
 def _websocket_endpoint(

@@ -10,11 +10,12 @@ import json
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from http import HTTPStatus
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, ClassVar, TypedDict, cast
+from typing import TYPE_CHECKING, ClassVar, Literal, TypedDict, cast
 
 import anyio
 from pydantic import BaseModel
@@ -48,7 +49,8 @@ from titanspan.facades import (
     Storage,
     Validation,
 )
-from titanspan.foundation import Application
+from titanspan.foundation import Application, ApplicationBuilder
+from titanspan.http.helpers import request as active_request
 from titanspan.queue import Job, QueueManager, QueueServiceProvider
 from titanspan.support import Number
 from titanspan.testing import AsyncApplicationTest
@@ -57,7 +59,7 @@ from titanspan.validation import ValidationException
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from starlette.types import ASGIApp, Message, Scope
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
     from titanspan.contracts.container import ServiceRegistry
 
@@ -233,6 +235,9 @@ class SmokeResult(TypedDict):
         json_validation_safe: Whether invalid JSON receives a safe 422.
         response_cookie_verified: Whether native cookies retain attributes.
         middleware_verified: Whether global and route middleware ran.
+        built_in_http_middleware_verified: Whether installed proxy,
+            runtime maintenance commands, path-encoding, request-size, and
+            secure-header middleware ran.
         component_fakes: Results from application-scoped fake services.
         password_hash_verified: Whether native hashing verifies its result.
         console_document_count: Count returned through an injected command.
@@ -261,6 +266,7 @@ class SmokeResult(TypedDict):
     json_validation_safe: bool
     response_cookie_verified: bool
     middleware_verified: bool
+    built_in_http_middleware_verified: bool
     component_fakes: _ComponentFakeResults
     password_hash_verified: bool
     console_document_count: int
@@ -399,6 +405,9 @@ async def run_smoke() -> SmokeResult:
             routes = _resolve_smoke_routes(application)
             primary_http = await _exercise_primary_http(application, routes)
             native_http = await _exercise_native_http(application, routes)
+            built_in_http_middleware_verified = (
+                await _verify_installed_http_middleware(base_path)
+            )
 
             fake_results = await _exercise_application_fakes(
                 application,
@@ -447,6 +456,9 @@ async def run_smoke() -> SmokeResult:
             primary_http["middleware_verified"]
             and native_http["middleware_verified"]
         ),
+        "built_in_http_middleware_verified": (
+            built_in_http_middleware_verified
+        ),
         "component_fakes": fake_results,
         "password_hash_verified": password_hash_verified,
         "console_document_count": console_document_count,
@@ -465,6 +477,183 @@ async def run_smoke() -> SmokeResult:
     }
     require_smoke_success(result)
     return result
+
+
+async def _verify_installed_http_middleware(base_path: Path) -> bool:
+    """Exercise built-in middleware through the installed Application stack.
+
+    Args:
+        base_path: Temporary project root used by the runtime smoke.
+
+    Returns:
+        Whether proxy metadata, Console maintenance commands, path encoding,
+        request limits, and safe headers work through the installed package.
+
+    Raises:
+        RuntimeError: If middleware dispatch differs from its native policy.
+    """
+    application_root = base_path / "http-middleware"
+    application_root.mkdir()
+    application = (
+        ApplicationBuilder(Application)
+        .with_base_path(application_root)
+        .with_config(
+            {
+                "app": {"name": "Installed HTTP middleware"},
+                "http": {
+                    "server": {
+                        "max_body_size": 8,
+                        "trusted_proxies": ["127.0.0.1"],
+                        "maintenance_enabled": False,
+                        "maintenance_retry_after": 30,
+                        "maintenance_refresh": 15,
+                        "maintenance_exceptions": [
+                            "/health",
+                            "/large",
+                            "/guard/*",
+                        ],
+                    },
+                },
+            },
+        )
+        .build()
+    )
+    executed: list[str] = []
+
+    async def probe() -> dict[str, str]:
+        """Return request host and record endpoint dispatch.
+
+        Returns:
+            Effective host metadata from the active request context.
+        """
+        request = active_request()
+        executed.append(request.path)
+        return {"host": request.host}
+
+    application.router.get("/health", probe)
+    application.router.post("/large", probe)
+    application.router.get("/maintenance", probe)
+    application.router.get("/guard/{path}", probe)
+
+    async with application.asgi.router.lifespan_context(application.asgi):
+        health = await _send_request(
+            application.asgi,
+            "/health",
+            headers=(
+                (b"host", b"internal.example"),
+                (b"x-forwarded-host", b"public.example"),
+            ),
+        )
+        oversized = await _send_request(
+            application.asgi,
+            "/large",
+            method="POST",
+            headers=(
+                (b"host", b"internal.example"),
+                (b"content-length", b"9"),
+            ),
+            body=b"123456789",
+        )
+        available_before = await _send_request(
+            application.asgi,
+            "/maintenance",
+            headers=((b"host", b"internal.example"),),
+        )
+        await anyio.to_thread.run_sync(
+            _invoke_maintenance_command,
+            application_root,
+            "down",
+            abandon_on_cancel=False,
+        )
+        maintenance = await _send_request(
+            application.asgi,
+            "/maintenance",
+            headers=((b"host", b"internal.example"),),
+        )
+        await anyio.to_thread.run_sync(
+            _invoke_maintenance_command,
+            application_root,
+            "up",
+            abandon_on_cancel=False,
+        )
+        available_after = await _send_request(
+            application.asgi,
+            "/maintenance",
+            headers=((b"host", b"internal.example"),),
+        )
+        malformed_path = await _send_request(
+            _app_with_raw_path_override(
+                application.asgi,
+                raw_path=b"/guard/%FF",
+            ),
+            "/guard/\ufffd",
+        )
+
+    _expect_response(
+        health,
+        status=_HTTP_OK_STATUS,
+        body={"host": "public.example"},
+    )
+    if oversized.status != HTTPStatus.REQUEST_ENTITY_TOO_LARGE:
+        message = "Installed request-size middleware did not return HTTP 413."
+        raise RuntimeError(message)
+    _expect_response(
+        available_before,
+        status=HTTPStatus.OK,
+        body={"host": "internal.example"},
+    )
+    _expect_response(
+        maintenance,
+        status=HTTPStatus.SERVICE_UNAVAILABLE,
+        body={"detail": "The application is temporarily unavailable."},
+    )
+    _expect_header(maintenance, "retry-after", "30")
+    _expect_header(maintenance, "refresh", "15")
+    _expect_header(maintenance, "x-content-type-options", "nosniff")
+    _expect_response(
+        available_after,
+        status=HTTPStatus.OK,
+        body={"host": "internal.example"},
+    )
+    _expect_response(
+        malformed_path,
+        status=HTTPStatus.BAD_REQUEST,
+        body={"detail": "Malformed URL path."},
+    )
+    _expect_header(malformed_path, "x-content-type-options", "nosniff")
+    if executed != ["/health", "/maintenance", "/maintenance"]:
+        message = "Installed middleware dispatched a rejected request."
+        raise RuntimeError(message)
+    return True
+
+
+def _invoke_maintenance_command(
+    base_path: Path,
+    command: Literal["down", "up"],
+) -> None:
+    """Run one installed maintenance command in its selected app root.
+
+    Args:
+        base_path: Temporary project root that owns the runtime state marker.
+        command: Built-in command name, limited to ``down`` or ``up``.
+
+    Raises:
+        RuntimeError: If the installed command exits unsuccessfully.
+    """
+    result = run(  # noqa: S603
+        [sys.executable, "-m", "titanspan", command],
+        cwd=base_path,
+        capture_output=True,
+        text=True,
+        timeout=_GENERATOR_TIMEOUT_SECONDS,
+        check=False,
+    )
+    if result.returncode != 0:
+        message = (
+            "The installed maintenance command failed "
+            f"(status {result.returncode})."
+        )
+        raise RuntimeError(message)
 
 
 async def _verify_installed_database(base_path: Path) -> bool:
@@ -1676,6 +1865,39 @@ async def _send_request(
     return _decode_response(messages)
 
 
+def _app_with_raw_path_override(
+    application: ASGIApp,
+    *,
+    raw_path: bytes,
+) -> ASGIApp:
+    """Override raw path bytes while retaining the real ASGI application.
+
+    Args:
+        application: Installed native application under test.
+        raw_path: Raw bytes reported by the test server.
+
+    Returns:
+        A test transport that changes only the server-owned raw path field.
+    """
+
+    async def override_scope(
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Copy one request scope and supply its server raw-path value.
+
+        Args:
+            scope: Original scope constructed by the smoke transport.
+            receive: Request message receiver.
+            send: Response message sender.
+        """
+        updated_scope = cast("Scope", {**scope, "raw_path": raw_path})
+        await application(updated_scope, receive, send)
+
+    return override_scope
+
+
 def _has_complete_internal_error_response(
     messages: Sequence[Message],
 ) -> bool:
@@ -1868,6 +2090,7 @@ def require_smoke_success(result: SmokeResult) -> None:
     checks = {
         "route discovery": result["conventional_route_verified"],
         "middleware": result["middleware_verified"],
+        "built-in HTTP middleware": result["built_in_http_middleware_verified"],
         "storage isolation": fake_results["storage_isolated"],
         "event dispatch": fake_results["event_count"] == 1,
         "logging substitution": fake_results["log_captured"],

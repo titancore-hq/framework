@@ -24,8 +24,14 @@ Filesystem, Concurrency, or Telemetry components.
 | Single and multiple upload access through injected contract | `HttpRequest`, `HttpUploadedFile` | `tests/integration/http/test_contract_capabilities.py` |
 | Streaming and SSE response encoding | `StreamResponse`, `ServerSentEvent` | Response unit and ASGI lifecycle tests |
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
+| Native middleware responses from FastAPI and Starlette | `MiddlewareResponse`, `AsgiResponse` | `tests/integration/http/test_middleware.py::test_starlette_response_satisfies_native_middleware_contract` and `::test_route_middleware_accepts_starlette_response`; the private adapter preserves backend response transmission without response casts |
 | Global middleware stack append, prepend, insert-before, insert-after, replace, and remove | `ApplicationBuilder` | `tests/integration/http/test_middleware.py` exercises real ASGI order and post-build isolation |
-| Application-scoped secure response headers with per-header overrides | `SecurityHeadersMiddleware`, `ServerConfiguration` | `test_builder_applies_secure_headers_with_application_overrides` exercises native and streaming responses across applications |
+| Application-scoped secure response headers with per-header overrides | `SecurityHeadersMiddleware`, `ServerConfiguration` | `tests/integration/http/test_middleware.py` verifies native and streaming responses, route and server errors, redirects, CORS and host short circuits, and native middleware short circuits |
+| Declared oversized request rejection before endpoint execution | `RequestSizeLimitMiddleware`, `ServerConfiguration` | `tests/integration/http/test_request_lifecycle.py::test_declared_oversize_is_rejected_before_endpoint_execution`; streamed limits remain covered by request lifecycle tests |
+| Invalid percent-decoded UTF-8 paths rejected before routing | `PathEncodingMiddleware` | `tests/integration/http/test_path_encoding.py`; installed-wheel `scripts/ci/runtime_smoke.py` |
+| Trusted proxy allowlists and forwarded metadata validation | `TrustedProxyMiddleware`, `ServerConfiguration` | `tests/integration/http/test_trusted_proxies.py` verifies nearest-untrusted multi-hop selection, duplicate forwarded values, encoded prefixes, public URL generation, and Uvicorn proxy middleware behavior; `tests/unit/http/test_trusted_proxy_parsing.py` |
+| Concurrent application isolation for proxy policies | Application-scoped HTTP configuration | `tests/integration/http/test_trusted_proxies.py::test_concurrent_proxy_config_is_application_local` |
+| Configured and runtime maintenance state with Console `down` and `up` | `MaintenanceState`, `MaintenanceModeMiddleware`, `ServerConfiguration` | `tests/integration/http/test_maintenance_mode.py`, `tests/integration/console/test_maintenance_commands.py`, and installed-wheel `scripts/ci/runtime_smoke.py` |
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups`; route-discovery integration |
@@ -50,26 +56,44 @@ Filesystem, Concurrency, or Telemetry components.
 middleware classes before building an application. It registers route aliases
 and groups and exposes a configuration callback for each built Application's
 Router. The built-in `web` and `api` groups are attached automatically to
-`routes/web.py` and `routes/api.py`. They are empty until configured because
-the native cookie, session, CSRF, and Database route-binding components are
-not yet available. Routing owns route declarations, parameters, exclusions,
-controller middleware, and per-application route middleware priority.
+`routes/web.py` and `routes/api.py`. Those groups are empty until middleware
+is configured. Cookie, session, and CSRF middleware remain unavailable.
+Database's `bind_model` contract exists, but automatic model-binding
+middleware is not integrated into the default groups. Routing owns route
+declarations, parameters, exclusions, controller middleware, and
+per-application route middleware priority.
 Registered route groups support ordered removal, replacement, prepend,
 append, and insertion before or after direct members. Priority changes only
 configured classes' positions; other declarations keep their positions.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through
-`ApplicationBuilder.with_asgi_middleware()`. Canonical applications reject
+`ApplicationBuilder.with_asgi_middleware()`. The native middleware response
+contract accepts Titanspan responses and FastAPI or Starlette ASGI responses;
+Foundation and Routing adapt those responses through a private backend
+boundary without application-owned response casts. Canonical applications reject
 declared request sizes above the configured limit before endpoint dispatch,
 bound streamed bytes while consumed, and add configurable secure response
-headers. Application-scoped trusted proxy configuration validates the direct
-peer before applying selected forwarded client, host, port, scheme, and
-prefix values. Configured maintenance mode returns 503 before route dispatch,
-with path exceptions and retry or refresh headers. Console runtime toggling is
-not integrated yet. Parsed request input defaults to trimming and empty-string
-conversion through the application-scoped `ServerConfiguration`; raw request
-bytes remain unchanged.
+headers to native responses, backend short circuits, redirects, streaming
+responses, and rendered exception responses. Application-scoped trusted
+proxy configuration validates the direct peer before applying selected
+forwarded client, host, port, scheme, and prefix values. The client chain is
+walked from the direct peer toward the original client and stops at its
+nearest untrusted address. Duplicate forwarded fields use the last value
+received from the nearest proxy. Safe encoded prefixes remain encoded for
+named URL generation; malformed escapes and encoded dot segments are ignored.
+When Uvicorn proxy-header processing is enabled, Uvicorn rewrites the client
+and scheme before Titanspan middleware runs. Configure only one owner for
+overlapping forwarded fields: disable Uvicorn proxy headers when Titanspan
+must validate the direct peer, or let Uvicorn own client and scheme handling.
+Configured maintenance mode returns 503 before route dispatch, with path
+exceptions and retry or refresh headers. `titanspan down` and `titanspan up`
+write an application-rooted override under `storage/framework/maintenance`;
+the explicit `up` state can override a configured maintenance default.
+`PathEncodingMiddleware` rejects malformed UTF-8 from the server's
+percent-decoded raw path before routing. Parsed request input defaults to
+trimming and empty-string conversion through the application-scoped
+`ServerConfiguration`; raw request bytes remain unchanged.
 
 Authentication, guest handling, authorization, sessions, encrypted cookies,
 CSRF, signed URLs, and rate limiting require their owning application

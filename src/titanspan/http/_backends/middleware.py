@@ -6,8 +6,9 @@ Starlette owns CORS, Host validation, and HTTPS redirect mechanics.
 from __future__ import annotations
 
 import ipaddress
+from http import HTTPStatus
 from typing import TYPE_CHECKING, TypedDict, Unpack, cast
-from urllib.parse import urlsplit
+from urllib.parse import unquote_to_bytes, urlsplit
 
 from starlette.middleware.cors import CORSMiddleware as StarletteCorsMiddleware
 from starlette.middleware.httpsredirect import (
@@ -16,6 +17,7 @@ from starlette.middleware.httpsredirect import (
 from starlette.middleware.trustedhost import (
     TrustedHostMiddleware as StarletteTrustedHostMiddleware,
 )
+from starlette.responses import JSONResponse as StarletteJSONResponse
 
 _MIN_PORT = 1
 _MAX_PORT = 65_535
@@ -23,11 +25,14 @@ _MAX_PORT_DIGITS = 5
 _IPV6_VERSION = 6
 _PRINTABLE_ASCII_MIN = 33
 _PRINTABLE_ASCII_MAX = 126
+_MALFORMED_PATH_DETAIL = "Malformed URL path."
+_HEX_ESCAPE_LENGTH = 2
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from starlette.types import ASGIApp, Receive, Scope, Send
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 class CorsMiddleware:
@@ -129,6 +134,79 @@ class TrustedHostMiddleware:
         await self._app(scope, receive, send)
 
     _app: ASGIApp
+
+
+class PathEncodingMiddleware:
+    """Validate encoded paths and apply secure defaults at the ASGI edge.
+
+    The path check runs before routing sees a lossy decoded path. The response
+    wrapper covers backend middleware and response streams at this boundary.
+    """
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        security_headers: Sequence[tuple[str, str]] = (),
+    ) -> None:
+        """Capture the downstream app and safe rejection headers.
+
+        Args:
+            app: Downstream ASGI application.
+            security_headers: Validated response defaults for this app.
+        """
+        self._app = app
+        self._security_headers = tuple(security_headers)
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Reject malformed encoded HTTP paths before route dispatch.
+
+        Args:
+            scope: ASGI connection metadata supplied by the server.
+            receive: ASGI message receiver.
+            send: ASGI message sender.
+        """
+        raw_path = scope.get("raw_path")
+        if scope["type"] == "http" and isinstance(raw_path, bytes):
+            try:
+                unquote_to_bytes(raw_path).decode("utf-8")
+            except UnicodeDecodeError:
+                response = StarletteJSONResponse(
+                    {"detail": _MALFORMED_PATH_DETAIL},
+                    status_code=HTTPStatus.BAD_REQUEST,
+                )
+                for name, value in self._security_headers:
+                    response.headers.setdefault(name, value)
+                await response(scope, receive, send)
+                return
+
+        async def send_with_security_headers(message: Message) -> None:
+            """Add missing defaults to each HTTP response start message.
+
+            This outer boundary also sees responses created by ASGI middleware
+            that short-circuits before native middleware can inspect them.
+            """
+            if message["type"] == "http.response.start":
+                headers = message.get("headers", [])
+                existing = {name.lower() for name, _ in headers}
+                additions = [
+                    (name.encode("ascii"), value.encode("latin-1"))
+                    for name, value in self._security_headers
+                    if name.casefold().encode("ascii") not in existing
+                ]
+                if additions:
+                    message = {**message, "headers": [*headers, *additions]}
+            await send(message)
+
+        await self._app(scope, receive, send_with_security_headers)
+
+    _app: ASGIApp
+    _security_headers: tuple[tuple[str, str], ...]
 
 
 class TrustedProxyMiddleware:
@@ -526,11 +604,40 @@ def _safe_prefix(value: str | None) -> str | None:
         return None
     if not _is_printable_ascii(value) or any(char in value for char in "\\?#"):
         return None
-    if value.startswith("//") or any(
-        segment in {".", ".."} for segment in value.split("/")
+    if not _has_valid_percent_escapes(value):
+        return None
+    try:
+        decoded = unquote_to_bytes(value).decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if (
+        not decoded.isprintable()
+        or "\\" in decoded
+        or decoded.startswith("//")
+        or any(segment in {".", ".."} for segment in decoded.split("/"))
     ):
         return None
     return value
+
+
+def _has_valid_percent_escapes(value: str) -> bool:
+    """Require each percent sign to begin one complete hexadecimal escape.
+
+    Args:
+        value: ASCII forwarded path prefix.
+    """
+    position = 0
+    while position < len(value):
+        if value[position] != "%":
+            position += 1
+            continue
+        digits = value[position + 1 : position + 1 + _HEX_ESCAPE_LENGTH]
+        if len(digits) != _HEX_ESCAPE_LENGTH or any(
+            digit not in _HEX_DIGITS for digit in digits
+        ):
+            return False
+        position += 1 + _HEX_ESCAPE_LENGTH
+    return True
 
 
 class _CorsOptions(TypedDict, total=False):

@@ -4,8 +4,19 @@ Response types avoid exposing the ASGI implementation used by the server
 adapter.
 """
 
-from collections.abc import AsyncIterable, Mapping
-from typing import Protocol, Self, runtime_checkable
+from collections.abc import (
+    AsyncIterable,
+    Awaitable,
+    Callable,
+    Mapping,
+    MutableMapping,
+)
+from typing import (
+    Any,
+    Protocol,
+    Self,
+    runtime_checkable,
+)
 
 from titanspan.contracts.http.cookies import (
     DEFAULT_COOKIE_OPTIONS,
@@ -13,6 +24,12 @@ from titanspan.contracts.http.cookies import (
 )
 from titanspan.contracts.http.events import ServerSentEvent
 from titanspan.contracts.http.types import JsonValue
+
+# ASGI message and scope keys are dynamically extensible by specification.
+type AsgiScope = MutableMapping[str, Any]
+type AsgiMessage = MutableMapping[str, Any]
+type AsgiReceive = Callable[[], Awaitable[AsgiMessage]]
+type AsgiSend = Callable[[AsgiMessage], Awaitable[None]]
 
 
 @runtime_checkable
@@ -78,6 +95,48 @@ class HttpResponse(Protocol):
 
         Returns:
             This response for fluent mutation.
+        """
+        ...
+
+
+@runtime_checkable
+class AsgiResponse(Protocol):
+    """Represent a FastAPI or Starlette response accepted by middleware.
+
+    This contract lets middleware return FastAPI or Starlette responses
+    without exposing either backend package in a public type signature.
+    """
+
+    @property
+    def status_code(self) -> int:
+        """Return the status sent by this response.
+
+        Returns:
+            The status code sent to the ASGI client.
+        """
+        ...
+
+    @property
+    def headers(self) -> Mapping[str, str]:
+        """Expose current response headers for middleware inspection.
+
+        Returns:
+            Read-only header values visible to the response contract.
+        """
+        ...
+
+    async def __call__(
+        self,
+        scope: AsgiScope,
+        receive: AsgiReceive,
+        send: AsgiSend,
+    ) -> None:
+        """Transmit this response through one ASGI request lifecycle.
+
+        Args:
+            scope: Mutable ASGI connection metadata.
+            receive: ASGI message receiver.
+            send: ASGI response sender.
         """
         ...
 
@@ -189,4 +248,12 @@ class ResponseFactory(Protocol):
         ...
 
 
-__all__ = ["HttpResponse", "ResponseFactory"]
+__all__ = [
+    "AsgiMessage",
+    "AsgiReceive",
+    "AsgiResponse",
+    "AsgiScope",
+    "AsgiSend",
+    "HttpResponse",
+    "ResponseFactory",
+]

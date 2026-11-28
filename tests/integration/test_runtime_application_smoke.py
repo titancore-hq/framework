@@ -33,6 +33,7 @@ async def test_runtime_smoke_uses_native_routing_and_injected_services() -> (
     assert result["documents"] == {"resource": "Document"}
     assert result["json_metadata"] == {"category": "guides"}
     assert result["conventional_route_verified"] is True
+    assert result["built_in_http_middleware_verified"] is True
     assert result["queue_dispatch_verified"] is True
     assert result["uploaded_document"] == {
         "path": "guides/reference.txt",
@@ -91,6 +92,7 @@ def test_installed_smoke_rejects_a_failed_integration_check() -> None:
         "number_utilities_verified": True,
         "response_cookie_verified": True,
         "middleware_verified": True,
+        "built_in_http_middleware_verified": True,
         "component_fakes": {
             "storage_isolated": True,
             "event_count": 1,

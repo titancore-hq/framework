@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
 from titanspan.http.middleware import (
     MaintenanceModeMiddleware,
+    PathEncodingMiddleware,
     RequestSizeLimitMiddleware,
     SecurityHeadersMiddleware,
     TrustedProxyMiddleware,
@@ -520,12 +521,21 @@ class ApplicationBuilder:
                 **middleware.kwargs,
             )
         server = application.http_configuration.server
+        security_headers = (
+            server.security_headers
+            if SecurityHeadersMiddleware in self._middleware
+            else ()
+        )
         if server.trusted_proxies:
             application.asgi.add_middleware(
                 TrustedProxyMiddleware,
                 trusted_proxies=server.trusted_proxies,
                 trusted_headers=server.trusted_proxy_headers,
             )
+        application.asgi.add_middleware(
+            PathEncodingMiddleware,
+            security_headers=security_headers,
+        )
         return application
 
     _application_type: type[Application]

@@ -62,12 +62,10 @@ from titanspan.contracts.foundation import (
     ShutdownableServiceProvider,
 )
 from titanspan.contracts.http import (
-    CookieOptions,
     HttpRequest,
     HttpResponse,
     ResponseFactory,
 )
-from titanspan.contracts.http.cookies import DEFAULT_COOKIE_OPTIONS
 from titanspan.contracts.logging import LoggingManager
 from titanspan.contracts.routing import UriUrlGenerator
 from titanspan.events import EventServiceProvider
@@ -77,12 +75,16 @@ from titanspan.foundation.exceptions import ApplicationLifecycleError
 from titanspan.hashing import HashingServiceProvider
 from titanspan.http import HttpServiceProvider, JsonResponse, Request
 from titanspan.http._backends.asgi import create_request_boundary
+from titanspan.http._middleware_response import (
+    NativeHttpResponseAdapter,
+    adapt_middleware_response,
+)
 from titanspan.http.configuration import HttpConfiguration
 from titanspan.http.exceptions import (
     RequestBodyTooLargeError,
     RequestInputError,
 )
-from titanspan.http.response import validate_cookie, validate_header
+from titanspan.http.middleware import SecurityHeadersMiddleware
 from titanspan.logging import (
     LogCustomizer,
     LoggingConfiguration,
@@ -283,120 +285,6 @@ class _ApplicationContextMiddleware:
     _app_name: str
 
 
-class _NativeHttpResponseAdapter:
-    """Adapt a downstream response without reading or buffering its body.
-
-    The application owns this lifecycle through shutdown.
-    """
-
-    def __init__(self, response: StarletteResponse) -> None:
-        """Retain the ASGI response returned by downstream handling.
-
-        Args:
-            response: Response whose body may be produced incrementally.
-        """
-        self._response = response
-
-    @property
-    def status_code(self) -> int:
-        """Return the downstream response status code.
-
-        The application owns this lifecycle through shutdown.
-        """
-        return self._response.status_code
-
-    @property
-    def headers(self) -> Mapping[str, str]:
-        """Expose current headers for native middleware inspection.
-
-        The application owns this lifecycle through shutdown.
-        """
-        return self._response.headers
-
-    def with_header(self, name: str, value: str) -> Self:
-        """Set a validated response header without consuming the body.
-
-        Args:
-            name: HTTP header token name.
-            value: Single-line header value.
-
-        Returns:
-            This response adapter for fluent middleware composition.
-
-        Raises:
-            ValueError: If the name or value is malformed.
-        """
-        validate_header(name, value)
-        self._response.headers[name] = value
-        return self
-
-    def with_cookie(
-        self,
-        name: str,
-        value: str,
-        *,
-        options: CookieOptions = DEFAULT_COOKIE_OPTIONS,
-    ) -> Self:
-        """Append one validated cookie to the downstream response.
-
-        Args:
-            name: Cookie name.
-            value: Cookie value.
-            options: Secure attributes for the cookie.
-
-        Returns:
-            This response adapter.
-        """
-        validate_cookie(name, value, options)
-        self._response.set_cookie(
-            name,
-            value,
-            max_age=options.max_age,
-            path=options.path,
-            domain=options.domain,
-            secure=options.secure,
-            httponly=options.http_only,
-            samesite=options.same_site,
-        )
-        return self
-
-    def without_cookie(
-        self,
-        name: str,
-        *,
-        options: CookieOptions = DEFAULT_COOKIE_OPTIONS,
-    ) -> Self:
-        """Expire one validated cookie on the downstream response.
-
-        Args:
-            name: Cookie name to expire.
-            options: Attributes matching the original cookie scope.
-
-        Returns:
-            This response adapter.
-        """
-        validate_cookie(name, "", options)
-        self._response.delete_cookie(
-            name,
-            path=options.path,
-            domain=options.domain,
-            secure=options.secure,
-            httponly=options.http_only,
-            samesite=options.same_site,
-        )
-        return self
-
-    def asgi_response(self) -> StarletteResponse:
-        """Return the original response to the middleware host.
-
-        Returns:
-            The original response object, retaining any streaming iterator.
-        """
-        return self._response
-
-    _response: StarletteResponse
-
-
 class _NativeHttpMiddlewareStack(BaseHTTPMiddleware):
     """Resolve native middleware from the request's application container.
 
@@ -456,7 +344,7 @@ class _NativeHttpMiddlewareStack(BaseHTTPMiddleware):
             The application owns this lifecycle through shutdown.
             """
             backend_response = await call_next(request)
-            return _NativeHttpResponseAdapter(backend_response)
+            return adapt_middleware_response(backend_response)
 
         handler: RequestHandler = terminal
         for middleware in reversed(instances):
@@ -472,7 +360,9 @@ class _NativeHttpMiddlewareStack(BaseHTTPMiddleware):
 
                 The application owns this lifecycle through shutdown.
                 """
-                return await current.handle(value, next_handler)
+                return adapt_middleware_response(
+                    await current.handle(value, next_handler),
+                )
 
             handler = invoke
 
@@ -482,7 +372,7 @@ class _NativeHttpMiddlewareStack(BaseHTTPMiddleware):
             result = await self._exception_renderer(request, error)
         if isinstance(result, StarletteResponse):
             return result
-        if isinstance(result, _NativeHttpResponseAdapter):
+        if isinstance(result, NativeHttpResponseAdapter):
             return result.asgi_response()
         raise TypeError(_INVALID_MIDDLEWARE_RESPONSE_ERROR)
 
@@ -611,6 +501,11 @@ class Application:
         self._logging_manager = log_manager
         self._config_manager = config_manager
         self._http_configuration = http_configuration
+        self._security_headers = (
+            http_configuration.server.security_headers
+            if SecurityHeadersMiddleware in http_middleware
+            else ()
+        )
         self._environment = _application_environment(active_repository)
         self._router = routing_provider.router
         self._url_generator = routing_provider.url_generator
@@ -1292,7 +1187,9 @@ class Application:
             )
             if isawaitable(response):
                 response = await response
-            return _require_asgi_response(response)
+            return self._apply_security_headers(
+                _require_asgi_response(response),
+            )
 
         return render
 
@@ -1338,7 +1235,7 @@ class Application:
             result = await anyio.to_thread.run_sync(handler, request, error)
         if isawaitable(result):
             result = await cast("Awaitable[object]", result)
-        return _require_asgi_response(result)
+        return self._apply_security_headers(_require_asgi_response(result))
 
     async def _unhandled_exception(
         self,
@@ -1365,7 +1262,22 @@ class Application:
             {"detail": _DEFAULT_SERVER_ERROR},
             status=500,
         )
-        return _require_asgi_response(response)
+        return self._apply_security_headers(
+            _require_asgi_response(response),
+        )
+
+    def _apply_security_headers(
+        self,
+        response: StarletteResponse,
+    ) -> StarletteResponse:
+        """Add configured defaults to exception responses.
+
+        Starlette renders unhandled exceptions outside user middleware, so
+        those responses need the same policy at their exception boundary.
+        """
+        for name, value in self._security_headers:
+            response.headers.setdefault(name, value)
+        return response
 
     async def _validation_exception(
         self,
@@ -1536,6 +1448,7 @@ class Application:
     _config_repository: ConfigRepository
     _logging_manager: LoggingManager
     _http_configuration: HttpConfiguration
+    _security_headers: tuple[tuple[str, str], ...]
     _router: Router
     _url_generator: UrlGenerator
     _config_manager: ConfigManager

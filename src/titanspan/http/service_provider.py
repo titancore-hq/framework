@@ -10,6 +10,7 @@ from titanspan.contracts.foundation import BootableServiceProvider
 from titanspan.contracts.http import HttpClient, ResponseFactory
 from titanspan.http._backends.client import HttpxClientAdapter
 from titanspan.http.configuration import HttpConfiguration
+from titanspan.http.maintenance import MaintenanceState
 from titanspan.http.middleware import (
     MaintenanceModeMiddleware,
     RequestSizeLimitMiddleware,
@@ -72,9 +73,24 @@ class HttpServiceProvider(BootableServiceProvider):
             RequestSizeLimitMiddleware,
             RequestSizeLimitMiddleware(self._configuration),
         )
-        container.instance(
+
+        def create_maintenance_middleware(
+            state: MaintenanceState,
+        ) -> MaintenanceModeMiddleware:
+            """Bind HTTP configuration to the app-owned maintenance state.
+
+            Args:
+                state: State service resolved from this application's paths.
+
+            Returns:
+                The middleware instance shared by its native HTTP stack.
+            """
+            return MaintenanceModeMiddleware(self._configuration, state)
+
+        container.singleton(MaintenanceState)
+        container.singleton(
             MaintenanceModeMiddleware,
-            MaintenanceModeMiddleware(self._configuration),
+            create_maintenance_middleware,
         )
         container.singleton(HttpClient, create_client)
         container.singleton(ResponseFactory, NativeResponseFactory)

@@ -5,11 +5,13 @@ The tests exercise the canonical application builder and real ASGI stack.
 
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from titanspan.foundation import Application, ApplicationBuilder
+from titanspan.http import MaintenanceState
 
 pytestmark = pytest.mark.integration
 
@@ -106,3 +108,63 @@ def test_disabled_maintenance_mode_dispatches_normally() -> None:
 
     assert result.status_code == HTTPStatus.OK
     assert result.json() == {"ready": "yes"}
+
+
+@pytest.mark.anyio
+async def test_runtime_state_overrides_config_during_application_lifecycle(
+    tmp_path: Path,
+) -> None:
+    """Toggle maintenance state while requests use one live application.
+
+    The persisted application state takes precedence over its config default.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_base_path(tmp_path)
+        .with_config(
+            {
+                "app": {"name": "runtime maintenance"},
+                "http": {"server": {"maintenance_enabled": True}},
+            }
+        )
+        .build()
+    )
+    state = application.container.make(MaintenanceState)
+
+    async def endpoint() -> dict[str, bool]:
+        """Return the expected readiness payload.
+
+        Maintenance middleware controls whether this endpoint is reached.
+        """
+        return {"ready": True}
+
+    application.asgi.add_api_route("/ready", endpoint)
+
+    with TestClient(application.asgi) as client:
+        initial = client.get("/ready")
+        await state.disable()
+        available = client.get("/ready")
+        await state.enable()
+        unavailable = client.get("/ready")
+
+    assert initial.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert available.status_code == HTTPStatus.OK
+    assert unavailable.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert await state.is_enabled(default=False)
+
+
+@pytest.mark.anyio
+async def test_corrupted_runtime_marker_fails_closed(tmp_path: Path) -> None:
+    """Keep the application unavailable when its state marker is invalid.
+
+    A malformed override must not accidentally restore request handling.
+    """
+    marker = tmp_path / "storage" / "framework" / "maintenance"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("invalid", encoding="ascii")
+    application = (
+        ApplicationBuilder(Application).with_base_path(tmp_path).build()
+    )
+    state = application.container.make(MaintenanceState)
+
+    assert await state.is_enabled(default=False)

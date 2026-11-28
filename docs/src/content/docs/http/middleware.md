@@ -36,8 +36,11 @@ class RequestIdMiddleware:
 
 `ApplicationBuilder.with_http_middleware()` appends middleware in outer-to-
 inner order. `prepend_http_middleware()` inserts classes at the front while
-preserving their order. `replace_http_middleware()` and
-`remove_http_middleware()` affect every matching class. Each built
+preserving their order. `insert_http_middleware_before()` and
+`insert_http_middleware_after()` place classes around the first matching
+registered class. They raise `ValueError` when the reference is missing.
+`replace_http_middleware()` and `remove_http_middleware()` affect every
+matching class. Global declarations retain intentional duplicates. Each built
 `Application` receives its own stack snapshot, so later builder changes do not
 mutate an existing application.
 
@@ -132,12 +135,21 @@ without a priority entry keeps its declared stack position. Parameterized
 declarations keep their values and relative order. Priority configuration is
 application-local and freezes with route registration at startup.
 
+Conventional `routes/web.py` and `routes/api.py` declarations inherit the
+`web` and `api` middleware groups automatically. Every Router starts with
+these groups available, and each application may customize their contents.
+Their member lists are empty until the application configures middleware;
+cookie, session, CSRF, and model-binding middleware remain prerequisites of
+their owning components.
+
 Customize a registered group before application startup with
-`configure_middleware_group()`. It applies removal, replacement, prepend,
-and append operations to direct group members in that order. Replacing an
-alias or class inside a parameterized declaration retains the declaration's
-parameter values. Unknown groups and changes after route registration freezes
-raise native Routing errors.
+`configure_middleware_group()`. It applies removal and replacement to direct
+members, then adds prepended and appended declarations. Use
+`insert_middleware_before_in_group()` and
+`insert_middleware_after_in_group()` to place one or more declarations around
+the first matching direct member. A missing group or insertion reference raises
+a native Routing error. Replacing an alias or class inside a parameterized
+declaration retains the declaration's parameter values.
 
 Register route aliases and groups through the canonical ApplicationBuilder.
 It installs these declarations on each built Application's own Router, so
@@ -146,6 +158,22 @@ building multiple Applications does not share mutable routing configuration.
 ```python
 from titanspan.contracts.http import MiddlewareDeclaration
 from titanspan.foundation import Application
+from titanspan.routing import Router
+
+
+def configure_staff_group(router: Router) -> None:
+    """Customize one route group before application startup.
+
+    Args:
+        router: Router owned by the application being built.
+    """
+    router.configure_middleware_group(
+        "staff",
+        prepend=(RequestIdMiddleware,),
+        remove=(LegacyAuditMiddleware,),
+        replace={OldPolicyMiddleware: AccessPolicyMiddleware},
+        append=(AuditMiddleware,),
+    )
 
 application = (
     Application.builder()
@@ -154,16 +182,14 @@ application = (
         "staff",
         (MiddlewareDeclaration("access", ("staff", "read")),),
     )
+    .configure_route_middleware(configure_staff_group)
     .build()
 )
-application.router.configure_middleware_group(
-    "staff",
-    prepend=(RequestIdMiddleware,),
-    remove=(LegacyAuditMiddleware,),
-    replace={OldPolicyMiddleware: AccessPolicyMiddleware},
-    append=(AuditMiddleware,),
-)
 ```
+
+`ApplicationBuilder.configure_route_middleware()` runs after aliases and
+groups are registered and before application startup. It receives the
+Application's own Router, so repeated builds keep configuration isolated.
 
 The middleware class must implement both `HttpMiddleware` and
 `ParameterizedHttpMiddleware`. Routing validates this capability during

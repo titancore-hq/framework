@@ -24,12 +24,14 @@ Filesystem, Concurrency, or Telemetry components.
 | Single and multiple upload access through injected contract | `HttpRequest`, `HttpUploadedFile` | `tests/integration/http/test_contract_capabilities.py` |
 | Streaming and SSE response encoding | `StreamResponse`, `ServerSentEvent` | Response unit and ASGI lifecycle tests |
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
-| Global middleware stack append, prepend, replace, and remove | `ApplicationBuilder` | `test_application_builder_configures_an_isolated_global_stack` exercises real ASGI requests and post-build isolation |
+| Global middleware stack append, prepend, insert-before, insert-after, replace, and remove | `ApplicationBuilder` | `tests/integration/http/test_middleware.py` exercises real ASGI order and post-build isolation |
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
-| Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups` |
+| Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups`; route-discovery integration |
+| Built-in `web` and `api` groups on each Router | `Router` and `RouteDiscovery` | `tests/unit/routing/test_groups_and_resources.py`; `test_conventional_route_files_register_web_then_api` |
+| Application-wide route middleware configuration callback | `ApplicationBuilder.configure_route_middleware` | `test_conventional_route_files_register_web_then_api` uses a real application Router |
 | Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `tests/unit/routing/test_groups_and_resources.py` |
-| Ordered customization of registered route middleware groups | `Router.configure_middleware_group` | `test_middleware_group_customization_controls_real_dispatch`; `tests/unit/routing/test_groups_and_resources.py` |
+| Ordered group customization and insertion around direct members | `Router` | `test_middleware_group_customization_controls_real_dispatch`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
 | Sync/async pooled outgoing requests | `HttpClient`, `Http` | Loopback client integration tests |
 | Multipart uploads and response cookies | `PendingRequest`, `ClientResponse` | `tests/integration/http/test_client.py` |
@@ -43,14 +45,17 @@ Filesystem, Concurrency, or Telemetry components.
 
 ## Middleware parity status
 
-`ApplicationBuilder` appends, prepends, replaces, and removes global
-middleware classes before building an application. ApplicationBuilder can
-register route aliases and groups on each built Application's Router. Routing
-owns route declarations, parameters, exclusions, controller middleware, and
-per-application route middleware priority. Registered route groups support
-ordered removal, replacement, prepend, and append operations before startup.
-Priority changes only configured classes' positions; other declarations keep
-their positions. Global middleware groups and aliases remain outstanding.
+`ApplicationBuilder` can append, prepend, insert, replace, and remove global
+middleware classes before building an application. It registers route aliases
+and groups and exposes a configuration callback for each built Application's
+Router. The built-in `web` and `api` groups are attached automatically to
+`routes/web.py` and `routes/api.py`. They are empty until configured because
+the native cookie, session, CSRF, and Database route-binding components are
+not yet available. Routing owns route declarations, parameters, exclusions,
+controller middleware, and per-application route middleware priority.
+Registered route groups support ordered removal, replacement, prepend,
+append, and insertion before or after direct members. Priority changes only
+configured classes' positions; other declarations keep their positions.
 
 `CorsMiddleware`, `TrustedHostMiddleware`, and `HttpsRedirectMiddleware` wrap
 Starlette behavior and can be configured through
@@ -61,9 +66,10 @@ conversion through the application-scoped `ServerConfiguration`; raw request
 bytes remain unchanged. Do not enable forwarded headers without an explicit
 trusted proxy boundary.
 
-Authentication, authorization, sessions, encrypted cookies, CSRF, signed
-URLs, and rate limiting require their owning application components and
-remain outstanding until those integrations exist and pass behavioral tests.
+Authentication, guest handling, authorization, sessions, encrypted cookies,
+CSRF, signed URLs, and rate limiting require their owning application
+components and remain outstanding until those integrations exist and pass
+behavioral tests.
 
 ## Resolution and lifecycle
 

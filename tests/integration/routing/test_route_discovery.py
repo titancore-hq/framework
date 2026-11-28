@@ -12,6 +12,7 @@ import anyio
 import pytest
 from fastapi.testclient import TestClient
 
+from titanspan.contracts.http import HttpRequest, HttpResponse, RequestHandler
 from titanspan.foundation import Application
 from titanspan.routing import (
     DuplicateRouteError,
@@ -30,6 +31,41 @@ def configured_endpoint() -> dict[str, str]:
         A stable mapping for the ASGI response assertion.
     """
     return {"source": "configured"}
+
+
+class _RouteFileMiddleware:
+    """Mark requests registered by a conventional route file.
+
+    Middleware execution proves the file's default group reaches dispatch.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Add the route path to the downstream response.
+
+        Args:
+            request: Current request registered by a route file.
+            next_handler: Remaining middleware and endpoint dispatch.
+
+        Returns:
+            The downstream response marked with its registration path.
+        """
+        response = await next_handler(request)
+        response.with_header("X-Route-File", request.path)
+        return response
+
+
+def configure_route_groups(router: Router) -> None:
+    """Attach application policy to conventional route groups.
+
+    Args:
+        router: Router owned by the application under construction.
+    """
+    router.configure_middleware_group("web", append=("route-file",))
+    router.configure_middleware_group("api", append=("route-file",))
 
 
 def register_configured_routes(router: Router) -> None:
@@ -64,7 +100,16 @@ def test_conventional_route_files_register_web_then_api(
         "    router.get('/api', api_endpoint).name('api.index')\n",
         encoding="utf-8",
     )
-    application = Application(config={"routing": {"path": str(tmp_path)}})
+    application = (
+        Application.builder()
+        .with_base_path(tmp_path)
+        .with_route_middleware_alias(
+            "route-file",
+            _RouteFileMiddleware,
+        )
+        .configure_route_middleware(configure_route_groups)
+        .build()
+    )
 
     with TestClient(application.asgi) as client:
         web_response = client.get("/web")
@@ -72,8 +117,10 @@ def test_conventional_route_files_register_web_then_api(
 
     assert web_response.status_code == HTTPStatus.OK
     assert web_response.json() == {"source": "web"}
+    assert web_response.headers["x-route-file"] == "/web"
     assert api_response.status_code == HTTPStatus.OK
     assert api_response.json() == {"source": "api"}
+    assert api_response.headers["x-route-file"] == "/api"
     assert [route.route_name for route in application.router.routes.all()] == [
         "web.index",
         "api.index",

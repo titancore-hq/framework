@@ -55,9 +55,13 @@ _MIDDLEWARE_GROUP_CYCLE_ERROR = "Middleware groups cannot include themselves."
 _DUPLICATE_MIDDLEWARE_GROUP_ERROR = "Middleware group is already registered."
 _MISSING_MIDDLEWARE_ALIAS_ERROR = "Unknown route middleware alias."
 _MISSING_MIDDLEWARE_GROUP_ERROR = "Middleware group is not registered."
+_MISSING_MIDDLEWARE_GROUP_REFERENCE_ERROR = (
+    "Middleware group insertion reference is not a direct group member."
+)
 _MISSING_MIDDLEWARE_PRIORITY_REFERENCE_ERROR = (
     "Middleware priority insertion target is not configured."
 )
+_DEFAULT_MIDDLEWARE_GROUPS = ("web", "api")
 _FROZEN_ROUTER_ERROR = "Routes are frozen after application startup."
 _INVALID_BINDING_NAME_ERROR = "Route binding names must be identifiers."
 _DUPLICATE_BINDING_ERROR = "A route parameter binding is already registered."
@@ -88,10 +92,12 @@ class Router:
             default=(),
         )
         self._middleware_aliases: dict[str, type[HttpMiddleware]] = {}
-        self._middleware_groups: dict[
-            str,
-            tuple[MiddlewareItem, ...],
-        ] = {}
+        self._middleware_groups: dict[str, tuple[MiddlewareItem, ...]] = (
+            dict.fromkeys(_DEFAULT_MIDDLEWARE_GROUPS, ())
+        )
+        self._replaceable_default_middleware_groups = set(
+            _DEFAULT_MIDDLEWARE_GROUPS,
+        )
         self._middleware_priority: tuple[type[HttpMiddleware], ...] = ()
         self._bindings: dict[str, RouteBindingCallback] = {}
         self._frozen = False
@@ -896,7 +902,9 @@ class Router:
         self._ensure_mutable()
         if not name:
             raise InvalidRouteError(_INVALID_ALIAS_ERROR)
-        if name in self._middleware_groups:
+        if name in self._replaceable_default_middleware_groups:
+            self._replaceable_default_middleware_groups.remove(name)
+        elif name in self._middleware_groups:
             raise DuplicateRouteError(_DUPLICATE_MIDDLEWARE_GROUP_ERROR)
         self._middleware_groups[name] = tuple(middleware)
 
@@ -929,6 +937,7 @@ class Router:
         group = self._middleware_groups.get(name)
         if group is None:
             raise InvalidRouteError(_MISSING_MIDDLEWARE_GROUP_ERROR)
+        self._replaceable_default_middleware_groups.discard(name)
 
         members = [
             item
@@ -943,12 +952,133 @@ class Router:
                 self._replace_group_member(item, selector, replacement)
                 for item in members
             ]
-
         self._middleware_groups[name] = (
             *prepend,
             *members,
             *append,
         )
+
+    def insert_middleware_before_in_group(
+        self,
+        name: str,
+        reference: MiddlewareItem,
+        middleware: MiddlewareItem | Sequence[MiddlewareItem],
+    ) -> None:
+        """Insert declarations before the first matching group member.
+
+        Args:
+            name: Existing route middleware group.
+            reference: Direct group member used as the insertion anchor.
+            middleware: One declaration or an ordered declaration sequence.
+
+        Raises:
+            InvalidRouteError: If the group or reference is unknown.
+            RouterFrozenError: If application startup froze route settings.
+        """
+        self._insert_middleware_in_group(
+            name,
+            reference,
+            middleware,
+            after=False,
+        )
+
+    def insert_middleware_after_in_group(
+        self,
+        name: str,
+        reference: MiddlewareItem,
+        middleware: MiddlewareItem | Sequence[MiddlewareItem],
+    ) -> None:
+        """Insert declarations after the first matching group member.
+
+        Args:
+            name: Existing route middleware group.
+            reference: Direct group member used as the insertion anchor.
+            middleware: One declaration or an ordered declaration sequence.
+
+        Raises:
+            InvalidRouteError: If the group or reference is unknown.
+            RouterFrozenError: If application startup froze route settings.
+        """
+        self._insert_middleware_in_group(
+            name,
+            reference,
+            middleware,
+            after=True,
+        )
+
+    def _insert_group_middleware(
+        self,
+        members: list[MiddlewareItem],
+        reference: MiddlewareItem,
+        middleware: MiddlewareItem | Sequence[MiddlewareItem],
+        *,
+        after: bool,
+    ) -> None:
+        """Insert ordered declarations around the first matching member.
+
+        Args:
+            members: Mutable group copy being configured.
+            reference: Direct declaration selected as the insertion anchor.
+            middleware: One declaration or an ordered declaration sequence.
+            after: Whether insertion follows the selected anchor.
+
+        Raises:
+            InvalidRouteError: If the anchor is not a direct group member.
+        """
+        insertion = next(
+            (
+                index
+                for index, item in enumerate(members)
+                if self._matches_group_member(item, reference)
+            ),
+            None,
+        )
+        if insertion is None:
+            raise InvalidRouteError(
+                _MISSING_MIDDLEWARE_GROUP_REFERENCE_ERROR,
+            )
+        additions = (
+            (middleware,)
+            if isinstance(middleware, (str, type, MiddlewareDeclaration))
+            else tuple(middleware)
+        )
+        if after:
+            insertion += 1
+        members[insertion:insertion] = additions
+
+    def _insert_middleware_in_group(
+        self,
+        name: str,
+        reference: MiddlewareItem,
+        middleware: MiddlewareItem | Sequence[MiddlewareItem],
+        *,
+        after: bool,
+    ) -> None:
+        """Update one group around a validated direct member.
+
+        Args:
+            name: Existing route middleware group.
+            reference: Group member used as an insertion anchor.
+            middleware: One declaration or an ordered declaration sequence.
+            after: Whether the declarations follow the selected member.
+
+        Raises:
+            InvalidRouteError: If the group or reference is unknown.
+            RouterFrozenError: If application startup froze route settings.
+        """
+        self._ensure_mutable()
+        group = self._middleware_groups.get(name)
+        if group is None:
+            raise InvalidRouteError(_MISSING_MIDDLEWARE_GROUP_ERROR)
+        members = list(group)
+        self._insert_group_middleware(
+            members,
+            reference,
+            middleware,
+            after=after,
+        )
+        self._replaceable_default_middleware_groups.discard(name)
+        self._middleware_groups[name] = tuple(members)
 
     def set_middleware_priority(
         self,

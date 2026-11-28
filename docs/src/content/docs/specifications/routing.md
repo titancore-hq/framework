@@ -95,6 +95,11 @@ Routing passes parameters to `handle_with_parameters` for each request and
 does not mutate middleware instances. Startup rejects declarations whose
 middleware class lacks the required capability. Application-wide middleware
 uses ordinary `HttpMiddleware` declarations without route parameters.
+Each Router provides empty `web` and `api` groups. Conventional
+`routes/web.py` and `routes/api.py` files register their declarations inside
+the matching group. `ApplicationBuilder.configure_route_middleware()` exposes
+the built Router for application-scoped middleware configuration before
+startup.
 Authentication, authorization, rate limiting, and session policies remain
 owned by their components.
 

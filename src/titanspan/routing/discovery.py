@@ -207,7 +207,8 @@ class RouteDiscovery:
             module = importlib.util.module_from_spec(module_spec)
             sys.modules[module_name] = module
             module_spec.loader.exec_module(module)
-            await _register_module(module, str(route_file), router)
+            with router.prefix("").middleware(route_file.stem).group():
+                await _register_module(module, str(route_file), router)
         except DuplicateRouteError:
             raise
         except RouteDiscoveryError:

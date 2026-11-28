@@ -13,7 +13,9 @@ public release.
 - Configure application-wide middleware with ordered append, prepend, replace, and remove operations.
 - Order route middleware by application-local priority with before and after insertion.
 - Customize registered route middleware groups with ordered prepend, append,
-  removal, and replacement while retaining declaration parameters.
+  insertion, removal, and replacement while retaining declaration parameters.
+- Apply the default `web` and `api` middleware groups to their conventional
+  route files, with application-scoped group customization.
 - Register route middleware aliases and groups through the canonical
   ApplicationBuilder with per-application Router isolation.
 - Generate HTTP middleware under the conventional

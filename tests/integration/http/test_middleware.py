@@ -227,11 +227,54 @@ def test_application_builder_configures_an_isolated_global_stack() -> None:
         "second:after",
         "second:after",
     ]
-
     trace.events.clear()
     with TestClient(second_application.asgi) as client:
         assert client.get("/second").text == "ok"
     assert trace.events == ["third:/second"]
+
+
+def test_application_builder_inserts_global_middleware_around_reference() -> (
+    None
+):
+    """Insert middleware before and after one registered global class.
+
+    Real requests observe declared order and preserve intentional duplicates.
+    """
+    with pytest.raises(ValueError, match="reference"):
+        Application.builder().insert_http_middleware_before(
+            FirstMiddleware,
+            ThirdMiddleware,
+        )
+
+    trace = TraceRecorder()
+    application = (
+        Application.builder()
+        .with_service_provider(TraceProvider(trace))
+        .with_http_middleware(FirstMiddleware, SecondMiddleware)
+        .insert_http_middleware_before(
+            SecondMiddleware,
+            ThirdMiddleware,
+        )
+        .insert_http_middleware_after(
+            FirstMiddleware,
+            ThirdMiddleware,
+        )
+        .build()
+    )
+    application.asgi.add_api_route("/inserted", lambda: {"ok": True})
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/inserted")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json() == {"ok": True}
+    assert trace.events == [
+        "first:/inserted",
+        "third:/inserted",
+        "third:/inserted",
+        "second:before",
+        "second:after",
+    ]
 
 
 def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:

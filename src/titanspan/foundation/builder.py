@@ -28,9 +28,13 @@ if TYPE_CHECKING:
     from titanspan.foundation.application import Application
     from titanspan.logging import LogCustomizer, LoggingConfiguration
     from titanspan.logging.logger import Logger
+    from titanspan.routing.router import Router
 
 _DEFAULT_PROVIDER_GROUP = "titanspan.providers"
 _INVALID_PROVIDER_ERROR = "entry point did not provide a ServiceProvider"
+_HTTP_MIDDLEWARE_INSERTION_REFERENCE_ERROR = (
+    "HTTP middleware insertion reference is not configured."
+)
 
 
 class ApplicationBuilder:
@@ -60,6 +64,9 @@ class ApplicationBuilder:
         ] = []
         self._route_middleware_groups: list[
             tuple[str, tuple[MiddlewareItem, ...]]
+        ] = []
+        self._route_middleware_configurations: list[
+            Callable[[Router], None]
         ] = []
         self._logging: LoggingConfiguration | Mapping[str, object] | None = None
         self._logging_customizers: dict[str, LogCustomizer[Logger]] = {}
@@ -214,6 +221,24 @@ class ApplicationBuilder:
         self._route_middleware_groups.append((name, tuple(middleware)))
         return self
 
+    def configure_route_middleware(
+        self,
+        configure: Callable[[Router], None],
+    ) -> Self:
+        """Configure route middleware on each built Application's Router.
+
+        The callback runs after aliases and groups have been registered and
+        before application startup freezes route configuration.
+
+        Args:
+            configure: Trusted callback using the native Router configuration.
+
+        Returns:
+            This builder for chained configuration.
+        """
+        self._route_middleware_configurations.append(configure)
+        return self
+
     def with_asgi_middleware(self, middleware: Middleware) -> Self:
         """Register ASGI middleware through Starlette's public descriptor.
 
@@ -248,6 +273,46 @@ class ApplicationBuilder:
             This builder for chained configuration.
         """
         self._middleware[0:0] = middleware
+        return self
+
+    def insert_http_middleware_before(
+        self,
+        reference: type[HttpMiddleware],
+        *middleware: type[HttpMiddleware],
+    ) -> Self:
+        """Insert global middleware before the first matching class.
+
+        Args:
+            reference: Existing class used as the insertion anchor.
+            *middleware: Classes inserted in their declared order.
+
+        Returns:
+            This builder for chained configuration.
+
+        Raises:
+            ValueError: If the reference is not in the current stack.
+        """
+        self._insert_http_middleware(reference, middleware, after=False)
+        return self
+
+    def insert_http_middleware_after(
+        self,
+        reference: type[HttpMiddleware],
+        *middleware: type[HttpMiddleware],
+    ) -> Self:
+        """Insert global middleware after the first matching class.
+
+        Args:
+            reference: Existing class used as the insertion anchor.
+            *middleware: Classes inserted in their declared order.
+
+        Returns:
+            This builder for chained configuration.
+
+        Raises:
+            ValueError: If the reference is not in the current stack.
+        """
+        self._insert_http_middleware(reference, middleware, after=True)
         return self
 
     def remove_http_middleware(
@@ -287,6 +352,33 @@ class ApplicationBuilder:
             for item in self._middleware
         ]
         return self
+
+    def _insert_http_middleware(
+        self,
+        reference: type[HttpMiddleware],
+        middleware: tuple[type[HttpMiddleware], ...],
+        *,
+        after: bool,
+    ) -> None:
+        """Insert classes at the first matching global stack position.
+
+        Args:
+            reference: Existing class used as the insertion anchor.
+            middleware: Ordered classes inserted at that position.
+            after: Whether insertion follows the anchor.
+
+        Raises:
+            ValueError: If the reference is not in the current stack.
+        """
+        try:
+            index = self._middleware.index(reference)
+        except ValueError as error:
+            raise ValueError(
+                _HTTP_MIDDLEWARE_INSERTION_REFERENCE_ERROR,
+            ) from error
+        if after:
+            index += 1
+        self._middleware[index:index] = middleware
 
     def with_logging(
         self,
@@ -392,6 +484,8 @@ class ApplicationBuilder:
             application.router.alias_middleware(alias, middleware)
         for name, middleware in self._route_middleware_groups:
             application.router.middleware_group(name, middleware)
+        for configure in self._route_middleware_configurations:
+            configure(application.router)
         for middleware in reversed(self._asgi_middleware):
             application.asgi.add_middleware(
                 middleware.cls,
@@ -410,6 +504,7 @@ class ApplicationBuilder:
     _asgi_middleware: list[Middleware]
     _route_middleware_aliases: list[tuple[str, type[HttpMiddleware]]]
     _route_middleware_groups: list[tuple[str, tuple[MiddlewareItem, ...]]]
+    _route_middleware_configurations: list[Callable[[Router], None]]
     _logging: LoggingConfiguration | Mapping[str, object] | None
     _logging_customizers: dict[str, LogCustomizer[Logger]]
     _startup_callbacks: list[ApplicationLifecycleCallback]

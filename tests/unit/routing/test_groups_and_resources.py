@@ -74,6 +74,13 @@ class SecondMiddleware:
         return await next_handler(request)
 
 
+class ThirdMiddleware(SecondMiddleware):
+    """Provide another class for group insertion-order assertions.
+
+    The inherited handler keeps the tested behavior independent from output.
+    """
+
+
 class ParameterizedFirstMiddleware(FirstMiddleware):
     """Provide one policy-aware extension of ordinary test middleware.
 
@@ -384,6 +391,62 @@ def test_middleware_group_supports_ordered_customization() -> None:
         MiddlewareDeclaration(ParameterizedFirstMiddleware, ("staff",)),
         MiddlewareDeclaration(FirstMiddleware),
     )
+
+
+def test_web_and_api_middleware_groups_exist_by_default() -> None:
+    """Expose conventional groups on every independent Router.
+
+    Applications can customize the empty defaults before route registration.
+    """
+    router = Router()
+    web_route = router.get("/web", endpoint).middleware("web")
+    api_route = router.get("/api", endpoint).middleware("api")
+
+    assert router.resolve_middleware_declarations(web_route) == ()
+    assert router.resolve_middleware_declarations(api_route) == ()
+
+
+def test_middleware_group_inserts_before_and_after_direct_members() -> None:
+    """Insert ordered declarations around selected group members.
+
+    The same Router performs configuration and expands the final group.
+    """
+    router = Router()
+    router.middleware_group("web", (FirstMiddleware, SecondMiddleware))
+    router.insert_middleware_before_in_group(
+        "web",
+        SecondMiddleware,
+        ThirdMiddleware,
+    )
+    router.insert_middleware_after_in_group(
+        "web",
+        FirstMiddleware,
+        ParameterizedFirstMiddleware,
+    )
+    route = router.get("/ordered", endpoint).middleware("web")
+
+    assert router.resolve_middleware_declarations(route) == (
+        MiddlewareDeclaration(FirstMiddleware),
+        MiddlewareDeclaration(ParameterizedFirstMiddleware),
+        MiddlewareDeclaration(ThirdMiddleware),
+        MiddlewareDeclaration(SecondMiddleware),
+    )
+
+
+def test_middleware_group_insert_requires_an_existing_reference() -> None:
+    """Reject insertion anchors that do not identify a direct member.
+
+    Invalid bootstrap configuration fails before the application starts.
+    """
+    router = Router()
+    router.middleware_group("web", (FirstMiddleware,))
+
+    with pytest.raises(InvalidRouteError, match="group member"):
+        router.insert_middleware_before_in_group(
+            "web",
+            SecondMiddleware,
+            ThirdMiddleware,
+        )
 
 
 def test_middleware_group_customization_requires_mutable_group() -> None:

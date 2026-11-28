@@ -1199,6 +1199,12 @@ without changing class defaults.
 
 Use `append()`, `set_appends()`, and `without_appends()` on a ModelCollection to
 apply computed serialization attributes to every member.
+Model-preserving subset operations include `filter()`, `reject()`, `take()`,
+`skip()`, `slice()`, `partition()`, `reverse()`, `sort()`, and `sort_by()`;
+index slicing also returns a ModelCollection. `chunk()` returns a general
+Collection containing ModelCollection groups. `sort_by()` accepts callbacks
+or field paths; mapped fields in a path must already be loaded, or it raises
+`DatabaseQueryError` rather than triggering implicit database I/O.
 
 Morph-to, morph-one, morph-many, polymorphic many-to-many relationships, and
 trusted application maps are implemented. Use `with_()` with a direct

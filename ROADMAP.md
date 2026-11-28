@@ -98,7 +98,8 @@ with native `db:seed` and `make:seeder` commands.
   validation, route binding, and native Console foundations are implemented.
   Native database assertions, one-of-many model relationships, collection
   refresh, query conversion, and instance-scoped collection visibility
-  and append operations are implemented. Sync and async query-count
+  and append operations, plus model-preserving collection subsets, are
+  implemented. Sync and async query-count
   assertions are implemented. Trusted morph maps, explicit polymorphic
   belongs-to access, and parent-side morph-one and morph-many relations are
   implemented.

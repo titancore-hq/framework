@@ -5,12 +5,14 @@ The tests use a real SQLite database through the application service.
 
 from __future__ import annotations
 
+from types import NotImplementedType, SimpleNamespace
 from typing import TYPE_CHECKING
 
 import anyio
 import pytest
 from sqlalchemy.orm import Mapped, mapped_column
 
+from titanspan.collections import Collection
 from titanspan.database import (
     DatabaseQueryError,
     DatabaseServiceProvider,
@@ -54,6 +56,28 @@ class ModelEdgeRecord(Model):
     email: Mapped[str] = mapped_column(unique=True)
     counter: Mapped[int] = mapped_column(default=0)
     is_admin: Mapped[bool] = mapped_column(default=False)
+
+    @property
+    def sort_metadata(self) -> SimpleNamespace:
+        """Expose derived metadata through a non-mapped object.
+
+        Returns:
+            Sort metadata based on the loaded record name.
+        """
+        return SimpleNamespace(label=self.name.casefold())
+
+    def __lt__(self, other: object, /) -> bool | NotImplementedType:
+        """Compare records by their names for collection ordering.
+
+        Args:
+            other: Candidate record to compare with this record.
+
+        Returns:
+            The comparison result or ``NotImplemented`` for other types.
+        """
+        if not isinstance(other, ModelEdgeRecord):
+            return NotImplemented
+        return self.name < other.name
 
 
 class ModelEdgeSoftRecord(SoftDeletes, Model):
@@ -172,6 +196,129 @@ async def test_transient_and_empty_model_collections_are_safe(
         assert empty.load() is empty
         assert await empty.load_async("posts") is empty
         assert models.load_missing() is models
+
+
+async def test_model_collection_subsets_preserve_model_operations(
+    application: Application,
+) -> None:
+    """Preserve ModelCollection behavior when transformations retain models.
+
+    Args:
+        application: Application configured by the SQLite fixture.
+    """
+    async with application:
+        first = ModelEdgeRecord(name="Ada", email="ada@test")
+        second = ModelEdgeRecord(name="Grace", email="grace@test")
+        third = ModelEdgeRecord(name="Katherine", email="katherine@test")
+        models = ModelCollection((first, second, third))
+
+        filtered = models.filter(lambda model: model.name != "Grace")
+        assert isinstance(filtered, ModelCollection)
+        assert [model.name for model in filtered] == ["Ada", "Katherine"]
+        assert filtered[0] is first
+
+        rejected = models.reject(lambda model: model.name == "Grace")
+        assert isinstance(rejected, ModelCollection)
+        assert [model.name for model in rejected] == ["Ada", "Katherine"]
+
+        taken = models.take(2)
+        skipped = models.skip(1)
+        sliced = models.slice(1, 3)
+        indexed_slice = models[1:3]
+        reversed_models = models.reverse()
+        sorted_models = models.sort_by(
+            lambda model: model.name,
+            reverse=True,
+        )
+        field_sorted = models.sort_by("name", reverse=True)
+        assert isinstance(taken, ModelCollection)
+        assert isinstance(skipped, ModelCollection)
+        assert isinstance(sliced, ModelCollection)
+        assert isinstance(indexed_slice, ModelCollection)
+        assert isinstance(reversed_models, ModelCollection)
+        assert isinstance(sorted_models, ModelCollection)
+        assert isinstance(field_sorted, ModelCollection)
+        assert [model.name for model in taken] == ["Ada", "Grace"]
+        assert [model.name for model in skipped] == ["Grace", "Katherine"]
+        assert [model.name for model in sliced] == ["Grace", "Katherine"]
+        assert [model.name for model in indexed_slice] == [
+            "Grace",
+            "Katherine",
+        ]
+        assert [model.name for model in reversed_models] == [
+            "Katherine",
+            "Grace",
+            "Ada",
+        ]
+        assert [model.name for model in sorted_models] == [
+            "Katherine",
+            "Grace",
+            "Ada",
+        ]
+        assert [model.name for model in field_sorted] == [
+            "Katherine",
+            "Grace",
+            "Ada",
+        ]
+
+        matching, remaining = models.partition(
+            lambda model: model.name == "Ada",
+        )
+        assert isinstance(matching, ModelCollection)
+        assert isinstance(remaining, ModelCollection)
+        assert [model.name for model in matching] == ["Ada"]
+        assert [model.name for model in remaining] == ["Grace", "Katherine"]
+
+        chunks = models.chunk(2)
+        assert isinstance(chunks, Collection)
+        assert all(isinstance(chunk, ModelCollection) for chunk in chunks)
+        assert [model.name for model in chunks[0]] == ["Ada", "Grace"]
+        assert [model.name for model in chunks[1]] == ["Katherine"]
+
+        unloaded_name = ModelEdgeRecord(email="unloaded@test")
+        with pytest.raises(DatabaseQueryError, match="must be loaded"):
+            ModelCollection((unloaded_name,)).sort_by("name")
+
+
+async def test_model_collection_sorts_comparable_and_derived_values(
+    application: Application,
+) -> None:
+    """Preserve model operations when sorting comparable and derived values.
+
+    Args:
+        application: Application configured by the SQLite fixture.
+    """
+    async with application:
+        models = ModelCollection(
+            (
+                ModelEdgeRecord(name="Katherine", email="katherine@test"),
+                ModelEdgeRecord(name="Grace", email="grace@test"),
+                ModelEdgeRecord(name="Ada", email="ada@test"),
+            ),
+        )
+
+        ascending = models.sort()
+        descending = models.sort(reverse=True)
+        derived = models.sort_by("sort_metadata.label")
+
+        assert isinstance(ascending, ModelCollection)
+        assert isinstance(descending, ModelCollection)
+        assert isinstance(derived, ModelCollection)
+        assert [model.name for model in ascending] == [
+            "Ada",
+            "Grace",
+            "Katherine",
+        ]
+        assert [model.name for model in descending] == [
+            "Katherine",
+            "Grace",
+            "Ada",
+        ]
+        assert [model.name for model in derived] == [
+            "Ada",
+            "Grace",
+            "Katherine",
+        ]
 
 
 async def test_model_original_fresh_refresh_and_delete_transitions(

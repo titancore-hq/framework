@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from itertools import chain
-from typing import TYPE_CHECKING, Literal, Protocol, Self, cast
+from typing import TYPE_CHECKING, Literal, Protocol, Self, cast, overload
 
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import InstanceState
@@ -26,9 +26,10 @@ from titanspan.database.model_state import (
     require_service,
 )
 from titanspan.facades.database import DB
+from titanspan.support.arr import Arr
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from titanspan.contracts.database import DatabaseService
     from titanspan.database.model import Model
@@ -52,6 +53,9 @@ _AGGREGATE_COLUMN_ERROR = (
     "Sum, average, minimum, and maximum aggregates require a mapped column."
 )
 _UNSUPPORTED_AGGREGATE_ERROR = "The selected relationship aggregate is invalid."
+_UNLOADED_SORT_PATH_ERROR = (
+    "Model collection sort paths must be loaded before sorting."
+)
 
 
 class ModelCollection[ModelT](Collection[ModelT]):
@@ -60,6 +64,46 @@ class ModelCollection[ModelT](Collection[ModelT]):
     Ordinary transformation methods inherited from ``Collection`` return a
     general collection when their result is no longer model-specific.
     """
+
+    @overload
+    def __getitem__(self, index: int, /) -> ModelT:
+        """Return one model at an integer index.
+
+        Args:
+            index: Position of the requested model.
+
+        Returns:
+            The model at the requested position.
+        """
+
+    @overload
+    def __getitem__(self, index: slice, /) -> ModelCollection[ModelT]:
+        """Return a model-preserving slice.
+
+        Args:
+            index: Slice selecting model positions.
+
+        Returns:
+            A model collection containing the selected models.
+        """
+
+    def __getitem__(
+        self,
+        index: int | slice,
+        /,
+    ) -> ModelT | ModelCollection[ModelT]:
+        """Return a model or a model-preserving slice.
+
+        Args:
+            index: Integer position or slice selecting model positions.
+
+        Returns:
+            One model for an integer index or a model collection for a slice.
+        """
+        result = super().__getitem__(index)
+        if isinstance(index, slice):
+            return ModelCollection(cast("Iterable[ModelT]", result))
+        return cast("ModelT", result)
 
     def model_keys(self) -> tuple[object | None, ...]:
         """Return primary keys in collection order.
@@ -209,6 +253,187 @@ class ModelCollection[ModelT](Collection[ModelT]):
             A model collection with first-seen identities preserved.
         """
         return self.merge(*others)
+
+    def filter(
+        self,
+        predicate: Callable[[ModelT], object],
+    ) -> ModelCollection[ModelT]:
+        """Keep models whose predicate result is truthy.
+
+        Args:
+            predicate: A function that decides whether to retain each model.
+
+        Returns:
+            A model collection containing matching model instances.
+        """
+        return ModelCollection(super().filter(predicate))
+
+    def reject(
+        self,
+        predicate: Callable[[ModelT], object],
+    ) -> ModelCollection[ModelT]:
+        """Keep models whose predicate result is false-like.
+
+        Args:
+            predicate: A function that decides whether to reject each model.
+
+        Returns:
+            A model collection containing non-matching model instances.
+        """
+        return ModelCollection(super().reject(predicate))
+
+    def take(self, count: int) -> ModelCollection[ModelT]:
+        """Return the leading models while preserving model operations.
+
+        Args:
+            count: A non-negative number of models to keep.
+
+        Returns:
+            A model collection containing the selected leading models.
+        """
+        return ModelCollection(super().take(count))
+
+    def skip(self, count: int) -> ModelCollection[ModelT]:
+        """Return models after the requested prefix.
+
+        Args:
+            count: A non-negative number of leading models to skip.
+
+        Returns:
+            A model collection containing the remaining models.
+        """
+        return ModelCollection(super().skip(count))
+
+    def slice(
+        self,
+        start: int | None = None,
+        stop: int | None = None,
+        step: int | None = None,
+    ) -> ModelCollection[ModelT]:
+        """Select models with native Python slice semantics.
+
+        Args:
+            start: The inclusive starting index.
+            stop: The exclusive stopping index.
+            step: The interval between selected indexes.
+
+        Returns:
+            A model collection containing the selected models.
+        """
+        return ModelCollection(super().slice(start, stop, step))
+
+    def chunk(
+        self,
+        size: int,
+    ) -> Collection[Collection[ModelT]]:
+        """Split models into bounded, model-preserving groups.
+
+        Args:
+            size: A positive maximum number of models per group.
+
+        Returns:
+            A general collection containing model collections.
+        """
+        chunks = super().chunk(size)
+        return Collection(ModelCollection(chunk) for chunk in chunks)
+
+    def partition(
+        self,
+        predicate: Callable[[ModelT], object],
+    ) -> tuple[ModelCollection[ModelT], ModelCollection[ModelT]]:
+        """Split models into matching and remaining model collections.
+
+        Args:
+            predicate: A function that selects matching models.
+
+        Returns:
+            Matching models, followed by non-matching models.
+        """
+        matching, remaining = super().partition(predicate)
+        return ModelCollection(matching), ModelCollection(remaining)
+
+    def reverse(self) -> ModelCollection[ModelT]:
+        """Return model instances in reverse order.
+
+        Returns:
+            A model collection containing the reversed model order.
+        """
+        return ModelCollection(super().reverse())
+
+    def sort(self, *, reverse: bool = False) -> ModelCollection[ModelT]:
+        """Sort comparable models while retaining model operations.
+
+        Args:
+            reverse: Whether to sort in descending order.
+
+        Returns:
+            A model collection in sorted order.
+        """
+        return ModelCollection(super().sort(reverse=reverse))
+
+    @overload
+    def sort_by(
+        self,
+        key: Callable[[ModelT], object],
+        /,
+        *,
+        reverse: bool = False,
+    ) -> ModelCollection[ModelT]:
+        """Sort models by values returned from a callback.
+
+        Args:
+            key: A callback that returns an ordering value.
+            reverse: Whether to sort in descending order.
+
+        Returns:
+            A model collection ordered by callback results.
+        """
+
+    @overload
+    def sort_by(
+        self,
+        key: str,
+        /,
+        *,
+        reverse: bool = False,
+    ) -> ModelCollection[ModelT]:
+        """Sort models by a mapped field path.
+
+        Args:
+            key: A direct or dotted field path.
+            reverse: Whether to sort in descending order.
+
+        Returns:
+            A model collection ordered by the selected field.
+        """
+
+    def sort_by(
+        self,
+        key: str | Callable[[ModelT], object],
+        /,
+        *,
+        reverse: bool = False,
+    ) -> ModelCollection[ModelT]:
+        """Sort models by a callback or mapped field path.
+
+        Args:
+            key: A callback or direct/dotted field path.
+            reverse: Whether to sort in descending order.
+
+        Returns:
+            A model collection ordered by selected values.
+
+        Raises:
+            DatabaseQueryError: If a mapped field path is not already loaded.
+        """
+        if isinstance(key, str):
+            values = super().sort_by(
+                lambda model: _model_sort_key(model, key),
+                reverse=reverse,
+            )
+        else:
+            values = super().sort_by(key, reverse=reverse)
+        return ModelCollection(values)
 
     def to_collection(self) -> Collection[ModelT]:
         """Return the same model references as a general Collection.
@@ -903,6 +1128,39 @@ def _model_identity(value: object) -> _Identity | None:
         cast("tuple[object, ...]", state.identity),
         database_ownership(value),
     )
+
+
+def _model_sort_key(model: object, path: str) -> object:
+    """Resolve a model field path without loading mapped attributes.
+
+    Args:
+        model: Model instance whose value is used as a sort key.
+        path: Dot-separated mapped or computed attribute path.
+
+    Returns:
+        The resolved sort key, or ``None`` when a path segment is absent.
+
+    Raises:
+        DatabaseQueryError: If a mapped attribute is not already loaded.
+    """
+    current = model
+    for segment in path.split("."):
+        state = sa_inspect(current, raiseerr=False)
+        if isinstance(state, InstanceState):
+            try:
+                attribute_state = state.attrs[segment]
+            except KeyError:
+                current = getattr(current, segment, None)
+            else:
+                if segment in state.unloaded:
+                    raise DatabaseQueryError(_UNLOADED_SORT_PATH_ERROR)
+                current = attribute_state.loaded_value
+        else:
+            previous = current
+            current = Arr.get(previous, segment)
+            if current is None:
+                current = getattr(previous, segment, None)
+    return current
 
 
 def _primary_key_value(value: object) -> object | None:

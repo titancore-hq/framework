@@ -56,6 +56,8 @@ public release.
   without mutating their model-class defaults.
 - Append computed serialization attributes to individual models and
   ModelCollection members without changing model-class defaults.
+- Preserve model-specific operations across ModelCollection subsets, ordering,
+  partitioning, and chunk groups.
 - Recycle persisted models into writable many-to-many factory relations and
   build nested mapped association objects through factories.
 - Add `with_where_has()` to filter parent models and eager-load matching rows

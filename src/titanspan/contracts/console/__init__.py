@@ -35,6 +35,8 @@ class CommandRegistrar(Protocol):
         *,
         description: str | None = None,
         with_application: bool = True,
+        hidden: bool = False,
+        aliases: Sequence[str] = (),
     ) -> None:
         """Register a function or injectable command class.
 
@@ -43,6 +45,8 @@ class CommandRegistrar(Protocol):
             handler: Callable or class with an injectable ``handle`` method.
             description: Optional text shown in command help.
             with_application: Whether to use Application startup and cleanup.
+            hidden: Whether to omit the command from generated help.
+            aliases: Additional command names for the same handler.
 
         Raises:
             ValueError: If the name or handler is invalid or already exists.

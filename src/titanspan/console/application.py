@@ -107,6 +107,7 @@ class _RegisteredCommand:
     parameters: tuple[tuple[Parameter, Argument | Option], ...]
     with_application: bool
     description: str | None
+    hidden: bool
 
 
 @dataclass(slots=True)
@@ -194,6 +195,8 @@ class Console:
         *,
         description: str | None = None,
         with_application: bool = True,
+        hidden: bool = False,
+        aliases: Sequence[str] = (),
     ) -> Callable[[HandlerT], HandlerT]:
         """Register a handler and return it unchanged as a decorator.
 
@@ -201,6 +204,8 @@ class Console:
             name: Command name within the current group.
             description: Optional text shown in command help.
             with_application: Whether to start and stop Foundation per call.
+            hidden: Whether to omit the command from generated help.
+            aliases: Additional hidden command names for the same handler.
 
         Returns:
             A decorator that registers and preserves the original handler.
@@ -219,6 +224,8 @@ class Console:
                 _coerce_handler(handler),
                 description=description,
                 with_application=with_application,
+                hidden=hidden,
+                aliases=aliases,
             )
             return handler
 
@@ -231,6 +238,8 @@ class Console:
         *,
         description: str | None = None,
         with_application: bool = True,
+        hidden: bool = False,
+        aliases: Sequence[str] = (),
     ) -> None:
         """Register a function or an injectable command class.
 
@@ -243,11 +252,17 @@ class Console:
             handler: Function, callable object, or class with ``handle``.
             description: Optional text shown in command help.
             with_application: Whether to use Foundation lifecycle handling.
+            hidden: Whether to omit the command from generated help.
+            aliases: Additional hidden command names for the same handler.
 
         Raises:
             CommandRegistrationError: If the handler or name is invalid.
         """
-        command_name = self._validate_name(name)
+        registrations = self._command_registrations(
+            name,
+            aliases,
+            hidden,
+        )
         target, command_class = _handler_target(handler)
         if command_class and not with_application:
             message = "Command classes require an active Application Container."
@@ -255,46 +270,41 @@ class Console:
         parameters = _parser_parameters(target, command_class)
         if not with_application:
             _validate_bootstrap_parameters(target, parameters)
-        command_path = " ".join((*self._prefix, command_name))
-        if (
-            command_path in self._state.command_paths
-            or command_path in self._state.group_paths
-        ):
-            message = f"Command path [{command_path}] is already registered."
-            raise CommandRegistrationError(message)
+        self._validate_command_paths(registrations)
 
-        def invoke(values: dict[str, object]) -> None:
-            """Start the owning Application and dispatch parsed values.
-
-            The parser passes only the parameters marked as CLI values.
-            """
-            self._dispatch(
-                handler,
-                values,
-                command_path,
-                with_application=with_application,
-            )
-
+        error_path = registrations[0][1]
         try:
-            self._backend.register_command(
-                command_name,
-                invoke,
-                parameters,
-                description=description,
-            )
+            for parser_name, command_path, is_hidden in registrations:
+                error_path = command_path
+                invoke: Callable[[dict[str, object]], None] = partial(
+                    self._dispatch,
+                    handler,
+                    command_path=command_path,
+                    with_application=with_application,
+                )
+
+                self._backend.register_command(
+                    parser_name,
+                    invoke,
+                    parameters,
+                    description=description,
+                    hidden=is_hidden,
+                )
         except Exception as error:
             message = (
-                f"Could not register command [{command_path}] "
+                f"Could not register command [{error_path}] "
                 f"({type(error).__name__})."
             )
             raise CommandRegistrationError(message) from error
-        self._state.command_paths.add(command_path)
-        self._state.commands[command_path] = _RegisteredCommand(
-            handler=handler,
-            parameters=parameters,
-            with_application=with_application,
-            description=description,
-        )
+        for _, command_path, is_hidden in registrations:
+            self._state.command_paths.add(command_path)
+            self._state.commands[command_path] = _RegisteredCommand(
+                handler=handler,
+                parameters=parameters,
+                with_application=with_application,
+                description=description,
+                hidden=is_hidden,
+            )
 
     def add_group(
         self,
@@ -372,6 +382,7 @@ class Console:
                 command.handler,
                 description=command.description,
                 with_application=command.with_application,
+                hidden=command.hidden,
             )
 
     def discover_commands(
@@ -880,6 +891,74 @@ class Console:
             message = "Command and group names must be non-empty single tokens."
             raise CommandRegistrationError(message)
         return name
+
+    def _command_registrations(
+        self,
+        name: str,
+        aliases: Sequence[str],
+        hidden: bool,
+    ) -> list[tuple[str, str, bool]]:
+        """Validate one primary command and build its parser registrations.
+
+        Args:
+            name: Public command name within this group.
+            aliases: Additional names mapped to the same handler.
+            hidden: Whether the primary command is omitted from help.
+
+        Returns:
+            Parser name, full command path, and help visibility for each path.
+
+        Raises:
+            CommandRegistrationError: If aliases are invalid or duplicated.
+        """
+        command_name = self._validate_name(name)
+        if isinstance(aliases, str):
+            message = "Command aliases must be a sequence of names."
+            raise CommandRegistrationError(message)
+        alias_names = tuple(self._validate_name(alias) for alias in aliases)
+        if command_name in alias_names or len(set(alias_names)) != len(
+            alias_names
+        ):
+            message = "Command aliases must be unique and exclude the name."
+            raise CommandRegistrationError(message)
+        registrations = [
+            (
+                command_name,
+                " ".join((*self._prefix, command_name)),
+                hidden,
+            ),
+        ]
+        registrations.extend(
+            (
+                alias,
+                " ".join((*self._prefix, alias)),
+                True,
+            )
+            for alias in alias_names
+        )
+        return registrations
+
+    def _validate_command_paths(
+        self,
+        registrations: Sequence[tuple[str, str, bool]],
+    ) -> None:
+        """Reject paths that conflict with an existing command or group.
+
+        Args:
+            registrations: Candidate parser paths for one registration call.
+
+        Raises:
+            CommandRegistrationError: If a candidate path is already in use.
+        """
+        for _, command_path, _ in registrations:
+            if (
+                command_path in self._state.command_paths
+                or command_path in self._state.group_paths
+            ):
+                message = (
+                    f"Command path [{command_path}] is already registered."
+                )
+                raise CommandRegistrationError(message)
 
     _name: str
     _output: ConsoleOutput

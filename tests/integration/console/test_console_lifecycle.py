@@ -518,6 +518,70 @@ async def test_command_lifecycle_events_bracket_nested_execution() -> None:
     assert exit_event.exception_type is None
 
 
+def test_hidden_command_and_alias_use_native_parser() -> None:
+    """Run hidden commands and aliases through the production parser.
+
+    Aliases remain callable but stay out of generated help output.
+    """
+    console = Console()
+    calls: list[str] = []
+
+    @console.command("publish", aliases=("release",))
+    def publish(revision: Annotated[int, Argument()]) -> None:
+        """Record invocation through either public command path.
+
+        The handler is shared by the canonical name and its alias.
+
+        Args:
+            revision: Parsed integer identifying the published revision.
+        """
+        calls.append(f"publish:{revision}")
+
+    @console.command("internal", hidden=True)
+    def internal() -> None:
+        """Record invocation of a help-hidden command.
+
+        Hidden commands remain available to explicit callers.
+        """
+        calls.append("internal")
+
+    help_result = ConsoleTester(console).invoke(["--help"])
+    canonical_result = ConsoleTester(console).invoke(["publish", "1"])
+    alias_result = ConsoleTester(console).invoke(["release", "2"])
+    hidden_result = ConsoleTester(console).invoke(["internal"])
+
+    assert help_result.exit_code == 0
+    assert "publish" in help_result.stdout
+    assert "release" not in help_result.stdout
+    assert "internal" not in help_result.stdout
+    assert canonical_result.exit_code == 0
+    assert alias_result.exit_code == 0
+    assert hidden_result.exit_code == 0
+    assert calls == ["publish:1", "publish:2", "internal"]
+    assert set(console.command_names) == {"publish", "release", "internal"}
+
+
+@pytest.mark.anyio
+async def test_hidden_alias_supports_programmatic_execution() -> None:
+    """Execute a hidden alias through the native Python command API.
+
+    Help visibility does not restrict explicit invocation paths.
+    """
+    console = Console()
+    calls: list[str] = []
+
+    @console.command("clear-cache", hidden=True, aliases=("cache:clear",))
+    def clear_cache() -> None:
+        """Record the registered hidden command handler.
+
+        The alias and primary path resolve to this same function.
+        """
+        calls.append("clear")
+
+    assert await console.execute_async("cache:clear") == 0
+    assert calls == ["clear"]
+
+
 def test_default_factory_uses_conventional_application_bootstrap(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -422,6 +422,79 @@ def test_duplicate_command_names_are_rejected() -> None:
         console.register_command("same", second)
 
 
+def test_alias_collision_is_rejected_without_partial_registration() -> None:
+    """Reject aliases that collide with existing command paths.
+
+    Validation happens before any alias or canonical path is registered.
+    """
+    console = Console()
+
+    def handler() -> None:
+        """Complete without side effects.
+
+        Both definitions use this callable to isolate registry behavior.
+        """
+
+    console.register_command("taken", handler)
+
+    with pytest.raises(CommandRegistrationError, match="already registered"):
+        console.register_command("primary", handler, aliases=("taken",))
+
+    assert console.command_names == ("taken",)
+
+
+@pytest.mark.parametrize(
+    ("aliases", "message"),
+    [
+        (("primary",), "exclude the name"),
+        (("first", "first"), "unique"),
+    ],
+)
+def test_invalid_alias_names_are_rejected(
+    aliases: Sequence[str],
+    message: str,
+) -> None:
+    """Reject self-aliases and duplicate aliases before parser mutation.
+
+    Each alias must identify one distinct alternate command path.
+    """
+    console = Console()
+
+    def handler() -> None:
+        """Complete without side effects.
+
+        The test inspects only command registration state.
+        """
+
+    with pytest.raises(CommandRegistrationError, match=message):
+        console.register_command("primary", handler, aliases=aliases)
+
+    assert console.command_names == ()
+
+
+def test_alias_string_is_rejected_as_a_sequence() -> None:
+    """Reject a string value that would otherwise split into characters.
+
+    The runtime check protects callers that bypass Python type checking.
+    """
+    console = Console()
+
+    def handler() -> None:
+        """Complete without side effects.
+
+        The test inspects only command registration state.
+        """
+
+    with pytest.raises(CommandRegistrationError, match="sequence of names"):
+        console.register_command(
+            "primary",
+            handler,
+            aliases=cast("Sequence[str]", "alias"),
+        )
+
+    assert console.command_names == ()
+
+
 def test_registered_handler_keeps_its_original_callable_identity() -> None:
     """Keep decorators transparent to code that retains a handler reference.
 

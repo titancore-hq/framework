@@ -56,6 +56,7 @@ class TyperBridge:
         parameters: Sequence[_CommandParameter],
         *,
         description: str | None,
+        hidden: bool = False,
     ) -> None:
         """Register one callback with parser-only parameter metadata.
 
@@ -64,6 +65,7 @@ class TyperBridge:
             invoke: Callback that dispatches parsed values to Console.
             parameters: Explicit positional and option declarations.
             description: Optional help text displayed for the command.
+            hidden: Whether Typer omits the command from generated help.
         """
 
         def callback(**values: object) -> None:
@@ -102,7 +104,11 @@ class TyperBridge:
         }
         callback.__annotations__["return"] = None
         callback.__name__ = name.replace(":", "_").replace("-", "_")
-        self._application.command(name=name, help=description)(callback)
+        self._application.command(
+            name=name,
+            help=description,
+            hidden=hidden,
+        )(callback)
 
     def add_group(
         self,

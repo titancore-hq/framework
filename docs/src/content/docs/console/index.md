@@ -87,6 +87,39 @@ admin.register_command("rebuild", rebuild_index)
 Group state belongs to one `Console`. Names cannot conflict with another
 command or group at the same path.
 
+## Hide commands and add aliases
+
+Set `hidden=True` to keep a command executable while leaving it out of help.
+Aliases invoke the same handler and are hidden from help automatically:
+
+```python
+from titanspan.console import Console
+from titanspan.contracts import ConsoleOutput
+
+console = Console()
+
+
+@console.command("cache:clear", aliases=("cache:purge",))
+def clear_cache(output: ConsoleOutput) -> None:
+    """Clear the active application's cache.
+
+    Both command names dispatch to this handler.
+    """
+    output.write("Cache cleared.")
+
+
+@console.command("maintenance:refresh", hidden=True)
+def refresh_maintenance(output: ConsoleOutput) -> None:
+    """Run an explicit maintenance operation.
+
+    Callers can invoke this command even though help omits it.
+    """
+    output.write("Maintenance refreshed.")
+```
+
+`command_names` includes hidden commands and aliases because it reports every
+registered path.
+
 ## Resolve command services
 
 Functions and command classes use the application Container. Command classes

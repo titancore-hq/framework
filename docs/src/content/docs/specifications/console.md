@@ -31,6 +31,7 @@ application composition and resource cleanup.
 | Nested command execution | Implemented | `test_sync_command_executes_nested_command_in_the_same_application` and `test_async_nested_command_reuses_the_application` |
 | Silent nested execution | Implemented | `test_silent_sync_nested_command_hides_output_and_preserves_status` and `test_silent_async_nested_command_hides_failure_output` |
 | Command lifecycle events | Implemented for application-aware commands | `test_command_lifecycle_events_bracket_nested_execution`; standalone commands do not initialize application events |
+| Hidden commands and aliases | Implemented | Production parser and programmatic invocation tests in `tests/integration/console/test_console_lifecycle.py` |
 | Parser-backed command tests | Implemented | `ConsoleTester` delegates to the production parser |
 | Configuration commands | Implemented | `tests/unit/config/test_config_cli.py` |
 | Framework information command | Implemented | `about` reports Titanspan and Python versions without starting an application |
@@ -45,8 +46,8 @@ application composition and resource cleanup.
 | --- | --- |
 | `Console(...)` | Create one command registry and parser adapter |
 | `Console(show_exception_details=False)` | Show only command and exception class unless detailed diagnostics are enabled |
-| `command(name, ...)` | Register a handler and return it unchanged |
-| `register_command(name, handler, ...)` | Register a function or command class |
+| `command(name, hidden=False, aliases=(), ...)` | Register a handler, optionally hide it from help, and add hidden aliases |
+| `register_command(name, handler, hidden=False, aliases=(), ...)` | Register a function or command class and optional hidden aliases |
 | `add_group(name, ...)` | Create a nested registry sharing command-path state |
 | `discover_commands(group=...)` | Load trusted installed entry points once |
 | `run()` | Parse process arguments and execute one command |
@@ -138,6 +139,10 @@ Registration checks command and group paths before modifying the parser. A
 failed backend registration does not retain the attempted path. The shared
 `CommandRegistrar` protocol lets framework components and applications add
 commands without importing Typer.
+
+Hidden commands remain executable by their explicit names. Aliases execute
+the same handler and stay out of help output; `command_names` includes every
+registered path, including hidden aliases.
 
 ## Execution and errors
 

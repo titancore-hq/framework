@@ -36,10 +36,12 @@ class RecordingRegistrar:
         *,
         description: str | None = None,
         with_application: bool = True,
+        hidden: bool = False,
+        aliases: Sequence[str] = (),
     ) -> None:
         """Retain the command and enforce the shared registrar type.
         """  # fmt: skip
-        _ = description, with_application
+        _ = description, with_application, hidden, aliases
         if isinstance(handler, type):
             raise TypeError(_COMMAND_CLASS_ERROR)
         self.handlers[name] = handler

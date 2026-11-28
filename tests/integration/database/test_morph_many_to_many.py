@@ -5,7 +5,7 @@ The tests cover app-scoped aliases, mapped query behavior, and pivot writes.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import anyio
 import pytest
@@ -17,6 +17,7 @@ from titanspan.database import (
     DatabaseQueryError,
     DatabaseServiceProvider,
     Model,
+    ModelCollection,
     MorphPivot,
     morph_to_many,
     morphed_by_many,
@@ -187,6 +188,14 @@ async def test_morph_many_to_many_reads_and_mutates_scoped_pivots(
             "second",
         ]
         assert [tag.name for tag in loaded_videos[0].tags] == ["second"]
+        queried_tags = cast(
+            "ModelCollection[_MorphManyTag]",
+            await post.relation("tags")
+            .where_pivot("label", "like", "post%")
+            .order_by_pivot("label")
+            .get_async(),
+        )
+        assert [tag.name for tag in queried_tags] == ["second"]
 
         matching_posts = await (
             _MorphManyPost.query()

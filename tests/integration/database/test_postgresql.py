@@ -6,7 +6,7 @@ The required CI flag turns a missing URL into a test failure.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import anyio
 import pytest
@@ -23,6 +23,7 @@ from titanspan.database import (
     DatabaseTransactionError,
     MigrationManager,
     Model,
+    ModelCollection,
     MorphMany,
     MorphOne,
     MorphPivot,
@@ -969,6 +970,14 @@ async def test_postgresql_morph_many_to_many_reads_and_writes(
                 )
                 == 1
             )
+            queried_tags = cast(
+                "ModelCollection[PostgreSQLMorphTag]",
+                await owner.relation("tags")
+                .where_pivot("position", ">", 2)
+                .order_by_pivot("position", descending=True)
+                .get_async(),
+            )
+            assert [related.id for related in queried_tags] == [tag.id]
             assert await owner.relation("tags").detach_async(tag.id) == (
                 tag.id,
             )

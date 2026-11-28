@@ -1176,6 +1176,95 @@ async def test_many_to_many_relationship_operations_validate_mapping_and_ids(
         assert await DB.table("through_country_tags").count_async() == 0
 
 
+async def test_many_to_many_pivot_queries_filter_and_order_rows(
+    application: Application,
+) -> None:
+    """Filter and order related models through their pivot attributes.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        country = await ThroughCountry.create_async({"name": "Query"})
+        first = await ThroughTag.create_async({"name": "first"})
+        second = await ThroughTag.create_async({"name": "second"})
+        third = await ThroughTag.create_async({"name": "third"})
+        fourth = await ThroughTag.create_async({"name": "unlabeled"})
+        await country.relation("tags").attach_async(
+            {
+                first.id: {"label": "featured-b"},
+                second.id: {"label": "featured-a"},
+                third.id: {"label": "hidden"},
+                fourth.id: {},
+            },
+        )
+
+        selected = cast(
+            "ModelCollection[ThroughTag]",
+            await country.relation("tags")
+            .where_pivot("label", "like", "featured-%")
+            .order_by_pivot("label")
+            .get_async(),
+        )
+        assert [tag.name for tag in selected] == ["second", "first"]
+
+        def read_sync_relation() -> list[ThroughTag]:
+            """Read an ordered pivot-filtered relation synchronously.
+
+            Returns:
+                Related tags selected through the synchronous Database API.
+            """
+            selected_tags = cast(
+                "ModelCollection[ThroughTag]",
+                country.relation("tags")
+                .where_pivot_in("label", ["hidden", "featured-b"])
+                .order_by_pivot("label", descending=True)
+                .get(),
+            )
+            return list(selected_tags)
+
+        sync_selected = await anyio.to_thread.run_sync(read_sync_relation)
+        assert [tag.name for tag in sync_selected] == ["third", "first"]
+        unlabeled = cast(
+            "ModelCollection[ThroughTag]",
+            await country.relation("tags")
+            .where_pivot_null("label")
+            .get_async(),
+        )
+        assert [tag.name for tag in unlabeled] == ["unlabeled"]
+        either_label = cast(
+            "ModelCollection[ThroughTag]",
+            await country.relation("tags")
+            .where_pivot("label", "featured-a")
+            .where_pivot("label", "featured-a")
+            .where_pivot("label", "hidden", boolean="or")
+            .where_pivot("label", "hidden")
+            .order_by_pivot("label")
+            .get_async(),
+        )
+        assert [tag.name for tag in either_label] == ["second", "third"]
+
+        with pytest.raises(DatabaseQueryError, match="pivot column"):
+            country.relation("tags").where_pivot("unknown", "value")
+        with pytest.raises(DatabaseQueryError, match="operator"):
+            country.relation("tags").where_pivot("label", "xor", "hidden")
+        with pytest.raises(DatabaseQueryError, match="operator"):
+            country.relation("tags").where_pivot(
+                "label",
+                object(),
+                "hidden",
+            )
+        with pytest.raises(DatabaseQueryError, match="and/or"):
+            country.relation("tags").where_pivot(
+                "label",
+                "hidden",
+                boolean=cast("Literal['and', 'or']", "xor"),
+            )
+        with pytest.raises(DatabaseQueryError, match="persisted"):
+            await ThroughCountry(name="Transient").relation("tags").get_async()
+
+
 async def test_many_to_many_relationship_updates_existing_pivot_attributes(
     application: Application,
 ) -> None:

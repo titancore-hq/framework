@@ -6,7 +6,7 @@ transactions so custom pivot state remains under ORM ownership.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import anyio
 import pytest
@@ -18,6 +18,7 @@ from titanspan.database import (
     DatabaseQueryError,
     DatabaseServiceProvider,
     Model,
+    ModelCollection,
     ModelPersistenceCancelledError,
     RelationshipChanges,
 )
@@ -187,6 +188,62 @@ def application(tmp_path: Path) -> Application:
         },
         service_providers=(DatabaseServiceProvider(),),
     )
+
+
+async def test_custom_pivot_queries_filter_and_order_mapped_attributes(
+    application: Application,
+) -> None:
+    """Query custom pivot attributes through the association proxy.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        owner = await _CustomPivotOwner.create_async({"name": "Query"})
+        first = await _CustomPivotTag.create_async({"name": "first"})
+        second = await _CustomPivotTag.create_async({"name": "second"})
+        third = await _CustomPivotTag.create_async({"name": "third"})
+        await owner.relation("tags").attach_async(
+            {
+                first.id: {"role": "viewer"},
+                second.id: {"role": "editor"},
+                third.id: {"role": "admin"},
+            },
+        )
+        with pytest.raises(DatabaseQueryError, match="pivot column"):
+            owner.relation("tags").where_pivot("missing", "value")
+
+        selected = cast(
+            "ModelCollection[_CustomPivotTag]",
+            await owner.relation("tags")
+            .where_pivot_in(
+                "role",
+                ["editor", "viewer"],
+                negate=True,
+            )
+            .order_by_pivot("role")
+            .get_async(),
+        )
+        assert [tag.name for tag in selected] == ["third"]
+
+        def read_sync_relation() -> list[_CustomPivotTag]:
+            """Read custom pivot attributes synchronously.
+
+            Returns:
+                Tags whose mapped pivot role matches the selected value.
+            """
+            selected_tags = cast(
+                "ModelCollection[_CustomPivotTag]",
+                owner.relation("tags")
+                .where_pivot("role", "!=", "viewer")
+                .order_by_pivot("role", descending=True)
+                .get(),
+            )
+            return list(selected_tags)
+
+        sync_selected = await anyio.to_thread.run_sync(read_sync_relation)
+        assert [tag.name for tag in sync_selected] == ["second", "third"]
 
 
 async def test_async_many_to_many_operations_preserve_custom_pivot_models(

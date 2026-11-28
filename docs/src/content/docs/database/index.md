@@ -1135,6 +1135,23 @@ The manager provides sync and async `attach`, `detach`, `sync`,
 `detach()` without IDs removes every association. `sync()` removes omitted
 associations by default; pass `detaching=False` to retain them. These
 operations use the application's Database session and transaction lifecycle.
+Relation managers also provide `where_pivot()`, `where_pivot_in()`,
+`where_pivot_null()`, and `order_by_pivot()` for sync and async retrieval.
+Filtering values remain bound parameters, and custom pivot models accept
+their mapped column attributes:
+
+```python
+featured = await (
+    user.relation("tags")
+    .where_pivot("active", True)
+    .order_by_pivot("position")
+    .get_async()
+)
+```
+
+Use `boolean="or"` to start a new OR group; default AND predicates join
+within each group. The related model's soft-delete and global query scopes
+still apply.
 Pass `timestamps=("created_at", "updated_at")` to `belongs_to_many()` when
 the association table contains both columns. The `relation()` manager writes
 one timezone-aware UTC value to both columns for new associations and updates

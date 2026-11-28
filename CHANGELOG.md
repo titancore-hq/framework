@@ -5,6 +5,9 @@ public release.
 
 ## Unreleased
 
+- Query mapped many-to-many relations by pivot values and order in sync and
+  async workflows; batch pivot inserts safely when attachment rows have
+  different attribute sets.
 - Restore pending mapped changes after pre-save listener failures and task
   cancellation.
 - Support transient default models for missing MorphOne relations.

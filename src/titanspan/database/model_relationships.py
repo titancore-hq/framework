@@ -19,11 +19,13 @@ from typing import (
     cast,
 )
 
-from sqlalchemy import Select, Table, and_, delete, insert, select, update
+from sqlalchemy import Select, Table, and_, delete, insert, or_, select, update
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.associationproxy import AssociationProxy
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
+from sqlalchemy.sql import operators
+from sqlalchemy.sql.selectable import FromClause
 
 from titanspan.database.exceptions import (
     DatabaseConfigurationError,
@@ -31,10 +33,12 @@ from titanspan.database.exceptions import (
     ModelNotFoundError,
     ModelPersistenceCancelledError,
 )
+from titanspan.database.model_collection import ModelCollection
 from titanspan.database.model_state import (
     ensure_session_owner,
     remember_service_graph,
 )
+from titanspan.database.orm_builder import ModelQueryBuilder
 from titanspan.database.relationships import MorphPivot
 from titanspan.facades.database import DB
 
@@ -47,8 +51,10 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Mapper
     from sqlalchemy.sql.base import ReadOnlyColumnCollection
     from sqlalchemy.sql.dml import Delete, Insert, Update
+    from sqlalchemy.sql.elements import ColumnElement
 
     from titanspan.contracts.database import DatabaseService
+    from titanspan.database.model import Model
 _RELATIONSHIP_NOT_FOUND_ERROR = "The mapped relation was not found."
 _MANY_TO_MANY_REQUIRED_ERROR = (
     "Relationship operations require a writable many-to-many relation."
@@ -59,6 +65,11 @@ _PERSISTED_PARENT_REQUIRED_ERROR = (
 _PERSISTED_RELATED_REQUIRED_ERROR = (
     "Related models must be persisted before they can be attached."
 )
+_PIVOT_COLUMN_NOT_FOUND_ERROR = "The mapped pivot column was not found."
+_PIVOT_OPERATOR_UNSUPPORTED_ERROR = (
+    "The pivot comparison operator is not supported."
+)
+_PIVOT_BOOLEAN_INVALID_ERROR = "Pivot filters require an and/or connector."
 _RELATED_MODEL_TYPE_ERROR = "The value is not an instance of the related model."
 _RELATED_MODEL_NOT_FOUND_ERROR = "The requested related model was not found."
 _INVALID_RELATED_IDENTIFIER_ERROR = (
@@ -92,7 +103,22 @@ _PIVOT_MODEL_SAVE_CANCELLED_ERROR = (
 _RELATIONSHIP_QUERY_CHUNK_SIZE = 500
 _MORPH_RELATION_INFO_ITEM_COUNT = 2
 _NO_ASSOCIATION_PROXY = object()
+_PIVOT_VALUE_UNSET = object()
+_PIVOT_COMPARISON_OPERATORS = {
+    "=": operators.eq,
+    "==": operators.eq,
+    "!=": operators.ne,
+    "<>": operators.ne,
+    ">": operators.gt,
+    ">=": operators.ge,
+    "<": operators.lt,
+    "<=": operators.le,
+    "like": operators.like_op,
+    "not like": operators.not_like_op,
+    "ilike": operators.ilike_op,
+}
 _RelationOperation = Literal["attach", "detach", "sync", "toggle"]
+_Boolean = Literal["and", "or"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,6 +353,8 @@ class ManyToManyRelation[ParentT: _ModelHost]:
             raise DatabaseQueryError(_CROSS_CONNECTION_ERROR)
         self._relationship_attribute = getattr(self._parent_type, name)
         self._secondary: object = secondary
+        self._pivot_filters: list[tuple[_Boolean, ColumnElement[bool]]] = []
+        self._pivot_ordering: list[ColumnElement[object]] = []
         (
             self._pivot_timestamps,
             self._timestamped_secondary,
@@ -499,6 +527,297 @@ class ManyToManyRelation[ParentT: _ModelHost]:
             cast("object", secondary_value),
         )
 
+    def _pivot_column(self, name: str) -> ColumnElement[object]:
+        """Resolve one safe column exposed by the mapped pivot.
+
+        Args:
+            name: Mapped pivot attribute or direct association-table column.
+
+        Returns:
+            A SQLAlchemy expression suitable for bound filtering or ordering.
+
+        Raises:
+            DatabaseQueryError: If the name is not one mapped pivot column.
+        """
+        association_info = self._association_info
+        if association_info is not None:
+            mapper = sa_inspect(association_info.association_type)
+            column_property = mapper.column_attrs.get(name)
+            if column_property is None or len(column_property.columns) != 1:
+                raise DatabaseQueryError(_PIVOT_COLUMN_NOT_FOUND_ERROR)
+            return cast(
+                "ColumnElement[object]",
+                getattr(association_info.association_type, name),
+            )
+        secondary = (
+            self._morph_secondary()
+            if self._morph_info is not None
+            else self._secondary
+        )
+        if not isinstance(secondary, FromClause):
+            raise DatabaseQueryError(_PIVOT_UPDATE_UNSUPPORTED_ERROR)
+        pivot_from = cast(
+            "FromClause[ReadOnlyColumnCollection[str, Column[Any]]]",
+            secondary,
+        )
+        column = pivot_from.c.get(name)
+        if column is None:
+            raise DatabaseQueryError(_PIVOT_COLUMN_NOT_FOUND_ERROR)
+        return cast("ColumnElement[object]", column)
+
+    def _append_pivot_filter(
+        self,
+        condition: ColumnElement[bool],
+        boolean: _Boolean,
+    ) -> Self:
+        """Add one bound pivot predicate to this relation query.
+
+        Args:
+            condition: SQLAlchemy expression built from a mapped pivot column.
+            boolean: Connector joining this predicate to preceding predicates.
+
+        Returns:
+            This relation manager for further query composition.
+
+        Raises:
+            DatabaseQueryError: If the boolean connector is invalid.
+        """
+        if boolean not in {"and", "or"}:
+            raise DatabaseQueryError(_PIVOT_BOOLEAN_INVALID_ERROR)
+        self._pivot_filters.append((boolean, condition))
+        return self
+
+    def where_pivot(
+        self,
+        column_name: str,
+        operator_or_value: object,
+        value: object = _PIVOT_VALUE_UNSET,
+        *,
+        boolean: _Boolean = "and",
+    ) -> Self:
+        """Filter the relation through one mapped pivot attribute.
+
+        Args:
+            column_name: Safe mapped pivot attribute or table column.
+            operator_or_value: Equality value, or comparison operator.
+            value: Comparison value when an operator is supplied.
+            boolean: Connector joining the predicate to prior filters.
+
+        Returns:
+            This relation manager for further query composition.
+
+        Raises:
+            DatabaseQueryError: If the pivot column or operator is invalid.
+        """
+        column = self._pivot_column(column_name)
+        if value is _PIVOT_VALUE_UNSET:
+            condition = column == operator_or_value
+        elif isinstance(operator_or_value, str):
+            sql_operator = _PIVOT_COMPARISON_OPERATORS.get(
+                operator_or_value.casefold(),
+            )
+            if sql_operator is None:
+                raise DatabaseQueryError(_PIVOT_OPERATOR_UNSUPPORTED_ERROR)
+            condition = column.operate(sql_operator, value)
+        else:
+            raise DatabaseQueryError(_PIVOT_OPERATOR_UNSUPPORTED_ERROR)
+        return self._append_pivot_filter(
+            cast("ColumnElement[bool]", condition),
+            boolean,
+        )
+
+    def where_pivot_in(
+        self,
+        column_name: str,
+        values: Sequence[object],
+        *,
+        negate: bool = False,
+        boolean: _Boolean = "and",
+    ) -> Self:
+        """Match a pivot attribute against a bound value sequence.
+
+        Args:
+            column_name: Safe mapped pivot attribute or table column.
+            values: Values supplied as bound SQL parameters.
+            negate: Whether to exclude the supplied values.
+            boolean: Connector joining the predicate to prior filters.
+
+        Returns:
+            This relation manager for further query composition.
+        """
+        column = self._pivot_column(column_name)
+        condition = column.not_in(values) if negate else column.in_(values)
+        return self._append_pivot_filter(
+            cast("ColumnElement[bool]", condition),
+            boolean,
+        )
+
+    def where_pivot_null(
+        self,
+        column_name: str,
+        *,
+        negate: bool = False,
+        boolean: _Boolean = "and",
+    ) -> Self:
+        """Match null or non-null values in one pivot attribute.
+
+        Args:
+            column_name: Safe mapped pivot attribute or table column.
+            negate: Whether to select non-null values.
+            boolean: Connector joining the predicate to prior filters.
+
+        Returns:
+            This relation manager for further query composition.
+        """
+        column = self._pivot_column(column_name)
+        condition = column.is_not(None) if negate else column.is_(None)
+        return self._append_pivot_filter(
+            cast("ColumnElement[bool]", condition),
+            boolean,
+        )
+
+    def order_by_pivot(
+        self,
+        column_name: str,
+        *,
+        descending: bool = False,
+    ) -> Self:
+        """Order related models by one mapped pivot attribute.
+
+        Args:
+            column_name: Safe mapped pivot attribute or table column.
+            descending: Whether to order from highest to lowest.
+
+        Returns:
+            This relation manager for further query composition.
+        """
+        column = self._pivot_column(column_name)
+        self._pivot_ordering.append(
+            cast(
+                "ColumnElement[object]",
+                column.desc() if descending else column.asc(),
+            ),
+        )
+        return self
+
+    def _pivot_query_statement(
+        self,
+        service: DatabaseService,
+    ) -> Select[tuple[_ModelHost]]:
+        """Build a scoped query for this parent's related models.
+
+        Args:
+            service: Application-owned Database service for model scopes.
+
+        Returns:
+            ORM select statement joined through the configured pivot relation.
+
+        Raises:
+            DatabaseQueryError: If the parent is not persisted.
+        """
+        parent_key_value = getattr(self._parent, self._parent_key, None)
+        if parent_key_value is None:
+            raise DatabaseQueryError(_PERSISTED_PARENT_REQUIRED_ERROR)
+        statement = cast(
+            "Select[tuple[_ModelHost]]",
+            ModelQueryBuilder(self._related_type, service).to_statement(),
+        ).select_from(self._parent_type)
+        association_info = self._association_info
+        if association_info is None:
+            relationship = sa_inspect(self._parent_type).relationships[
+                self._name
+            ]
+            secondary = self._secondary
+            if not isinstance(secondary, FromClause):
+                raise DatabaseQueryError(_PIVOT_UPDATE_UNSUPPORTED_ERROR)
+            pivot_from = cast(
+                "FromClause[ReadOnlyColumnCollection[str, Column[Any]]]",
+                secondary,
+            )
+            statement = statement.join(
+                pivot_from,
+                relationship.primaryjoin,
+            ).join(
+                self._related_type,
+                relationship.secondaryjoin,
+            )
+        else:
+            statement = statement.join(
+                getattr(
+                    self._parent_type,
+                    association_info.collection_attribute,
+                ),
+            ).join(
+                getattr(
+                    association_info.association_type,
+                    association_info.related_attribute,
+                ),
+            )
+        statement = statement.where(
+            getattr(self._parent_type, self._parent_key) == parent_key_value,
+        )
+        if self._pivot_filters:
+            groups: list[list[ColumnElement[bool]]] = []
+            for boolean, condition in self._pivot_filters:
+                if not groups or boolean == "or":
+                    groups.append([condition])
+                else:
+                    groups[-1].append(condition)
+            statement = statement.where(
+                or_(*(and_(*group) for group in groups)),
+            )
+        if self._pivot_ordering:
+            statement = statement.order_by(*self._pivot_ordering)
+        return statement
+
+    def get(self) -> ModelCollection[Model]:
+        """Load this parent's related models using the sync Database session.
+
+        Returns:
+            Matching related models in pivot ordering.
+        """
+        service = DB.resolve_service()
+        with service.session(self._related_type.connection) as session:
+            ensure_session_owner(self._parent, service, session)
+            results = cast(
+                "Sequence[Model]",
+                session.scalars(
+                    self._pivot_query_statement(service),
+                )
+                .unique()
+                .all(),
+            )
+            for model in results:
+                remember_service_graph(
+                    model,
+                    service,
+                    self._related_type.connection,
+                )
+            return ModelCollection(results)
+
+    async def get_async(self) -> ModelCollection[Model]:
+        """Asynchronously load this parent's related models.
+
+        Returns:
+            Matching related models in pivot ordering.
+        """
+        service = DB.resolve_service()
+        async with service.session_async(
+            self._related_type.connection,
+        ) as session:
+            ensure_session_owner(self._parent, service, session)
+            result = await session.scalars(
+                self._pivot_query_statement(service),
+            )
+            models = cast("Sequence[Model]", result.unique().all())
+            for model in models:
+                remember_service_graph(
+                    model,
+                    service,
+                    self._related_type.connection,
+                )
+            return ModelCollection(models)
+
     def _morph_delete_statement(
         self,
         owner: _ModelHost,
@@ -603,8 +922,11 @@ class ManyToManyRelation[ParentT: _ModelHost]:
         if statement is not None:
             session.execute(statement)
         values = self._morph_insert_values(mutation)
-        if values:
-            session.execute(insert(self._morph_secondary()), values)
+        _execute_pivot_insert_sync(
+            session,
+            insert(self._morph_secondary()),
+            values,
+        )
         updated: list[object] = []
         for identifier in self._pivot_update_identifiers(mutation):
             result = cast(
@@ -644,8 +966,11 @@ class ManyToManyRelation[ParentT: _ModelHost]:
         if statement is not None:
             await session.execute(statement)
         values = self._morph_insert_values(mutation)
-        if values:
-            await session.execute(insert(self._morph_secondary()), values)
+        await _execute_pivot_insert_async(
+            session,
+            insert(self._morph_secondary()),
+            values,
+        )
         updated: list[object] = []
         for identifier in self._pivot_update_identifiers(mutation):
             result = cast(
@@ -1599,8 +1924,7 @@ class ManyToManyRelation[ParentT: _ModelHost]:
             session.execute(statement)
         if mutation.attached:
             statement, parameters = self._pivot_insert_statement(mutation)
-            # Core executemany keeps large attach batches within backend limits.
-            session.execute(statement, parameters)
+            _execute_pivot_insert_sync(session, statement, parameters)
         updated_ids: list[object] = []
         for identifier in self._pivot_update_identifiers(mutation):
             result = cast(
@@ -1726,8 +2050,11 @@ class ManyToManyRelation[ParentT: _ModelHost]:
             await session.execute(statement)
         if mutation.attached:
             statement, parameters = self._pivot_insert_statement(mutation)
-            # Core executemany keeps large attach batches within backend limits.
-            await session.execute(statement, parameters)
+            await _execute_pivot_insert_async(
+                session,
+                statement,
+                parameters,
+            )
         updated_ids: list[object] = []
         for identifier in self._pivot_update_identifiers(mutation):
             result = cast(
@@ -2774,6 +3101,64 @@ def _plan_relationship_changes(
         else ()
     )
     return to_attach, to_detach
+
+
+def _group_pivot_insert_parameters(
+    parameters: Sequence[dict[str, object]],
+) -> tuple[list[dict[str, object]], ...]:
+    """Group adjacent pivot rows by their bound column shape.
+
+    SQLAlchemy executemany requires each parameter mapping in a batch to use
+    the same keys. Adjacent grouping preserves requested row order while
+    retaining batching for rows with the same pivot attributes.
+
+    Args:
+        parameters: Association rows prepared for a Core insert.
+
+    Returns:
+        Executemany batches with consistent column keys.
+    """
+    batches: list[list[dict[str, object]]] = []
+    previous_keys: frozenset[str] | None = None
+    for parameter in parameters:
+        keys = frozenset(parameter)
+        if previous_keys != keys:
+            batches.append([])
+            previous_keys = keys
+        batches[-1].append(parameter)
+    return tuple(batches)
+
+
+def _execute_pivot_insert_sync(
+    session: Session,
+    statement: Insert,
+    parameters: Sequence[dict[str, object]],
+) -> None:
+    """Execute adjacent pivot batches through the active sync session.
+
+    Args:
+        session: Session that owns the relationship transaction.
+        statement: SQLAlchemy Core insert for the association table.
+        parameters: Prepared association row mappings.
+    """
+    for batch in _group_pivot_insert_parameters(parameters):
+        session.execute(statement, batch)
+
+
+async def _execute_pivot_insert_async(
+    session: AsyncSession,
+    statement: Insert,
+    parameters: Sequence[dict[str, object]],
+) -> None:
+    """Execute adjacent pivot batches through the active async session.
+
+    Args:
+        session: Async session that owns the relationship transaction.
+        statement: SQLAlchemy Core insert for the association table.
+        parameters: Prepared association row mappings.
+    """
+    for batch in _group_pivot_insert_parameters(parameters):
+        await session.execute(statement, batch)
 
 
 def _append_related(collection: object, model: _ModelHost) -> None:

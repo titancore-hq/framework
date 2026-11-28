@@ -54,6 +54,15 @@ behaviors independently with `trim_strings` and
 and `*` wildcards; the password fields above are not trimmed. Upload objects,
 raw body bytes, and body streams are unchanged.
 
+`ApplicationBuilder` includes `SecurityHeadersMiddleware` in its default global
+stack. The `http.server.security_headers` mapping overlays the built-in
+`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+`X-Permitted-Cross-Domain-Policies`, and `X-XSS-Protection` values. Header names
+are case-insensitive; a `null` value removes one default. Response-specific
+headers take precedence. Content Security Policy remains application-owned,
+and HSTS must be configured at a deployment boundary that trusts its HTTPS
+termination path.
+
 Precedence is framework defaults, canonical application configuration,
 explicit `Application` configuration values, then immutable per-request
 builder options. Configuration remains shared with the application and is

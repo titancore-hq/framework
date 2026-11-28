@@ -3,6 +3,7 @@
 The integration uses real components and local test services.
 """
 
+from collections.abc import AsyncIterator
 from http import HTTPStatus
 
 import pytest
@@ -17,6 +18,8 @@ from titanspan.http import (
     CorsMiddleware,
     HttpsRedirectMiddleware,
     Response,
+    SecurityHeadersMiddleware,
+    StreamResponse,
     TrustedHostMiddleware,
 )
 
@@ -156,6 +159,30 @@ class ThirdMiddleware:
     _trace: TraceRecorder
 
 
+class ShortCircuitMiddleware:
+    """Return a response before route dispatch to exercise outer policies.
+
+    The middleware models an application-level request rejection.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Stop dispatch and return a native forbidden response.
+
+        Args:
+            request: Current request, intentionally not sent downstream.
+            next_handler: Continuation skipped by this short circuit.
+
+        Returns:
+            The request rejection response.
+        """
+        _ = request, next_handler
+        return Response("blocked", status=HTTPStatus.FORBIDDEN)
+
+
 def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
     None
 ):
@@ -277,6 +304,30 @@ def test_application_builder_inserts_global_middleware_around_reference() -> (
     ]
 
 
+def test_security_headers_wrap_prepended_short_circuiting_middleware() -> None:
+    """Keep the default security layer outside custom short circuits.
+
+    Application middleware cannot silently bypass the response safeguards.
+    """
+    with pytest.raises(ValueError, match="outermost"):
+        Application.builder().insert_http_middleware_before(
+            SecurityHeadersMiddleware,
+            ShortCircuitMiddleware,
+        )
+
+    application = (
+        Application.builder()
+        .prepend_http_middleware(ShortCircuitMiddleware)
+        .build()
+    )
+    with TestClient(application.asgi) as client:
+        result = client.get("/short-circuit")
+
+    assert result.status_code == HTTPStatus.FORBIDDEN
+    assert result.text == "blocked"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
 def test_cors_and_trusted_host_middleware_use_starlette_policy() -> None:
     """Handle CORS preflight and reject untrusted Host values.
 
@@ -352,3 +403,93 @@ def test_https_redirect_middleware_uses_secure_scheme() -> None:
 
     assert result.status_code == HTTPStatus.TEMPORARY_REDIRECT
     assert result.headers["location"] == "https://testserver/secure"
+
+
+def test_builder_applies_secure_headers_with_application_overrides() -> None:
+    """Apply safe defaults and preserve an application's explicit values.
+
+    Each application receives the response policy parsed from its own config.
+    """
+    default_application = Application.builder().build()
+    custom_application = (
+        Application.builder()
+        .with_config(
+            {
+                "http": {
+                    "server": {
+                        "security_headers": {
+                            "X-Frame-Options": "SAMEORIGIN",
+                            "X-Content-Type-Options": None,
+                            "X-Application-Header": "enabled",
+                        }
+                    }
+                }
+            }
+        )
+        .build()
+    )
+    disabled_application = (
+        Application.builder()
+        .remove_http_middleware(SecurityHeadersMiddleware)
+        .build()
+    )
+
+    def default_endpoint() -> Response:
+        """Return a response that uses all configured defaults.
+
+        The outer middleware applies its application policy after dispatch.
+        """
+        return Response("default")
+
+    def custom_endpoint() -> Response:
+        """Keep route-specific values while using application defaults.
+
+        The policy does not overwrite an explicit response header.
+        """
+        return Response(
+            "custom",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
+
+    async def stream_endpoint() -> StreamResponse:
+        """Return a streamed body without consuming its iterator.
+
+        The middleware must finish headers before stream transmission.
+        """
+
+        async def chunks() -> AsyncIterator[str]:
+            """Yield one response chunk while preserving backpressure.
+
+            The response adapter owns iterator cleanup.
+            """
+            yield "streamed"
+
+        return StreamResponse(chunks())
+
+    default_application.router.get("/headers", default_endpoint)
+    custom_application.router.get("/headers", custom_endpoint)
+    custom_application.router.get("/stream", stream_endpoint)
+    disabled_application.router.get("/headers", default_endpoint)
+
+    with TestClient(default_application.asgi) as client:
+        default = client.get("/headers")
+    with TestClient(custom_application.asgi) as client:
+        custom = client.get("/headers")
+        streamed = client.get("/stream")
+    with TestClient(disabled_application.asgi) as client:
+        disabled = client.get("/headers")
+
+    assert default.headers["x-content-type-options"] == "nosniff"
+    assert default.headers["x-frame-options"] == "DENY"
+    assert default.headers["referrer-policy"] == (
+        "strict-origin-when-cross-origin"
+    )
+    assert default.headers["x-permitted-cross-domain-policies"] == "none"
+    assert default.headers["x-xss-protection"] == "0"
+    assert custom.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "x-content-type-options" not in custom.headers
+    assert custom.headers["x-application-header"] == "enabled"
+    assert custom.headers["referrer-policy"] == "no-referrer"
+    assert streamed.text == "streamed"
+    assert streamed.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "x-frame-options" not in disabled.headers

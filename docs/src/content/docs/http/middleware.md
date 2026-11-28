@@ -34,15 +34,27 @@ class RequestIdMiddleware:
         return result
 ```
 
-`ApplicationBuilder.with_http_middleware()` appends middleware in outer-to-
-inner order. `prepend_http_middleware()` inserts classes at the front while
-preserving their order. `insert_http_middleware_before()` and
+`ApplicationBuilder.with_http_middleware()` appends application middleware in
+outer-to-inner order. `prepend_http_middleware()` inserts classes before the
+application stack while preserving their order; the built-in security header
+boundary remains outermost. `insert_http_middleware_before()` and
 `insert_http_middleware_after()` place classes around the first matching
-registered class. They raise `ValueError` when the reference is missing.
+registered class. Inserting before `SecurityHeadersMiddleware` raises
+`ValueError`; remove or replace that boundary explicitly to change its policy.
 `replace_http_middleware()` and `remove_http_middleware()` affect every
 matching class. Global declarations retain intentional duplicates. Each built
 `Application` receives its own stack snapshot, so later builder changes do not
 mutate an existing application.
+
+The canonical `ApplicationBuilder` adds `SecurityHeadersMiddleware` by default.
+It fills missing response headers with the secure values from
+`ServerConfiguration.security_headers`; an endpoint's explicit header wins.
+Set values in `http.server.security_headers` to override or add a header, or
+use `null` to remove a default. Call
+`remove_http_middleware(SecurityHeadersMiddleware)` when an application has a
+deliberate policy at a trusted outer boundary. The defaults omit Content
+Security Policy because it depends on application assets, and HSTS because
+HTTPS termination and trusted proxy configuration are deployment-specific.
 
 The example uses the current native Request implementation's `request_id`
 metadata. Application middleware dependencies resolve from the same request

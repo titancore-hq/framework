@@ -19,6 +19,7 @@ from titanspan.http._backends.asgi import (
     ResponseBackend,
     StreamingResponseBackend,
 )
+from titanspan.http._headers import _HEADER_NAME_CHARS, validate_header
 
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _INVALID_COOKIE_SAMESITE_ERROR = (
@@ -31,8 +32,6 @@ _NEGATIVE_CACHE_AGE_ERROR = "Cache max_age must be non-negative."
 _DOWNLOAD_NAME_LINE_BREAK_ERROR = (
     "Download filename must not contain line breaks."
 )
-_INVALID_HEADER_NAME_ERROR = "Header name contains unsupported characters."
-_INVALID_HEADER_VALUE_ERROR = "Header values must not contain line breaks."
 _INVALID_REDIRECT_STATUS_ERROR = (
     "Redirect status must be 301, 302, 303, 307, or 308."
 )
@@ -43,10 +42,6 @@ _PROTOCOL_RELATIVE_REDIRECT_ERROR = (
     "Protocol-relative redirects are not permitted."
 )
 _EXTERNAL_REDIRECT_ERROR = "External redirects require explicit permission."
-_HEADER_NAME_CHARS = frozenset(
-    "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyz"
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-)
 _COOKIE_VALUE_CHARS = frozenset(
     "!#$%&'()*+-./0123456789:<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`"
     "abcdefghijklmnopqrstuvwxyz{|}~"
@@ -452,22 +447,6 @@ async def _encode_chunks(
     finally:
         if isinstance(iterator, AsyncGenerator):
             await iterator.aclose()
-
-
-def validate_header(name: str, value: str) -> None:
-    """Reject header names and values that could inject new header lines.
-
-    Args:
-        name: Header field name.
-        value: Header field value.
-
-    Raises:
-        ValueError: If either value is malformed or contains line controls.
-    """
-    if not name or any(char not in _HEADER_NAME_CHARS for char in name):
-        raise ValueError(_INVALID_HEADER_NAME_ERROR)
-    if "\r" in value or "\n" in value:
-        raise ValueError(_INVALID_HEADER_VALUE_ERROR)
 
 
 def validate_cookie(

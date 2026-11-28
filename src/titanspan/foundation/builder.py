@@ -30,10 +30,15 @@ if TYPE_CHECKING:
     from titanspan.logging.logger import Logger
     from titanspan.routing.router import Router
 
+from titanspan.http.middleware import SecurityHeadersMiddleware
+
 _DEFAULT_PROVIDER_GROUP = "titanspan.providers"
 _INVALID_PROVIDER_ERROR = "entry point did not provide a ServiceProvider"
 _HTTP_MIDDLEWARE_INSERTION_REFERENCE_ERROR = (
     "HTTP middleware insertion reference is not configured."
+)
+_HTTP_SECURITY_MIDDLEWARE_OUTERMOST_ERROR = (
+    "Security header middleware must remain outermost."
 )
 
 
@@ -57,7 +62,10 @@ class ApplicationBuilder:
         self._settings: Settings | None = None
         self._providers: list[ServiceProvider] = []
         self._external_providers: list[object] = []
-        self._middleware: list[type[HttpMiddleware]] = []
+        # Canonical applications receive conservative response headers.
+        self._middleware: list[type[HttpMiddleware]] = [
+            SecurityHeadersMiddleware,
+        ]
         self._asgi_middleware: list[Middleware] = []
         self._route_middleware_aliases: list[
             tuple[str, type[HttpMiddleware]]
@@ -264,15 +272,21 @@ class ApplicationBuilder:
         self,
         *middleware: type[HttpMiddleware],
     ) -> Self:
-        """Prepend global HTTP middleware without reversing its order.
+        """Prepend application middleware without moving security defaults.
 
         Args:
-            *middleware: Middleware classes in outer-to-inner order.
+            *middleware: Classes inserted before existing application classes.
 
         Returns:
             This builder for chained configuration.
         """
-        self._middleware[0:0] = middleware
+        index = (
+            1
+            if self._middleware
+            and self._middleware[0] is SecurityHeadersMiddleware
+            else 0
+        )
+        self._middleware[index:index] = middleware
         return self
 
     def insert_http_middleware_before(
@@ -280,7 +294,7 @@ class ApplicationBuilder:
         reference: type[HttpMiddleware],
         *middleware: type[HttpMiddleware],
     ) -> Self:
-        """Insert global middleware before the first matching class.
+        """Insert middleware before the first matching class.
 
         Args:
             reference: Existing class used as the insertion anchor.
@@ -290,8 +304,14 @@ class ApplicationBuilder:
             This builder for chained configuration.
 
         Raises:
-            ValueError: If the reference is not in the current stack.
+            ValueError: If the reference is missing or is the outer security
+                boundary.
         """
+        if (
+            reference is SecurityHeadersMiddleware
+            and reference in self._middleware
+        ):
+            raise ValueError(_HTTP_SECURITY_MIDDLEWARE_OUTERMOST_ERROR)
         self._insert_http_middleware(reference, middleware, after=False)
         return self
 

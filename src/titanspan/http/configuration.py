@@ -6,10 +6,11 @@ the request boundary and pooled outgoing clients.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
+from titanspan.http._headers import validate_header
 from titanspan.http.exceptions import HttpConfigurationError
 
 if TYPE_CHECKING:
@@ -20,6 +21,17 @@ _DEFAULT_TRIM_EXCEPTIONS = (
     "current_password",
     "password",
     "password_confirmation",
+)
+# CSP depends on app assets and HSTS depends on trusted TLS termination.
+_DEFAULT_SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    ("X-Permitted-Cross-Domain-Policies", "none"),
+    ("X-XSS-Protection", "0"),
+)
+_SECURITY_HEADERS_ERROR = (
+    "[http.server.security_headers] must map header names to strings or null."
 )
 _KEEPALIVE_EXCEEDS_CONNECTIONS_ERROR = (
     "[http.client.max_keepalive_connections] cannot exceed "
@@ -39,6 +51,7 @@ class ServerConfiguration:
         trim_strings: Whether parsed request strings are trimmed.
         convert_empty_strings_to_null: Whether empty strings become ``None``.
         trim_exceptions: Input paths whose string values are not trimmed.
+        security_headers: Header defaults applied to native HTTP responses.
     """
 
     max_body_size: int = _DEFAULT_BODY_LIMIT
@@ -48,6 +61,7 @@ class ServerConfiguration:
     trim_strings: bool = True
     convert_empty_strings_to_null: bool = True
     trim_exceptions: tuple[str, ...] = _DEFAULT_TRIM_EXCEPTIONS
+    security_headers: tuple[tuple[str, str], ...] = _DEFAULT_SECURITY_HEADERS
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +152,9 @@ class HttpConfiguration:
                     _DEFAULT_TRIM_EXCEPTIONS,
                 ),
                 "http.server.trim_exceptions",
+            ),
+            security_headers=_security_headers(
+                repository.get("http.server.security_headers", {}),
             ),
         )
         client = ClientConfiguration(
@@ -290,6 +307,45 @@ def _string(value: object, key: str) -> str:
         message = f"[{key}] must be a string."
         raise HttpConfigurationError(message)
     return value
+
+
+def _security_headers(value: object) -> tuple[tuple[str, str], ...]:
+    """Overlay validated header values on the secure defaults.
+
+    Null values remove one default. Header names match case-insensitively.
+
+    Args:
+        value: Header overrides read from the canonical config repository.
+
+    Returns:
+        Immutable ordered header pairs for one application.
+
+    Raises:
+        HttpConfigurationError: If the mapping contains unsafe values.
+    """
+    if not isinstance(value, Mapping):
+        raise HttpConfigurationError(_SECURITY_HEADERS_ERROR)
+
+    headers = {
+        name.casefold(): (name, header_value)
+        for name, header_value in _DEFAULT_SECURITY_HEADERS
+    }
+    items = cast("Mapping[object, object]", value)
+    for name, header_value in items.items():
+        if not isinstance(name, str) or (
+            header_value is not None and not isinstance(header_value, str)
+        ):
+            raise HttpConfigurationError(_SECURITY_HEADERS_ERROR)
+        try:
+            validate_header(name, "" if header_value is None else header_value)
+        except ValueError as error:
+            raise HttpConfigurationError(_SECURITY_HEADERS_ERROR) from error
+        normalized = name.casefold()
+        if header_value is None:
+            headers.pop(normalized, None)
+        else:
+            headers[normalized] = (name, header_value)
+    return tuple(headers.values())
 
 
 __all__ = [

@@ -37,5 +37,13 @@ Use `CorsMiddleware`, `TrustedHostMiddleware`, and
 the ASGI server's trusted proxy handling with an explicit proxy allowlist.
 Titanspan does not trust forwarded headers by default.
 
+The canonical `ApplicationBuilder` adds response security headers by default:
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict referrer
+policy, cross-domain policy denial, and disabled legacy XSS filtering. The
+application can override or remove these through `http.server.security_headers`;
+explicit response headers take precedence. Configure Content Security Policy
+for the assets the application serves. Configure HSTS only at a deployment
+boundary that trusts the HTTPS termination path.
+
 Authentication, authorization, session, CSRF, and distributed rate-limit
 policies require their owning components.

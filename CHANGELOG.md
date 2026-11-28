@@ -23,6 +23,8 @@ public release.
   insertion, removal, and replacement while retaining declaration parameters.
 - Apply the default `web` and `api` middleware groups to their conventional
   route files, with application-scoped group customization.
+- Add application-scoped secure response headers with safe defaults and
+  validated configuration overrides.
 - Register route middleware aliases and groups through the canonical
   ApplicationBuilder with per-application Router isolation.
 - Generate HTTP middleware under the conventional

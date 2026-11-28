@@ -54,6 +54,7 @@ from titanspan.http.helpers import request, response
 from titanspan.http.middleware import (
     CorsMiddleware,
     HttpsRedirectMiddleware,
+    SecurityHeadersMiddleware,
     TrustedHostMiddleware,
 )
 from titanspan.http.request import Request
@@ -131,6 +132,7 @@ __all__ = [
     "RequestPayload",
     "Response",
     "ResponseFactory",
+    "SecurityHeadersMiddleware",
     "SentRequest",
     "ServerConfiguration",
     "ServerSentEvent",

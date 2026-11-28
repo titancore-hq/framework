@@ -25,6 +25,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Streaming and SSE response encoding | `StreamResponse`, `ServerSentEvent` | Response unit and ASGI lifecycle tests |
 | Ordered dependency-injected middleware | `HttpMiddleware` | `tests/integration/http/test_middleware.py`; installed reference app verifies global request-ID middleware |
 | Global middleware stack append, prepend, insert-before, insert-after, replace, and remove | `ApplicationBuilder` | `tests/integration/http/test_middleware.py` exercises real ASGI order and post-build isolation |
+| Application-scoped secure response headers with per-header overrides | `SecurityHeadersMiddleware`, `ServerConfiguration` | `test_builder_applies_secure_headers_with_application_overrides` exercises native and streaming responses across applications |
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups`; route-discovery integration |

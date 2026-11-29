@@ -7,13 +7,15 @@ CLI generator and sends native ASGI requests through the installed wheel.
 from __future__ import annotations
 
 import json
+import select
+import signal
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from subprocess import run
+from subprocess import PIPE, Popen, run
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, ClassVar, Literal, TypedDict, cast
 
@@ -127,6 +129,78 @@ _EXPECTED_UPLOADED_DOCUMENT = {
 }
 _HTTP_OK_STATUS = 200
 _HTTP_UNPROCESSABLE_STATUS = 422
+_CONSOLE_SIGNAL_READY_TIMEOUT_SECONDS = 10
+_CONSOLE_SIGNAL_SHUTDOWN_TIMEOUT_SECONDS = 10
+_CONSOLE_SIGNAL_EXIT_CODE = 143
+_CONSOLE_SIGNAL_SMOKE_SCRIPT = '''
+"""Exercise signal handling through an isolated installed package."""
+
+from pathlib import Path
+
+import anyio
+from titanspan.console import CommandFinished, Console
+from titanspan.contracts.events import EventDispatcher
+from titanspan.contracts.foundation import ServiceProvider
+from titanspan.foundation import Application
+
+finished: list[int | None] = []
+
+
+def record_finished(event: CommandFinished) -> None:
+    """Retain the command result for the shutdown assertion.
+
+    Args:
+        event: Final event emitted by the command execution.
+    """
+    finished.append(event.exit_code)
+
+
+def create_application(provider: ServiceProvider) -> Application:
+    """Build the application used by this installed-wheel process.
+
+    Args:
+        provider: Console provider registered by the command runtime.
+
+    Returns:
+        The unstarted application owned by the Console runtime.
+    """
+    application = (
+        Application.builder().with_service_provider(provider).build()
+    )
+    dispatcher = application.container.make(EventDispatcher)
+    dispatcher.listen(CommandFinished, record_finished)
+
+    def record_shutdown() -> None:
+        """Write the command result after Foundation shuts down.
+
+        The parent reads this marker after the process exits.
+        """
+        result = finished[-1] if finished else None
+        Path("console-signal-shutdown.txt").write_text(
+            "missing" if result is None else str(result),
+            encoding="utf-8",
+        )
+        print(f"FINISHED {result}", flush=True)
+
+    application.on_shutdown(record_shutdown)
+    return application
+
+
+console = Console(application_factory=create_application)
+
+
+@console.command("wait")
+async def wait_for_signal() -> None:
+    """Wait until the parent sends a process signal.
+
+    The parent uses this output to synchronize signal delivery.
+    """
+    print("READY", flush=True)
+    await anyio.sleep_forever()
+
+
+console.run()
+'''
 
 
 class _SmokeRollbackError(RuntimeError):
@@ -257,6 +331,8 @@ class SmokeResult(TypedDict):
             schema, transactions, models, and relationships worked.
         number_utilities_verified: Whether Number formatting and spelling
             worked from the standard package installation.
+        console_signal_verified: Whether an installed-wheel command handled
+            SIGTERM and completed application shutdown.
     """
 
     health: object
@@ -279,6 +355,7 @@ class SmokeResult(TypedDict):
     queue_dispatch_verified: bool
     database_verified: bool
     number_utilities_verified: bool
+    console_signal_verified: bool
 
 
 class _ComponentFakeResults(TypedDict):
@@ -441,6 +518,11 @@ async def run_smoke() -> SmokeResult:
             Number.format(1234.5) == "1,234.5"
             and Number.spell(42) == "forty-two"
         )
+        console_signal_verified = await anyio.to_thread.run_sync(
+            _verify_installed_console_signal,
+            base_path,
+            abandon_on_cancel=False,
+        )
 
     result: SmokeResult = {
         "health": primary_http["health"].body,
@@ -475,6 +557,7 @@ async def run_smoke() -> SmokeResult:
         "queue_dispatch_verified": queue_dispatch_verified,
         "database_verified": database_verified,
         "number_utilities_verified": number_utilities_verified,
+        "console_signal_verified": console_signal_verified,
     }
     require_smoke_success(result)
     return result
@@ -655,6 +738,71 @@ def _invoke_maintenance_command(
             f"(status {result.returncode})."
         )
         raise RuntimeError(message)
+
+
+def _verify_installed_console_signal(base_path: Path) -> bool:
+    """Verify SIGTERM status and shutdown through the installed Console.
+
+    Args:
+        base_path: Temporary application root isolated from repository code.
+
+    Returns:
+        Whether the wheel handled SIGTERM and finalized its Application.
+
+    Raises:
+        RuntimeError: If the command, signal status, or shutdown differs.
+    """
+    application_root = base_path / "console-signal"
+    application_root.mkdir()
+    marker = application_root / "console-signal-shutdown.txt"
+    process = Popen(  # noqa: S603
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            _CONSOLE_SIGNAL_SMOKE_SCRIPT,
+            "wait",
+        ],
+        cwd=application_root,
+        stdout=PIPE,
+        stderr=PIPE,
+        text=True,
+    )
+    try:
+        if process.stdout is None:
+            message = "Installed Console signal output was not captured."
+            raise RuntimeError(message)
+        readable, _, _ = select.select(
+            [process.stdout],
+            [],
+            [],
+            _CONSOLE_SIGNAL_READY_TIMEOUT_SECONDS,
+        )
+        if not readable or process.stdout.readline().strip() != "READY":
+            message = "Installed Console signal command did not start."
+            raise RuntimeError(message)
+        process.send_signal(signal.SIGTERM)
+        stdout, _ = process.communicate(
+            timeout=_CONSOLE_SIGNAL_SHUTDOWN_TIMEOUT_SECONDS,
+        )
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate(
+                timeout=_CONSOLE_SIGNAL_SHUTDOWN_TIMEOUT_SECONDS,
+            )
+
+    if (
+        process.returncode != _CONSOLE_SIGNAL_EXIT_CODE
+        or not marker.is_file()
+        or marker.read_text(encoding="utf-8") != str(_CONSOLE_SIGNAL_EXIT_CODE)
+        or f"FINISHED {_CONSOLE_SIGNAL_EXIT_CODE}" not in stdout
+    ):
+        message = (
+            "Installed Console did not record SIGTERM status and shutdown."
+        )
+        raise RuntimeError(message)
+    return True
 
 
 async def _verify_installed_database(base_path: Path) -> bool:
@@ -2135,6 +2283,7 @@ def require_smoke_success(result: SmokeResult) -> None:
         "installed Queue integration": result["queue_dispatch_verified"],
         "installed Database integration": result["database_verified"],
         "Number utilities": result["number_utilities_verified"],
+        "installed Console signal shutdown": result["console_signal_verified"],
         "typed JSON validation": result["json_validation_safe"],
         "response cookie handling": result["response_cookie_verified"],
     }

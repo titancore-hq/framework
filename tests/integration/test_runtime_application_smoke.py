@@ -26,6 +26,7 @@ async def test_runtime_smoke_uses_native_routing_and_injected_services() -> (
 
     assert result["database_verified"] is True
     assert result["number_utilities_verified"] is True
+    assert result["console_signal_verified"] is True
     assert result["health"] == {
         "status": "ok",
         "application": "Document Processor",
@@ -85,6 +86,7 @@ def test_installed_smoke_rejects_a_failed_integration_check() -> None:
         "health": {},
         "documents": {},
         "uploaded_document": {},
+        "console_signal_verified": True,
         "invalid_upload": {"status": _HTTP_UNPROCESSABLE_STATUS, "body": {}},
         "json_metadata": {},
         "json_validation_safe": True,

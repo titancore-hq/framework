@@ -79,3 +79,22 @@ def test_comment_check_ignores_ordinary_pure_functions() -> None:
     )
 
     assert validate_source(Path("sample.py"), source) == []
+
+
+def test_comment_check_requires_rationale_at_each_risky_call() -> None:
+    """Reject a rationale that explains a different call in the same function.
+
+    Multiple operations can have different lifetimes and failure behavior.
+    """
+    source = (
+        "async def start() -> None:\n"
+        "    # The scope owns this task and propagates cancellation safely.\n"
+        "    asyncio.create_task(run())\n"
+        "    data = await load_data()\n"
+        "    work = prepare(data)\n"
+        "    asyncio.create_task(work)\n"
+    )
+
+    errors = validate_source(Path("sample.py"), source)
+    assert len(errors) == 1
+    assert errors[0].startswith("sample.py:6:")

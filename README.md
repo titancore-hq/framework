@@ -21,7 +21,7 @@ sessions, and a Redis client.
 
 Applications own their database models, migrations, and authentication.
 Install the optional `ai` extra to compose native LangChain and LangGraph
-services. See the [application foundation guide](docs/src/content/docs/foundation/index.md)
+services. See the [application foundation guide](docs/foundation/index.md)
 and [roadmap](ROADMAP.md). The previous implementation is preserved on
 the `archive/pre-reset-2026-11-29` branch and `pre-reset-2026-11-29` tag.
 
@@ -61,9 +61,9 @@ Docker, documentation browser tests, and pre-commit checks. See
 
 ## Architecture
 
-The design priority is to delegate infrastructure to mature libraries, adapt
-only at useful application boundaries, compose through the framework
-lifecycle, and extend only for demonstrated needs. The framework uses Dishka
+The framework delegates infrastructure to mature libraries. It adapts them
+at application boundaries and composes them through the application
+lifecycle. It extends them for demonstrated needs. The framework uses Dishka
 for dependency resolution, Pydantic Settings for configuration, and FastAPI
 with Starlette for HTTP applications.
 

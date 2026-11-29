@@ -1,18 +1,17 @@
-import { copyFile, mkdir, readdir, readFile, stat } from "node:fs/promises";
-import { constants } from "node:fs";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_DIST = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../dist",
+  "../../.cache/zensical-site",
 );
 
 /**
  * Add `.html` aliases for directory pages in a static site build.
  *
  * GitHub Pages serves extensionless clean URLs from sibling `.html` files,
- * while Starlight's directory output serves the same route with a slash.
+ * while Zensical's directory output serves the same route with a slash.
  * Emitting both forms keeps existing Titanspan URLs available.
  *
  * @param {string} distRoot Built documentation directory.
@@ -31,7 +30,9 @@ export async function addCleanUrlAliases(distRoot = DEFAULT_DIST) {
       path.dirname(pageDirectory),
       `${path.basename(pageDirectory)}.html`,
     );
-    await ensureAlias(indexFile, alias);
+    if (alias === path.join(root, "404.html")) continue;
+    const route = path.relative(root, pageDirectory).split(path.sep).join("/");
+    await ensureAlias(indexFile, alias, `/framework/${route}/`);
   }
 }
 
@@ -66,22 +67,22 @@ async function collectIndexFiles(root) {
 /**
  * Create an alias without replacing conflicting generated output.
  *
- * @param {string} source Starlight directory index page.
+ * @param {string} source Zensical directory index page.
  * @param {string} alias Clean URL `.html` file.
+ * @param {string} base Canonical route for relative links and assets.
  * @returns {Promise<void>} Completion of alias creation or validation.
  */
-async function ensureAlias(source, alias) {
+async function ensureAlias(source, alias, base) {
+  const page = (await readFile(source, "utf8"))
+    .replace("<head>", `<head><base href="${base}">`)
+    .replace(/("base":)"[^"]*"/, '$1"/framework"');
   try {
-    await copyFile(source, alias, constants.COPYFILE_EXCL);
+    await writeFile(alias, page, { flag: "wx" });
   } catch (error) {
     if (!isExistingFileError(error)) {
       throw error;
     }
-    const [sourceContents, aliasContents] = await Promise.all([
-      readFile(source),
-      readFile(alias),
-    ]);
-    if (!sourceContents.equals(aliasContents)) {
+    if (page !== await readFile(alias, "utf8")) {
       throw new Error(`Clean URL alias collides with existing file: ${alias}`);
     }
   }

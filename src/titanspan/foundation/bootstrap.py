@@ -38,7 +38,9 @@ def bootstrap(
     redis_url = str(config.cache.url) if config.cache.url is not None else None
     native: list[BaseProvider] = [
         AgentProvider(),
-        CacheStoresProvider(redis_url, config.cache.memory_size),
+        CacheStoresProvider(
+            redis_url, config.cache.memory_size, config.cache.prefix
+        ),
         HttpClientProvider(),
     ]
     if config.database.url is not None:

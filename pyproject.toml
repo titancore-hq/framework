@@ -90,6 +90,9 @@ dev = [
     "types-pyyaml>=6.0,<7",
     "yamllint>=1.37,<2",
 ]
+docs = [
+    "zensical==0.1.4",
+]
 
 [tool.uv]
 default-groups = ["dev"]

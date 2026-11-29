@@ -164,3 +164,26 @@ async def test_protected_native_ai_endpoint_uses_standard_services() -> None:
         await Cache.clear()
         assert await Cache.get("alice") is None
         assert await raw.get("outside-framework-cache") == b"retained"
+
+
+async def test_redis_cache_prefix_isolates_applications(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Isolate writes and clearing on a shared Redis database.
+
+    Both applications can cache their own value under the same logical key.
+    """
+    monkeypatch.setenv("CACHE__URL", environ["TITANSPAN_SMOKE_CACHE"])
+    monkeypatch.setenv("CACHE__PREFIX", "first:cache:")
+    first = bootstrap()
+    monkeypatch.setenv("CACHE__PREFIX", "second:cache:")
+    second = bootstrap()
+    async with first:
+        await Cache.put("shared", "first", ttl=60)
+        async with second:
+            assert await Cache.get("shared") is None
+            await Cache.put("shared", "second", ttl=60)
+            await Cache.clear()
+            assert await Cache.get("shared") is None
+        assert await Cache.get("shared") == "first"
+        await Cache.clear()

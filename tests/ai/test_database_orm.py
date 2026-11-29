@@ -332,3 +332,23 @@ async def test_first_limits_the_sql_and_respects_zero(
             assert await User.query().limit(0).first() is None
         finally:
             event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+
+async def test_nested_application_scopes_resolve_separate_sessions() -> None:
+    """Resolve one native session per scope even within one task.
+
+    Leaving the inner scope restores the outer session.
+    """
+    url = environ["TITANSPAN_SMOKE_POSTGRES"].replace(
+        "postgresql:",
+        "postgresql+psycopg:",
+    )
+    app = Application(providers=(DatabaseProvider(url),))
+    async with app, app.scope() as scope:
+        outer = await DB.session()
+        assert outer is await scope.make(AsyncSession)
+        async with app.scope() as nested:
+            inner = await DB.session()
+            assert inner is await nested.make(AsyncSession)
+            assert inner is not outer
+        assert await DB.session() is outer

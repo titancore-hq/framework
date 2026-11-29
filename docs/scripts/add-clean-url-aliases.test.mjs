@@ -16,7 +16,7 @@ test("adds clean path aliases for nested directory pages", async () => {
     await writeFile(path.join(dist, "index.html"), "home", "utf8");
     await writeFile(
       path.join(dist, "architecture", "index.html"),
-      "architecture",
+      '<head></head><script id="__config">{"base":".."}</script>',
       "utf8",
     );
     await writeFile(
@@ -29,7 +29,8 @@ test("adds clean path aliases for nested directory pages", async () => {
 
     assert.equal(
       await readFile(path.join(dist, "architecture.html"), "utf8"),
-      "architecture",
+      '<head><base href="/framework/architecture/"></head>' +
+        '<script id="__config">{"base":"/framework"}</script>',
     );
     assert.equal(
       await readFile(path.join(dist, "container", "scopes.html"), "utf8"),

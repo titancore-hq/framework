@@ -37,6 +37,10 @@ class CacheConfig(BaseModel):
 
     url: RedisDsn | None = None
     memory_size: int = Field(default=256, gt=0)
+    prefix: str = Field(
+        default="titanspan:cache:",
+        pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*:$",
+    )
 
 
 class AIConfig(BaseModel):

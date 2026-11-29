@@ -1,6 +1,6 @@
 extends: Std.Readability.SentenceLength
 message: "This sentence has %d words; keep it under 26 words."
-level: warning
+level: error
 max: 25
 tests:
   - name: flags a sentence over 25 words

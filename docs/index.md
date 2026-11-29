@@ -1,17 +1,8 @@
 ---
 title: Titanspan
-template: splash
-hero:
-  title: Titanspan
-  tagline: Engineer beyond limits.
-  actions:
-    - text: Get started
-      link: /framework/getting-started/installation/
-      variant: primary
-    - text: Explore the foundation
-      link: /framework/foundation/
-      variant: minimal
 ---
+
+Engineer beyond limits.
 
 Titanspan is an opinionated, async-first Python framework for agentic AI,
 stateful workflows, orchestration, and concurrent data processing. It aims
@@ -25,16 +16,16 @@ application lifecycle, path resolution, Pydantic Settings integration,
 Dishka dependency injection, and a FastAPI application boundary. The official
 application skeleton demonstrates this foundation in a working HTTP app.
 
-Database, queues, authentication, and other feature modules are not part of
-the current framework. Planned capabilities are not available APIs.
+The framework also provides database, cache, authentication, queue,
+and AI integrations. See the foundation guide for setup and native access.
 
 ## Start here
 
-- [Install the framework from source](/framework/getting-started/installation/).
-- [Run the Hello World example](/framework/getting-started/hello-world/).
-- [Read the application foundation guide](/framework/foundation/).
-- [Understand dependency ownership](/framework/architecture/).
-- [See current development status](/framework/development/roadmap/).
+- [Install the framework from source](getting-started/installation.md).
+- [Run the Hello World example](getting-started/hello-world.md).
+- [Read the application foundation guide](foundation/index.md).
+- [Understand dependency ownership](architecture/index.md).
+- [See current development status](development/roadmap.md).
 
 ## Development
 

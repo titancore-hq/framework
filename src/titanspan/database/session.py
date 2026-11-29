@@ -17,12 +17,25 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import SessionTransactionOrigin
 
-from titanspan.container.injection import current_scope
+from titanspan.container.injection import ActiveScope, current_scope
 
-_binding: ContextVar[tuple[AsyncSession, object] | None] = ContextVar(
+type _Binding = tuple[AsyncSession, object, ActiveScope | None]
+
+_binding: ContextVar[_Binding | None] = ContextVar(
     "titanspan_database_session",
     default=None,
 )
+
+
+def _execution_scope() -> ActiveScope | None:
+    """Read the facade scope when running in a framework execution.
+
+    Explicit database scopes can also operate with a standalone factory.
+    """
+    try:
+        return current_scope()
+    except RuntimeError:
+        return None
 
 
 async def current_session() -> AsyncSession:
@@ -30,16 +43,15 @@ async def current_session() -> AsyncSession:
 
     Explicit sessions remain restricted to their original task.
     """
+    scope = _execution_scope()
     binding = _binding.get()
     message = "Open a database session scope in this task first."
-    if binding is not None:
+    if binding is not None and binding[2] is scope:
         if binding[1] is not current_task():
             raise RuntimeError(message)
         return binding[0]
-    try:
-        scope = current_scope()
-    except RuntimeError as exc:
-        raise RuntimeError(message) from exc
+    if scope is None:
+        raise RuntimeError(message)
     try:
         return await scope.make(AsyncSession)
     except NoFactoryError as exc:
@@ -61,7 +73,7 @@ async def session_scope(
     async with factory() as session:
         # Context variables propagate to children. Check the task on access
         # so a child cannot reuse its parent's SQLAlchemy session.
-        token = _binding.set((session, current_task()))
+        token = _binding.set((session, current_task(), _execution_scope()))
         try:
             yield session
         finally:

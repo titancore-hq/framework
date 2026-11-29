@@ -1,6 +1,6 @@
 extends: Std.Readability.SentenceLength
-message: "This procedure has %d words; target 20 words or fewer."
-level: warning
+message: "This procedure has %d words; use 20 words or fewer."
+level: error
 scope: sentence & list
 max: 20
 tests:

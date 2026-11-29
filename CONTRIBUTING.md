@@ -44,9 +44,9 @@ security scans, package verification, documentation checks, and the
 fail-closed CI gate remain required. Do not lower a gate or weaken an
 assertion to make work pass.
 
-Follow the [engineering standards](docs/src/content/docs/development/standards.md),
-[writing standards](docs/src/content/docs/development/writing-standards.md),
-and [glossary](docs/src/content/docs/development/glossary.md). Preserve the
+Follow the [engineering standards](docs/development/standards.md),
+[writing standards](docs/development/writing-standards.md),
+and [glossary](docs/development/glossary.md). Preserve the
 MIT license and existing attribution.
 
 ## Issues and pull requests

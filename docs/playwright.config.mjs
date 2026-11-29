@@ -1,13 +1,25 @@
+import { mkdir, symlink } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "@playwright/test";
 
 const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4321";
 const baseURL = `http://127.0.0.1:${testPort}/framework/`;
 
+const preview = fileURLToPath(new URL("../.cache/docs-preview/", import.meta.url));
+const site = fileURLToPath(new URL("../.cache/zensical-site/", import.meta.url));
+await mkdir(preview, { recursive: true });
+try {
+  await symlink(site, `${preview}/framework`, "junction");
+} catch (error) {
+  if (error.code !== "EEXIST") throw error;
+}
+
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 120_000,
   expect: { timeout: 10_000 },
-  fullyParallel: true,
+  workers: 1,
   reporter: "list",
   outputDir: "./test-results",
   use: {
@@ -18,9 +30,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `npm run docs:preview -- --host 127.0.0.1 --port ${testPort} --ignore-lock`,
+    command: `uv run --locked python -m http.server ${testPort} --bind 127.0.0.1 --directory "${preview}"`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });

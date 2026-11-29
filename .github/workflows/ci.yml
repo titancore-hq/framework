@@ -674,7 +674,7 @@ jobs:
         run: make docker-check
 
   docs-build:
-    name: "Docs: Starlight build and browser tests"
+    name: "Docs: Zensical build and browser tests"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [lockfile]
@@ -683,6 +683,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Python tools
+        uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.12"
       - name: Install Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -694,7 +698,7 @@ jobs:
       - name: Audit documentation dependencies
         run: npm audit --prefix docs --audit-level=moderate
       - name: Build and validate documentation
-        run: npm --prefix docs run docs:build
+        run: make docs-build
       - name: Install Playwright browser
         working-directory: docs
         run: npx playwright install --with-deps chromium
@@ -703,8 +707,9 @@ jobs:
       - name: Upload built documentation
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: starlight-site
-          path: docs/dist
+          name: zensical-site
+          path: .cache/zensical-site
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 

@@ -21,9 +21,9 @@ to run the optional AI profile against disposable services. `make ci` adds depen
 license audits, secret scanning, package validation, documentation build and
 browser checks, Docker, and pre-commit.
 
-The current workflow also verifies the package on supported Python versions,
-builds a wheel and source archive, installs the wheel outside the repository,
-and tests a real FastAPI request with Dishka injection. A separate required
+The workflow verifies the package on supported Python versions. It builds
+a wheel and source archive, then installs the wheel outside the repository.
+An installed-package smoke test exercises FastAPI and Dishka injection. A separate required
 AI smoke job contributes coverage for the optional components. The runtime
 license audit includes the AI profile.
 

@@ -73,47 +73,40 @@ def _is_explanatory(comment: str) -> bool:
     return len(WORD_PATTERN.findall(comment)) >= MINIMUM_COMMENT_WORDS
 
 
-def _risk_labels(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
-    """Identify selected risky operations from call nodes, not string text.
+def _risk_labels(node: ast.Call) -> list[str]:
+    """Identify risk patterns in a call.
 
-    Args:
-        node: Function or method implementation under review.
-
-    Returns:
-        Distinct operation labels requiring an explanatory comment.
+    Each call requires its own nearby rationale.
     """
     labels: set[str] = set()
-    for child in ast.walk(node):
-        if not isinstance(child, ast.Call):
-            continue
-        if isinstance(child.func, ast.Name):
-            name = child.func.id
-        elif isinstance(child.func, ast.Attribute):
-            name = child.func.attr
-        else:
-            name = ""
-        label = RISK_CALLS.get(name)
-        if label == "subprocess execution" and not (
-            isinstance(child.func, ast.Attribute)
-            and isinstance(child.func.value, ast.Name)
-            and child.func.value.id == "subprocess"
+    if isinstance(node.func, ast.Name):
+        name = node.func.id
+    elif isinstance(node.func, ast.Attribute):
+        name = node.func.attr
+    else:
+        name = ""
+    label = RISK_CALLS.get(name)
+    if label == "subprocess execution" and not (
+        isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "subprocess"
+    ):
+        label = None
+    if label == "unsafe deserialization" and not (
+        isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "pickle"
+    ):
+        label = None
+    if label is not None:
+        labels.add(label)
+    for keyword in node.keywords:
+        if (
+            keyword.arg == "shell"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
         ):
-            label = None
-        if label == "unsafe deserialization" and not (
-            isinstance(child.func, ast.Attribute)
-            and isinstance(child.func.value, ast.Name)
-            and child.func.value.id == "pickle"
-        ):
-            label = None
-        if label is not None:
-            labels.add(label)
-        for keyword in child.keywords:
-            if (
-                keyword.arg == "shell"
-                and isinstance(keyword.value, ast.Constant)
-                and keyword.value.value is True
-            ):
-                labels.add("shell execution")
+            labels.add("shell execution")
     return sorted(labels)
 
 
@@ -136,14 +129,14 @@ def validate_source(path: Path, source: str) -> list[str]:
 
     errors: list[str] = []
     for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if not isinstance(node, ast.Call):
             continue
         end_line = node.end_lineno or node.lineno
         risks = _risk_labels(node)
         if not risks:
             continue
 
-        first_relevant_line = max(1, node.lineno - 2)
+        first_relevant_line = node.lineno - 1
         explanatory = any(
             first_relevant_line <= line_number <= end_line
             and _is_explanatory(comment)
@@ -152,7 +145,7 @@ def validate_source(path: Path, source: str) -> list[str]:
         if not explanatory:
             labels = ", ".join(risks)
             errors.append(
-                f"{path}:{node.lineno}: {node.name} uses {labels} without "
+                f"{path}:{node.lineno}: {labels} without "
                 "a nearby explanatory comment"
             )
     return errors

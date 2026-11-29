@@ -1260,6 +1260,21 @@ async def test_postgresql_temporal_query_predicates(
             ],
         )
 
+        persisted_rows = (
+            await DB.table("postgres_temporal_rows").order_by("id").get_async()
+        )
+        persisted_times: list[datetime] = []
+        for row in persisted_rows:
+            value = row["occurred_at"]
+            assert isinstance(value, datetime)
+            assert value.tzinfo is not None
+            persisted_times.append(value)
+        assert [value.astimezone(UTC) for value in persisted_times] == [
+            datetime(2026, 11, 27, 8, 30, tzinfo=UTC),
+            datetime(2026, 11, 27, 14, 45, tzinfo=UTC),
+            datetime(2026, 11, 28, 8, 30, tzinfo=UTC),
+        ]
+
         date_rows = (
             await DB.table("postgres_temporal_rows")
             .where_date(

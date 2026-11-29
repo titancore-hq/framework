@@ -23,6 +23,9 @@ ALLOWED_LICENSES = {
     "Apache-2.0",
     "BSD-3-Clause",
     "MIT",
+    "MIT AND PSF-2.0",
+    "MIT License",
+    "Mozilla Public License 2.0 (MPL 2.0)",
     "PSF-2.0",
 }
 
@@ -203,6 +206,8 @@ def main() -> int:
     report = _run_command(
         [
             pip_licenses,
+            "--python",
+            sys.executable,
             "--from=mixed",
             "--format=json",
             "--packages",

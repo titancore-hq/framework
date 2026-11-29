@@ -26,10 +26,14 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "asyncpg>=0.30,<1",
     "dishka>=1.6,<2",
     "fastapi>=0.115,<1",
+    "httpx>=0.28,<1",
     "pydantic-settings>=2.7,<3",
     "python-dotenv>=1.0,<2",
+    "redis>=6,<8",
+    "sqlalchemy[asyncio]>=2.0,<3",
 ]
 
 [project.urls]
@@ -38,6 +42,23 @@ Repository = "https://github.com/titanspan/framework"
 Documentation = "https://titanspan.github.io/framework/"
 Issues = "https://github.com/titanspan/framework/issues"
 Changelog = "https://github.com/titanspan/framework/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+ai = [
+    "alembic>=1.15,<2",
+    "langchain>=1,<2",
+    "langchain-mcp-adapters>=0.2,<1",
+    "langchain-openai>=1,<2",
+    "langchain-postgres>=0.0.16,<1",
+    "langchain-text-splitters>=1,<2",
+    "langgraph>=1,<2",
+    "langgraph-checkpoint-postgres>=3,<4",
+    "langgraph-checkpoint-redis>=0.2,<1",
+    "pgvector>=0.3,<0.4",
+    "rich>=14,<16",
+    "taskiq-redis>=1,<2",
+    "typer>=0.16,<1",
+]
 
 [dependency-groups]
 dev = [

@@ -9,9 +9,10 @@ preserved under the `archive/pre-reset-2026-11-29` branch and
 
 ## Current foundation
 
-The active framework provides application paths and lifecycle, Pydantic
-Settings integration, Dishka providers, and a FastAPI application boundary.
-The official skeleton exercises that foundation with a working HTTP app.
+The framework provides application paths, settings, lifecycle, and a
+FastAPI host. Dishka providers manage native HTTPX, PostgreSQL, and Redis
+resources. The optional `ai` extra selects packages for application-owned
+models, workflows, retrieval, MCP tools, and background jobs.
 
 ## Development sequence
 

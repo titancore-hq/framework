@@ -7,10 +7,12 @@ cleanup through the installed dependency engine.
 from collections.abc import Iterator
 
 import pytest
+from httpx import AsyncClient
 
 from titanspan import Application
 from titanspan.dependencies import Provider, Scope, provide
 from titanspan.foundation import ApplicationLifecycleError
+from titanspan.http_client import HttpClientProvider
 
 
 class ManagedResource:
@@ -104,3 +106,18 @@ async def test_shutdown_is_idempotent_and_prevents_restart() -> None:
 
     with pytest.raises(ApplicationLifecycleError):
         _ = application.services
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_http_client_provider_shares_and_closes_client() -> None:
+    """Share one native HTTPX client for the application lifetime.
+
+    Verify that shutdown closes the client and its connection pool.
+    """
+    async with Application(providers=(HttpClientProvider(),)) as application:
+        client = await application.services.get(AsyncClient)
+        assert client is await application.services.get(AsyncClient)
+        assert not client.is_closed
+
+    assert client.is_closed

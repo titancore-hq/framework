@@ -11,10 +11,14 @@ from packaging.requirements import Requirement
 
 pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
+    "asyncpg",
     "dishka",
     "fastapi",
+    "httpx",
     "pydantic-settings",
     "python-dotenv",
+    "redis",
+    "sqlalchemy",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
 
@@ -22,8 +26,7 @@ QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
 def test_runtime_dependencies_match_the_retained_foundation() -> None:
     """Install only libraries required by current application composition.
 
-    The framework does not declare dependencies for removed or planned
-    feature modules.
+    Keep the AI integration dependencies in an explicit optional extra.
     """
     project_path = Path(__file__).resolve().parents[2] / "pyproject.toml"
     metadata = tomllib.loads(project_path.read_text(encoding="utf-8"))
@@ -38,5 +41,12 @@ def test_runtime_dependencies_match_the_retained_foundation() -> None:
 
     assert runtime_names == RUNTIME_DEPENDENCIES
     assert development_names >= QUALITY_TOOLS
-    assert not project.get("optional-dependencies")
+    extras = project["optional-dependencies"]
+    assert set(extras) == {"ai"}
+    assert {Requirement(value).name for value in extras["ai"]} >= {
+        "langchain",
+        "langgraph",
+        "langgraph-checkpoint-postgres",
+        "langgraph-checkpoint-redis",
+    }
     assert not project.get("scripts")

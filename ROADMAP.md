@@ -8,11 +8,10 @@ available or promise delivery dates.
 
 ## Current foundation
 
-The package provides application paths and lifecycle, Pydantic Settings
-integration, Dishka provider composition, and a FastAPI application boundary.
-The official application skeleton demonstrates a working welcome and health
-endpoint, configuration, dependency injection, tests, and local development
-commands.
+The framework provides application paths, settings, lifecycle, and a
+FastAPI host. Dishka providers manage native HTTPX, PostgreSQL, and Redis
+resources. The optional `ai` extra selects packages for application-owned
+models, workflows, retrieval, MCP tools, and background jobs.
 
 ## Next development sequence
 

@@ -124,7 +124,7 @@ coverage: ## Enforce statement, branch, and changed-source coverage
 
 audit: ## Audit every locked runtime and development dependency
 	mkdir -p .cache/ci
-	uv export --locked --all-groups --no-emit-project \
+	uv export --locked --all-groups --all-extras --no-emit-project \
 		--format requirements.txt \
 		--output-file .cache/ci/audit-requirements.txt >/dev/null
 	uv run --locked pip-audit --strict --disable-pip --require-hashes \

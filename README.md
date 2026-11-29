@@ -15,11 +15,14 @@ The project is in early development. The retained foundation provides
 application paths and lifecycle, Pydantic Settings integration, Dishka
 dependency injection, and a FastAPI application boundary. The official
 [application skeleton](https://github.com/titanspan/titanspan) uses this
-foundation to serve a welcome page and health endpoint.
+foundation to serve a welcome page and health endpoint. Framework providers
+also expose a shared HTTPX client, a SQLAlchemy pool, request-scoped
+sessions, and a Redis client.
 
-Database, queues, authentication, AI workflows, and other feature modules
-are not part of the current framework. See [ROADMAP.md](ROADMAP.md) for the
-incremental development plan. The previous implementation is preserved on
+Applications own their database models, migrations, and authentication.
+Install the optional `ai` extra to compose native LangChain and LangGraph
+services. See the [application foundation guide](docs/src/content/docs/foundation/index.md)
+and [roadmap](ROADMAP.md). The previous implementation is preserved on
 the `archive/pre-reset-2026-11-29` branch and `pre-reset-2026-11-29` tag.
 
 ## Install from source

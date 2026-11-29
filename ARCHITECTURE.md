@@ -23,6 +23,8 @@ router, or settings parser.
 | `titanspan.foundation` | Application root, filesystem paths, ASGI host, and lifecycle. |
 | `titanspan.config` | Pydantic Settings base class. |
 | `titanspan.dependencies` | Dishka and FastAPI integration exports. |
+| `titanspan.http_client` | Shared HTTPX client. |
+| `titanspan.data` | Shared PostgreSQL pool, Redis client, and request sessions. |
 
 `Application` accepts Dishka providers and optional Pydantic Settings.
 Dishka owns dependency graphs, scopes, and provider resources. FastAPI and
@@ -36,16 +38,14 @@ engine.
 
 ## Dependency ownership
 
-The framework declares only dependencies required by its retained runtime.
-Development and testing dependencies remain in the development dependency
-group. A future integration must verify its library API and locked version,
-declare runtime dependencies accurately, and prove the integration through
-the official application skeleton.
+The core runtime includes HTTPX, SQLAlchemy, asyncpg, and redis-py.
+Providers keep these native services lazy and close them through Dishka.
 
-Preferred future engines include HTTPX for outgoing requests, SQLAlchemy and
-Alembic for persistence, AnyIO for concurrency, Taskiq for background work,
-LangGraph for stateful AI workflows, and Polars with Apache Arrow for data
-processing. These are preferences, not installed or implemented capabilities.
+The optional `ai` extra selects native packages for models, workflows,
+checkpointing, memory, retrieval, MCP, background jobs, and console commands.
+Applications own the graph, authentication, migrations, and worker entry
+point. PostgreSQL owns persistent data. Use a dedicated Redis instance for
+checkpoints and protect queue data from ordinary cache eviction and flushing.
 
 ## Application lifecycle
 

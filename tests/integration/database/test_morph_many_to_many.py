@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+_EXPECTED_CREATED_MORPH_TAGS = 2
 
 _TAGGABLES = Table(
     "database_morph_many_to_many_taggables",
@@ -236,6 +237,56 @@ async def test_morph_many_to_many_reads_and_mutates_scoped_pivots(
         )
         changes = await video.relation("tags").toggle_async(second.id)
         assert changes.attached == (second.id,)
+
+
+async def test_morph_many_to_many_create_uses_trusted_owner_alias(
+    application: Application,
+) -> None:
+    """Create and attach tags with the configured morph alias.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        post = await _MorphManyPost.create_async({"title": "Post"})
+
+        sync_tag = await anyio.to_thread.run_sync(
+            lambda: post.relation("tags").create(
+                {"name": "sync-created"},
+                pivot_values={"label": "sync"},
+            ),
+        )
+        async_tag = await post.relation("tags").create_async(
+            {"name": "async-created"},
+            pivot_values={"label": "async"},
+        )
+
+        assert sync_tag.exists
+        assert async_tag.exists
+        assert (
+            await DB.table(_TAGGABLES.name)
+            .where("taggable_type", "post")
+            .where("taggable_id", post.id)
+            .count_async()
+            == _EXPECTED_CREATED_MORPH_TAGS
+        )
+        assert (
+            len(
+                await post.relation("tags")
+                .where_pivot("label", "sync")
+                .get_async()
+            )
+            == 1
+        )
+        assert (
+            len(
+                await post.relation("tags")
+                .where_pivot("label", "async")
+                .get_async()
+            )
+            == 1
+        )
 
 
 async def test_morph_many_to_many_sync_operations_use_active_alias(

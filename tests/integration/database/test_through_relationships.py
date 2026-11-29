@@ -510,6 +510,73 @@ async def test_many_to_many_collection_changes_persist_through_sqlalchemy(
         assert await DB.table("through_country_tags").count_async() == 0
 
 
+async def test_many_to_many_relation_create_is_atomic_and_keeps_pivot_values(
+    application: Application,
+) -> None:
+    """Create related rows with pivot data in sync and async operations.
+
+    Args:
+        application: Isolated SQLite application for this test.
+    """
+    async with application:
+        await _create_schema()
+        country = await ThroughCountry.create_async({"name": "Example"})
+        relation = country.relation("tags")
+
+        sync_tag = await anyio.to_thread.run_sync(
+            lambda: relation.create(
+                {"name": "sync-created"},
+                pivot_values={"label": "sync"},
+            ),
+        )
+        async_tag = await relation.create_async(
+            {"name": "async-created"},
+            pivot_values={"label": "async"},
+        )
+
+        assert sync_tag.exists
+        assert async_tag.exists
+        assert (
+            await DB.table("through_tags").count_async()
+            == _EXPECTED_MATCHING_MODEL_COUNT
+        )
+        assert (
+            len(
+                await country.relation("tags")
+                .where_pivot("label", "sync")
+                .get_async()
+            )
+            == 1
+        )
+        assert (
+            len(
+                await country.relation("tags")
+                .where_pivot("label", "async")
+                .get_async()
+            )
+            == 1
+        )
+
+        with pytest.raises(DatabaseQueryError, match="Pivot"):
+            await anyio.to_thread.run_sync(
+                lambda: relation.create(
+                    {"name": "rolled-back"},
+                    pivot_values={"unknown": "invalid"},
+                ),
+            )
+
+        with pytest.raises(DatabaseQueryError, match="Pivot"):
+            await relation.create_async(
+                {"name": "async-rolled-back"},
+                pivot_values={"unknown": "invalid"},
+            )
+
+        assert (
+            await DB.table("through_tags").count_async()
+            == _EXPECTED_MATCHING_MODEL_COUNT
+        )
+
+
 async def test_many_to_many_relationship_operations_are_transactional(
     application: Application,
 ) -> None:

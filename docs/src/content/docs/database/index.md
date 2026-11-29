@@ -1135,12 +1135,22 @@ are maintained on insert and update.
 
 `belongs_to_many()` maps a writable SQLAlchemy secondary relationship.
 Use `relation()` for transactional attachment changes by identifier or
-persisted related model. Titanspan loads the current collection in its owning
-session and refreshes the detached parent's collection after commit:
+persisted related model. Use `create()` or `create_async()` to insert and
+attach a related model with optional pivot values. Both operations include
+model creation and pivot attachment in one Database transaction, so invalid
+pivot data cannot leave an unattached related row. The same operations support
+direct secondary tables, mapped custom pivots, and trusted polymorphic pivots.
+Titanspan loads the current collection in its owning session and refreshes the
+detached parent's collection after commit:
 
 ```python
 relation = user.relation("tags")
 await relation.attach_async(tag.id)
+
+featured = await relation.create_async(
+    {"name": "featured"},
+    pivot_values={"active": True, "position": 0},
+)
 
 changes = await relation.sync_async([first_tag.id, second_tag.id])
 assert changes.detached == (removed_tag_id,)

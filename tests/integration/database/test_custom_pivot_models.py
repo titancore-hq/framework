@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+_EXPECTED_CREATED_TAG_COUNT = 2
 
 
 class _CustomPivotTag(Model):
@@ -244,6 +245,52 @@ async def test_custom_pivot_queries_filter_and_order_mapped_attributes(
 
         sync_selected = await anyio.to_thread.run_sync(read_sync_relation)
         assert [tag.name for tag in sync_selected] == ["second", "third"]
+
+
+async def test_relation_create_persists_custom_pivot_values(
+    application: Application,
+) -> None:
+    """Create related models through the mapped association model.
+
+    Args:
+        application: Isolated SQLite application for this integration test.
+    """
+    async with application:
+        await _create_schema()
+        owner = await _CustomPivotOwner.create_async({"name": "Create"})
+        sync_tag = await anyio.to_thread.run_sync(
+            lambda: owner.relation("tags").create(
+                {"name": "sync-created"},
+                pivot_values={"role": "editor"},
+            ),
+        )
+        async_tag = await owner.relation("tags").create_async(
+            {"name": "async-created"},
+            pivot_values={"role": "reviewer"},
+        )
+
+        assert sync_tag.exists
+        assert async_tag.exists
+        pivots = await (
+            _CustomPivotMembership.query()
+            .with_("tag")
+            .order_by("id")
+            .get_async()
+        )
+        assert [(pivot.tag.name, pivot.role) for pivot in pivots] == [
+            ("sync-created", "editor"),
+            ("async-created", "reviewer"),
+        ]
+
+        with pytest.raises(DatabaseQueryError, match=r"(?i)pivot"):
+            await owner.relation("tags").create_async(
+                {"name": "rolled-back"},
+                pivot_values={"unknown": "invalid"},
+            )
+        assert (
+            await _CustomPivotTag.query().count_async()
+            == _EXPECTED_CREATED_TAG_COUNT
+        )
 
 
 async def test_async_many_to_many_operations_preserve_custom_pivot_models(

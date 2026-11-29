@@ -225,6 +225,38 @@ class _ModelHost(Protocol):
         ...
 
 
+class _CreatableModel(_ModelHost, Protocol):
+    """Describe related model creation through the active Unit of Work.
+
+    Attributes:
+        connection: Optional named connection used by the model class.
+    """
+
+    @classmethod
+    def create(cls, attributes: Mapping[str, object]) -> Self:
+        """Persist one related model through its normal lifecycle.
+
+        Args:
+            attributes: Mass-assignable values for the related model.
+
+        Returns:
+            The persisted mapped model instance.
+        """
+        ...
+
+    @classmethod
+    async def create_async(cls, attributes: Mapping[str, object]) -> Self:
+        """Asynchronously persist a related model through its lifecycle.
+
+        Args:
+            attributes: Mass-assignable values for the related model.
+
+        Returns:
+            The persisted mapped model instance.
+        """
+        ...
+
+
 class _AssociationPivot(_ModelHost, Protocol):
     """Describe Model behavior needed to mutate mapped pivot instances.
 
@@ -817,6 +849,61 @@ class ManyToManyRelation[ParentT: _ModelHost]:
                     self._related_type.connection,
                 )
             return ModelCollection(models)
+
+    def create(
+        self,
+        attributes: Mapping[str, object],
+        *,
+        pivot_values: Mapping[str, object] | None = None,
+    ) -> Model:
+        """Create and attach one related model in a single transaction.
+
+        The outer transaction prevents an inserted model from remaining when
+        pivot validation or attachment fails.
+
+        Args:
+            attributes: Mass-assignable values for the related model.
+            pivot_values: Values assigned to its new association row.
+
+        Returns:
+            The persisted related model after the association commits.
+
+        Raises:
+            DatabaseQueryError: If the relation or pivot values are invalid.
+            ModelPersistenceCancelledError: If a model event rejects creation.
+        """
+        service = DB.resolve_service()
+        related_type = cast("type[_CreatableModel]", self._related_type)
+        with service.transaction(self._parent_type.connection):
+            related = related_type.create(attributes)
+            self.attach(related, pivot_values=pivot_values)
+        return cast("Model", related)
+
+    async def create_async(
+        self,
+        attributes: Mapping[str, object],
+        *,
+        pivot_values: Mapping[str, object] | None = None,
+    ) -> Model:
+        """Asynchronously create and attach one related model atomically.
+
+        Args:
+            attributes: Mass-assignable values for the related model.
+            pivot_values: Values assigned to its new association row.
+
+        Returns:
+            The persisted related model after the association commits.
+
+        Raises:
+            DatabaseQueryError: If the relation or pivot values are invalid.
+            ModelPersistenceCancelledError: If a model event rejects creation.
+        """
+        service = DB.resolve_service()
+        related_type = cast("type[_CreatableModel]", self._related_type)
+        async with service.transaction_async(self._parent_type.connection):
+            related = await related_type.create_async(attributes)
+            await self.attach_async(related, pivot_values=pivot_values)
+        return cast("Model", related)
 
     def _morph_delete_statement(
         self,

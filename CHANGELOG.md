@@ -5,6 +5,8 @@ public release.
 
 ## Unreleased
 
+- Create and attach many-to-many related models atomically in sync and async
+  flows, including validated values for direct, mapped, and polymorphic pivots.
 - Query mapped many-to-many relations by pivot values and order in sync and
   async workflows; batch pivot inserts safely when attachment rows have
   different attribute sets.

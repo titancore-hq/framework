@@ -7,8 +7,9 @@ their Unit of Work and transaction.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from inspect import getattr_static
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, TypeGuard, cast
 
 from sqlalchemy import Table
@@ -22,6 +23,7 @@ from titanspan.database.exceptions import (
 )
 from titanspan.database.model_collection import ModelCollection
 from titanspan.database.model_state import ensure_session_owner
+from titanspan.database.morph_one_many import MorphMany, MorphOne
 from titanspan.facades.database import DB
 
 if TYPE_CHECKING:
@@ -79,10 +81,15 @@ type _FactoryState = (
     Mapping[str, _FactoryValue] | Callable[[int], Mapping[str, _FactoryValue]]
 )
 type _FactoryCallback[ModelT] = Callable[[ModelT], None]
+type _PersistRelationship = Callable[[object, object], None]
+type _PersistRelationshipAsync = Callable[
+    [object, object],
+    Awaitable[None],
+]
 
 _EMPTY_INDEX = 0
 _FACTORY_RELATIONSHIP_ERROR = (
-    "The factory relationship must name a compatible mapped relation."
+    "The factory relationship must name a compatible mapped or morph relation."
 )
 _FACTORY_RELATIONSHIP_COUNT_ERROR = (
     "Scalar or recycled factory relationships require a count of one."
@@ -106,13 +113,15 @@ class _FactoryRelationship:
     """Describe related values and callbacks for one model graph.
 
     Attributes:
-        name: Mapped relationship name on the owner model.
-        collection: Whether the mapped relationship accepts a collection.
+        name: Relationship name on the owner model.
+        collection: Whether the relation accepts a collection.
         count: Number of related models built by the factory.
         recycled: Whether the factory reuses a caller-owned model.
         populate_foreign_keys: Copy keys for a recycled scalar relation.
         make_related: Build or reuse one related instance.
         schedule_created: Register child factory callbacks after commit.
+        persist_related: Persist one custom sync morph relationship.
+        persist_related_async: Persist one custom async morph relationship.
     """
 
     name: str
@@ -122,6 +131,8 @@ class _FactoryRelationship:
     populate_foreign_keys: Callable[[object, _FactoryModel], None] | None
     make_related: Callable[[int], _FactoryModel]
     schedule_created: Callable[[DatabaseService, object], None] | None
+    persist_related: _PersistRelationship | None = None
+    persist_related_async: _PersistRelationshipAsync | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,27 +265,68 @@ class ModelFactory[ModelT: _FactoryModel]:
         *,
         count: int | None = None,
     ) -> ModelFactory[ModelT]:
-        """Build one mapped related value or a collection of related models.
+        """Build related models through a mapped or explicit morph relation.
 
-        A related factory creates fresh models for each parent. A persisted
-        model can be supplied for a single-valued relation. A sequence of
-        persisted models can populate a writable many-to-many relation.
+        Mapped relationships persist through SQLAlchemy's Unit of Work. A
+        ``MorphOne`` or ``MorphMany`` descriptor persists after its owner has
+        a key, through the same transaction and the native relation manager.
 
         Args:
-            name: Mapped relationship on this factory's model.
-            related: Related factory, mapped model, or persisted model sequence.
-            count: Number of factory-built related models. A recycled
-                sequence supplies its own collection length.
+            name: Mapped relationship or supported morph descriptor name.
+            related: Related factory, mapped model, or persisted sequence.
+            count: Number of factory-built related models.
 
         Returns:
             A new factory with the related graph attached during ``make``.
 
         Raises:
-            DatabaseFactoryError: If the relationship, related type, or count
-                conflicts with its mapped cardinality.
+            DatabaseFactoryError: If relation type, related model, or count is
+                incompatible with the declared relationship.
         """
         if count is not None:
             _validate_count(count)
+        descriptor = getattr_static(self._model_class, name, None)
+        if isinstance(descriptor, (MorphOne, MorphMany)):
+            if not isinstance(related, ModelFactory):
+                raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+            relationship = self._morph_factory_relationship(
+                name,
+                cast("MorphOne[RelatedT] | MorphMany[RelatedT]", descriptor),
+                related,
+                count,
+            )
+        else:
+            relationship = self._mapped_factory_relationship(
+                name,
+                related,
+                count,
+            )
+        return self._copy(
+            replace(
+                self._options,
+                relationships=(
+                    *self._options.relationships,
+                    relationship,
+                ),
+            ),
+        )
+
+    def _mapped_factory_relationship[RelatedT: _FactoryModel](
+        self,
+        name: str,
+        related: ModelFactory[RelatedT] | RelatedT | Sequence[RelatedT],
+        count: int | None,
+    ) -> _FactoryRelationship:
+        """Build a factory specification for one SQLAlchemy relation.
+
+        Args:
+            name: Mapped relationship name on the owner model.
+            related: Factory, existing model, or existing model sequence.
+            count: Optional number of related models created by the factory.
+
+        Returns:
+            Construction and callback behavior for this mapped relation.
+        """
         mapped_relationship = _resolve_mapped_relationship(
             self._model_class,
             name,
@@ -282,24 +334,22 @@ class ModelFactory[ModelT: _FactoryModel]:
         if not mapped_relationship.uselist and count not in (None, 1):
             raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_COUNT_ERROR)
         if isinstance(related, ModelFactory):
-            relationship = self._factory_relationship(
+            return self._factory_relationship(
                 name,
                 mapped_relationship,
                 related,
                 1 if count is None else count,
             )
-        elif isinstance(related, mapped_relationship.mapper.class_):
+        if isinstance(related, mapped_relationship.mapper.class_):
             if mapped_relationship.uselist and count not in (None, 1):
-                raise DatabaseFactoryError(
-                    _FACTORY_RELATIONSHIP_COUNT_ERROR,
-                )
-            relationship = _recycled_relationship(
+                raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_COUNT_ERROR)
+            return _recycled_relationship(
                 self._model_class,
                 name,
                 mapped_relationship,
                 cast("_FactoryModel", related),
             )
-        elif isinstance(related, Sequence):
+        if isinstance(related, Sequence):
             related_models = tuple(related)
             if not mapped_relationship.uselist:
                 raise DatabaseFactoryError(
@@ -314,22 +364,12 @@ class ModelFactory[ModelT: _FactoryModel]:
                 for model in related_models
             ):
                 raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
-            relationship = _recycled_collection_relationship(
+            return _recycled_collection_relationship(
                 name,
                 mapped_relationship,
                 cast("Sequence[_FactoryModel]", related_models),
             )
-        else:
-            raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
-        return self._copy(
-            replace(
-                self._options,
-                relationships=(
-                    *self._options.relationships,
-                    relationship,
-                ),
-            ),
-        )
+        raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
 
     def _factory_relationship[RelatedT: _FactoryModel](
         self,
@@ -393,6 +433,148 @@ class ModelFactory[ModelT: _FactoryModel]:
             populate_foreign_keys=None,
             make_related=make_related,
             schedule_created=schedule_related,
+        )
+
+    def _morph_factory_relationship[RelatedT: _FactoryModel](
+        self,
+        name: str,
+        descriptor: MorphOne[RelatedT] | MorphMany[RelatedT],
+        related: ModelFactory[RelatedT],
+        count: int | None,
+    ) -> _FactoryRelationship:
+        """Build a factory graph through an explicit morph descriptor.
+
+        Args:
+            name: Morph descriptor declared on the parent model.
+            descriptor: One-to-one or one-to-many morph relationship.
+            related: Factory producing transient related models.
+            count: Number of child models requested for a collection.
+
+        Returns:
+            Construction, persistence, and post-commit behavior.
+
+        Raises:
+            DatabaseFactoryError: If the related type, connection, or count
+                is incompatible with the descriptor.
+        """
+        related_type = related._model_class
+        collection = isinstance(descriptor, MorphMany)
+        if not issubclass(related_type, descriptor.related_model):
+            raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+        if not collection and count not in (None, 1):
+            raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_COUNT_ERROR)
+        if self._model_class.connection != related_type.connection:
+            raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+        (
+            make_related,
+            schedule_related,
+            persist_related,
+            persist_related_async,
+        ) = self._morph_factory_callbacks(descriptor, related)
+
+        return _FactoryRelationship(
+            name=name,
+            collection=collection,
+            count=1 if count is None else count,
+            recycled=False,
+            populate_foreign_keys=None,
+            make_related=make_related,
+            schedule_created=schedule_related,
+            persist_related=persist_related,
+            persist_related_async=persist_related_async,
+        )
+
+    def _morph_factory_callbacks[RelatedT: _FactoryModel](
+        self,
+        descriptor: MorphOne[RelatedT] | MorphMany[RelatedT],
+        related: ModelFactory[RelatedT],
+    ) -> tuple[
+        Callable[[int], _FactoryModel],
+        Callable[[DatabaseService, object], None],
+        _PersistRelationship,
+        _PersistRelationshipAsync,
+    ]:
+        """Build lifecycle callbacks for a custom morph factory graph.
+
+        Args:
+            descriptor: One-to-one or one-to-many morph declaration.
+            related: Factory that creates the descriptor's child models.
+
+        Returns:
+            Make, post-commit, and persistence callbacks for both sync modes.
+        """
+        related_type = related._model_class
+
+        def make_related(index: int) -> _FactoryModel:
+            """Build one transient related model without database access.
+
+            Args:
+                index: Deterministic index passed to the child factory.
+
+            Returns:
+                One new child with its factory make-callbacks applied.
+            """
+            return related._make_one(index, None)
+
+        def schedule_related(
+            service: DatabaseService,
+            related_model: object,
+        ) -> None:
+            """Register the child's post-commit callbacks.
+
+            Args:
+                service: Application service that owns the parent transaction.
+                related_model: Persisted child whose callbacks are scheduled.
+            """
+            if not isinstance(related_model, related_type):
+                raise DatabaseFactoryError(_FACTORY_RELATIONSHIP_ERROR)
+            related._schedule_after_creating(service, related_model)
+            related._schedule_relationship_callbacks(service, related_model)
+
+        def persist_related(owner: object, related_value: object) -> None:
+            """Persist child models through the sync morph relation manager.
+
+            Args:
+                owner: Persisted owner with its key available.
+                related_value: Child or collection composed by the factory.
+            """
+            if isinstance(descriptor, MorphMany):
+                related_models = cast("Sequence[RelatedT]", related_value)
+                descriptor.__get__(owner, type(owner)).save_many(related_models)
+                for model in related_models:
+                    related._persist_factory_relationships(model)
+            else:
+                model = cast("RelatedT", related_value)
+                descriptor.__get__(owner, type(owner)).save(model)
+                related._persist_factory_relationships(model)
+
+        async def persist_related_async(
+            owner: object,
+            related_value: object,
+        ) -> None:
+            """Persist child models through the async morph relation manager.
+
+            Args:
+                owner: Persisted owner with its key available.
+                related_value: Child or collection composed by the factory.
+            """
+            if isinstance(descriptor, MorphMany):
+                related_models = cast("Sequence[RelatedT]", related_value)
+                await descriptor.__get__(owner, type(owner)).save_many_async(
+                    related_models,
+                )
+                for model in related_models:
+                    await related._persist_factory_relationships_async(model)
+            else:
+                model = cast("RelatedT", related_value)
+                await descriptor.__get__(owner, type(owner)).save_async(model)
+                await related._persist_factory_relationships_async(model)
+
+        return (
+            make_related,
+            schedule_related,
+            persist_related,
+            persist_related_async,
         )
 
     def count(self, count: int) -> FactoryBatch[ModelT]:
@@ -535,6 +717,7 @@ class ModelFactory[ModelT: _FactoryModel]:
                 )
                 saved = model.save()
                 _require_successful_save(model, saved)
+                self._persist_factory_relationships(model)
                 self._schedule_after_creating(service, model)
                 self._schedule_relationship_callbacks(service, model)
         return models
@@ -591,9 +774,39 @@ class ModelFactory[ModelT: _FactoryModel]:
                 )
                 saved = await model.save_async()
                 _require_successful_save(model, saved)
+                await self._persist_factory_relationships_async(model)
                 self._schedule_after_creating(service, model)
                 self._schedule_relationship_callbacks(service, model)
         return models
+
+    def _persist_factory_relationships(self, model: ModelT) -> None:
+        """Persist custom relation graphs after their owner has a key.
+
+        Args:
+            model: Factory-built owner already flushed in the active session.
+        """
+        for relationship in self._options.relationships:
+            if relationship.persist_related is not None:
+                relationship.persist_related(
+                    model,
+                    getattr(model, relationship.name),
+                )
+
+    async def _persist_factory_relationships_async(
+        self,
+        model: ModelT,
+    ) -> None:
+        """Persist custom relation graphs in the owning async transaction.
+
+        Args:
+            model: Factory-built owner already flushed in the active session.
+        """
+        for relationship in self._options.relationships:
+            if relationship.persist_related_async is not None:
+                await relationship.persist_related_async(
+                    model,
+                    getattr(model, relationship.name),
+                )
 
     def _validate_recycled_relationships(
         self,

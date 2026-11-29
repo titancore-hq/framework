@@ -5,7 +5,7 @@ The integration cases use real SQLite persistence.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import anyio
 import pytest
@@ -23,11 +23,14 @@ from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 from titanspan.database import (
     DatabaseFactoryError,
     DatabaseServiceProvider,
+    DatabaseTransactionError,
     DatabaseTransactionOwnershipError,
     FactoryBatch,
     Model,
     Schema,
     belongs_to_many,
+    morph_many,
+    morph_one,
 )
 from titanspan.facades.database import DB
 from titanspan.foundation import Application
@@ -52,6 +55,9 @@ _EXPECTED_COLLECTION_RECYCLED_PARENT_COUNT = 2
 _EXPECTED_COLLECTION_RECYCLED_PIVOT_COUNT = 4
 _EXPECTED_SYNC_COLLECTION_RECYCLED_PARENT_COUNT = 3
 _EXPECTED_SYNC_COLLECTION_RECYCLED_PIVOT_COUNT = 6
+_EXPECTED_MORPH_FACTORY_RELATION_COUNT = 2
+_EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT = 3
+_EXPECTED_MORPH_FACTORY_PARENTS_PER_APPLICATION = 1
 _SYNC_BATCH_COUNT = 2
 _ROLLBACK_MESSAGE = "factory rollback"
 
@@ -136,6 +142,23 @@ class FactoryTag(Model):
     name: Mapped[str] = mapped_column(String(120), unique=True)
 
 
+class FactoryMorphChild(Model):
+    """Represent a child stored through an explicit morph relation.
+
+    Factories build these models without relying on SQLAlchemy relationships.
+    """
+
+    table = "factory_morph_children"
+    fillable = ("owner_type", "owner_id", "body")
+    factory_attributes: ClassVar[Mapping[str, object]] = {
+        "body": "Generated morph child",
+    }
+
+    owner_type: Mapped[str] = mapped_column(String(80))
+    owner_id: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(String(120))
+
+
 class FactoryParent(Model):
     """Represent a parent in relationship factory integration cases.
 
@@ -160,6 +183,18 @@ class FactoryParent(Model):
     tags: Mapped[list[FactoryTag]] = belongs_to_many(
         FactoryTag,
         _FACTORY_PARENT_TAGS,
+    )
+    morph_children = morph_many(
+        FactoryMorphChild,
+        type_column="owner_type",
+        foreign_key="owner_id",
+        owner_key="id",
+    )
+    morph_child = morph_one(
+        FactoryMorphChild,
+        type_column="owner_type",
+        foreign_key="owner_id",
+        owner_key="id",
     )
     primary_child: Mapped[FactoryChild] = relationship(
         primaryjoin=lambda: FactoryParent.id == foreign(FactoryChild.parent_id),
@@ -230,6 +265,7 @@ def application(tmp_path: Path) -> Application:
                         "database": "database/factories.sqlite",
                     },
                 },
+                "morph_map": {"factory_parent": FactoryParent},
             },
         },
         service_providers=(DatabaseServiceProvider(),),
@@ -920,3 +956,127 @@ async def _create_then_fail(
     async with DB.transaction_async():
         await batch.create_async({"email": "rolled-back@example.test"})
         raise RuntimeError(_ROLLBACK_MESSAGE)
+
+
+async def _create_factory_morph_schema() -> None:
+    """Create tables used by explicit morph factory integration cases.
+    """  # fmt: skip
+    async with Schema.create("factory_parents") as table:
+        table.id()
+        table.string("name", length=120)
+        table.timestamps()
+    async with Schema.create("factory_morph_children") as table:
+        table.id()
+        table.string("owner_type", length=80)
+        table.integer("owner_id")
+        table.string("body", length=120)
+        table.timestamps()
+
+
+async def test_factory_persists_morph_relationships_synchronously(
+    application: Application,
+) -> None:
+    """Build morph children and persist them with the owner transaction.
+
+    Args:
+        application: Isolated application with a trusted owner alias.
+    """
+    async with application:
+        await _create_factory_morph_schema()
+        callbacks: list[bool] = []
+        child_factory = FactoryMorphChild.factory().after_creating(
+            lambda child: callbacks.append(child.exists),
+        )
+        factory = (
+            FactoryParent.factory()
+            .relationship("morph_children", child_factory, count=2)
+            .relationship("morph_child", child_factory.state({"body": "only"}))
+        )
+        made = factory.make()
+        made_children = cast("list[FactoryMorphChild]", made.morph_children)
+        assert not made.exists
+        assert len(made_children) == _EXPECTED_MORPH_FACTORY_RELATION_COUNT
+        assert not any(child.exists for child in made_children)
+        assert await DB.table("factory_morph_children").count_async() == 0
+
+        parent = await anyio.to_thread.run_sync(factory.create)
+        children = cast("list[FactoryMorphChild]", parent.morph_children)
+        child = cast("FactoryMorphChild", parent.morph_child)
+        assert parent.exists
+        assert all(item.exists for item in [*children, child])
+        assert all(
+            item.owner_id == parent.id and item.owner_type == "factory_parent"
+            for item in [*children, child]
+        )
+        assert callbacks == [True, True, True]
+        invalid_factory = FactoryParent.factory().relationship(
+            "morph_child",
+            FactoryMorphChild.factory().state({"body": None}),
+        )
+        with pytest.raises(DatabaseTransactionError):
+            await anyio.to_thread.run_sync(invalid_factory.create)
+        assert await DB.table("factory_parents").count_async() == (
+            _EXPECTED_MORPH_FACTORY_PARENTS_PER_APPLICATION
+        )
+        assert await DB.table("factory_morph_children").count_async() == (
+            _EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT
+        )
+
+
+async def test_factory_persists_morph_relationships_asynchronously(
+    application: Application,
+) -> None:
+    """Build morph children in the owning task and roll back failures.
+
+    Args:
+        application: Isolated application with a trusted owner alias.
+    """
+    async with application:
+        await _create_factory_morph_schema()
+        callbacks: list[bool] = []
+        child_factory = FactoryMorphChild.factory().after_creating(
+            lambda child: callbacks.append(child.exists),
+        )
+        factory = (
+            FactoryParent.factory()
+            .relationship("morph_children", child_factory, count=2)
+            .relationship("morph_child", child_factory.state({"body": "only"}))
+        )
+        parent = await factory.create_async()
+        children = cast("list[FactoryMorphChild]", parent.morph_children)
+        child = cast("FactoryMorphChild", parent.morph_child)
+        assert parent.exists
+        assert all(item.exists for item in [*children, child])
+        assert all(
+            item.owner_id == parent.id and item.owner_type == "factory_parent"
+            for item in [*children, child]
+        )
+        assert callbacks == [True, True, True]
+        invalid_factory = FactoryParent.factory().relationship(
+            "morph_child",
+            FactoryMorphChild.factory().state({"body": None}),
+        )
+        with pytest.raises(DatabaseTransactionError):
+            await invalid_factory.create_async()
+        assert await DB.table("factory_parents").count_async() == (
+            _EXPECTED_MORPH_FACTORY_PARENTS_PER_APPLICATION
+        )
+        assert await DB.table("factory_morph_children").count_async() == (
+            _EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT
+        )
+
+
+def test_morph_factory_rejects_incompatible_shapes() -> None:
+    """Reject scalar counts and wrong related types at definition time.
+    """  # fmt: skip
+    with pytest.raises(DatabaseFactoryError):
+        FactoryParent.factory().relationship(
+            "morph_child",
+            FactoryMorphChild.factory(),
+            count=2,
+        )
+    with pytest.raises(DatabaseFactoryError):
+        FactoryParent.factory().relationship(
+            "morph_child",
+            FactoryParent.factory(),
+        )

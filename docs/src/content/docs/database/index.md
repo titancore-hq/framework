@@ -545,6 +545,13 @@ SQLAlchemy's Unit of Work and relationship cascade. Related
 Direct secondary relationships use their table defaults for pivot columns
 that the factory does not set.
 
+Factories also accept explicit `MorphOne` and `MorphMany` descriptors. Pass a
+factory for the declared related model, then create the graph through the same
+transaction after the owner has been flushed. `make()` keeps the morph graph
+transient; `create()` and `create_async()` persist it through the relation
+manager, including the trusted morph alias. Morph relation counts are valid
+only for collections, and related create callbacks wait for commit.
+
 Inside an active application context, load persisted tags and recycle both
 into a new post:
 

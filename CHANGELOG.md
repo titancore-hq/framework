@@ -22,6 +22,8 @@ public release.
 - Cache matching MorphTo parents on opt-in eager-loaded MorphOne and MorphMany
   children.
 - Add atomic sync and async `create_many()` and `save_many()` operations to MorphMany.
+- Compose MorphOne and MorphMany factory graphs through their relation
+  managers after the owner flushes, with sync and async transaction coverage.
 - Add Rich-backed text, secret, and validated choice prompts to ConsoleOutput.
 - Add live suggestions and multiple-selection prompts through Prompt Toolkit.
 - Bound single-choice retries and return `None` when the attempt limit expires.

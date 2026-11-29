@@ -53,3 +53,33 @@ Add new measurements only when implemented behavior has a meaningful
 question. Record hardware, operating system, Python and dependency versions,
 workload, concurrency, throughput, latency distributions, and peak memory
 where useful. Keep deferred components out of the benchmark suite.
+
+## Database benchmarks
+
+`test_database.py` measures repeatable SQLAlchemy-backed Database workloads
+with local SQLite. The cases cover native Titanspan query construction, ORM
+hydration, Core bulk insert and conflict upsert, eager loading, cursor
+streaming, offset and keyset pagination, and bounded async reads.
+
+The fixtures seed 2,000 ordered records, 100 parents with five children each,
+and 256 existing upsert keys. Each concurrent sample runs four tasks, each
+with its own async connection and 50 indexed reads. Bulk insert rows and
+upsert payloads are prepared outside the timed operation. SQLite cursor
+partitioning does not imply server-side streaming behavior on other dialects.
+
+Run the Database cases alone:
+
+```shell
+mkdir -p benchmark-results
+uv run --locked pytest benchmarks/test_database.py \
+  --benchmark-only -m benchmark \
+  --benchmark-json=benchmark-results/database.json
+uv run --locked python -m scripts.ci.benchmark_metadata \
+  benchmark-results/database.json
+```
+
+Run the complete benchmark suite with `make benchmark`. Pytest Benchmark
+records latency distributions, throughput, the current revision, and machine
+details. The metadata command adds Python and installed dependency versions.
+Results remain informational; the suite has no timing gates and does not
+claim production-database performance.

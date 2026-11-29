@@ -7,8 +7,14 @@ from asyncio import current_task
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from typing import cast
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    AsyncSessionTransaction,
+    async_sessionmaker,
+)
+from sqlalchemy.orm import SessionTransactionOrigin
 
 _binding: ContextVar[tuple[AsyncSession, object] | None] = ContextVar(
     "titanspan_database_session",
@@ -52,3 +58,44 @@ async def session_scope(
             yield session
         finally:
             _binding.reset(token)
+
+
+@asynccontextmanager
+async def transaction_scope() -> AsyncGenerator[AsyncSessionTransaction]:
+    """Manage the native transaction for an explicit application block.
+
+    Take ownership of an implicit transaction. Use a native savepoint
+    inside a transaction that already has an explicit owner.
+
+    Yields:
+        The native transaction managed by the block.
+    """
+    session = current_session()
+    existing = session.sync_session.get_transaction()
+    if existing is None:
+        async with session.begin() as transaction:
+            yield transaction
+        return
+
+    key = "titanspan.adopted_transaction"
+    if (
+        existing.origin is not SessionTransactionOrigin.AUTOBEGIN
+        or session.in_nested_transaction()
+        or session.info.get(key) is existing
+    ):
+        async with session.begin_nested() as transaction:
+            yield transaction
+        return
+
+    # SQLAlchemy has already entered the implicit transaction. Re-entering
+    # its context manager would try to start another root transaction.
+    transaction = cast("AsyncSessionTransaction", session.get_transaction())
+    session.info[key] = existing
+    try:
+        yield transaction
+        await transaction.commit()
+    except BaseException:
+        await session.rollback()
+        raise
+    finally:
+        session.info.pop(key, None)

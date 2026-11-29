@@ -43,6 +43,7 @@ class Query[ModelT: DeclarativeBase]:
         """
         self.model = model
         self.statement: Select[ModelT] = select(model)
+        self._limit: int | None = None
 
     def _column(self, column: Column) -> InstrumentedAttribute[Any]:
         """Resolve a column that belongs to this model.
@@ -141,6 +142,7 @@ class Query[ModelT: DeclarativeBase]:
         Returns:
             The limited query.
         """
+        self._limit = size
         self.statement = self.statement.limit(size)
         return self
 
@@ -206,7 +208,8 @@ class Query[ModelT: DeclarativeBase]:
         Returns:
             A model instance or None.
         """
-        return (await current_session().scalars(self.statement)).first()
+        statement = self.statement.limit(0 if self._limit == 0 else 1)
+        return (await current_session().scalars(statement)).first()
 
     async def find(self, identity: object) -> ModelT | None:
         """Find a primary key within the current selection.

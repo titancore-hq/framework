@@ -145,11 +145,11 @@ transaction. Model writes flush and return generated values. Bulk writes
 execute in the current transaction. On success, the outer transaction
 commits. On error, it rolls back.
 
-If the session already has a transaction, `DB.transaction()` opens a
-savepoint. This also applies if a previous query started a transaction
-automatically. The caller still controls the outer transaction. Closing
-a session scope rolls back pending work. Never pass a session to a
-concurrent task. Give each task its own scope.
+If an earlier query started a transaction automatically, the first
+explicit `DB.transaction()` block takes ownership of it. The block commits
+on success or rolls back on error. Inside an explicitly managed transaction,
+`DB.transaction()` opens a savepoint. Closing a session scope rolls back
+pending work. Give each concurrent task its own session scope.
 
 ## Migrations and vector storage
 

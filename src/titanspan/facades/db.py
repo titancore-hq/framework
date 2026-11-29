@@ -11,7 +11,11 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
 )
 
-from titanspan.database.session import current_session, session_scope
+from titanspan.database.session import (
+    current_session,
+    session_scope,
+    transaction_scope,
+)
 
 
 class DB:
@@ -44,13 +48,10 @@ class DB:
         return current_session()
 
     @staticmethod
-    def transaction() -> AsyncSessionTransaction:
+    def transaction() -> AbstractAsyncContextManager[AsyncSessionTransaction]:
         """Open a native transaction or a savepoint inside one.
 
         Returns:
             A context that commits on success and rolls back on error.
         """
-        session = current_session()
-        if session.in_transaction():
-            return session.begin_nested()
-        return session.begin()
+        return transaction_scope()

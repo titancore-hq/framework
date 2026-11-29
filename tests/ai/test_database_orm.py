@@ -10,7 +10,7 @@ from os import environ
 
 import pytest
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import ForeignKey, inspect, text
+from sqlalchemy import ForeignKey, event, inspect, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -258,3 +258,77 @@ async def test_fastapi_injection_binds_the_native_request_session() -> None:
         assert response.json() == {"result": 1}
         with pytest.raises(RuntimeError, match="session scope"):
             await DB.session()
+
+
+async def test_explicit_transaction_commits_after_a_read(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """Persist writes after SQLAlchemy starts a transaction for a read.
+
+    Check the result after closing the original session.
+    """
+    async with DB.scope(sessions), DB.transaction():
+        user = await User.create(name="Original")
+        identity = user.id
+
+    async with DB.scope(sessions):
+        user = await User.find(identity)
+        assert user is not None
+        with pytest.raises(ValueError, match="rollback"):
+            await _roll_back()
+
+    async with DB.scope(sessions):
+        user = await User.find(identity)
+        assert user is not None
+        async with DB.transaction():
+            with pytest.raises(ValueError, match="rollback"):
+                await _roll_back()
+            async with DB.transaction():
+                user.name = "Updated"
+                await user.save()
+
+    async with DB.scope(sessions):
+        assert not await User.where("name", "Discard").exists()
+        user = await User.find(identity)
+        assert user is not None
+        assert user.name == "Updated"
+
+
+async def test_first_limits_the_sql_and_respects_zero(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """Ask PostgreSQL for one row while retaining offset and zero limits.
+
+    Observe the executed SQL through a native SQLAlchemy event.
+    """
+    async with DB.scope(sessions), DB.transaction():
+        await User.create(name="A")
+        await User.create(name="B")
+        engine = (await DB.session()).bind
+        assert isinstance(engine, AsyncEngine)
+        statements: list[str] = []
+
+        @event.listens_for(engine.sync_engine, "before_cursor_execute")
+        def record(
+            _connection: object,
+            _cursor: object,
+            statement: str,
+            _parameters: object,
+            _context: object,
+            _executemany: bool,
+        ) -> None:
+            """Record the SQL emitted by the native engine.
+
+            The test checks that the first selection uses a SQL limit.
+            """
+            statements.append(statement)
+
+        try:
+            user = await User.query().order_by("name").offset(1).first()
+            assert user is not None
+            assert user.name == "B"
+            assert "LIMIT" in statements[-1]
+            assert "LIMIT ALL" not in statements[-1]
+            assert await User.query().limit(0).first() is None
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record)

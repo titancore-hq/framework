@@ -22,7 +22,8 @@ from pydantic import BaseModel
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from titanspan.console import Console
+from titanspan.console import CommandStarting, Console, ConsoleStarting
+from titanspan.contracts.events import EventDispatcher
 from titanspan.contracts.filesystem import StorageManager
 from titanspan.contracts.foundation import ServiceProvider
 from titanspan.contracts.queue import QueueDispatcher
@@ -1443,6 +1444,29 @@ async def _run_document_count_command(
     )
     register_console(console)
     with application.context(), Log.fake() as log_fake:
+        dispatcher = application.container.make(EventDispatcher)
+        lifecycle: list[str] = []
+        starting_events: list[ConsoleStarting] = []
+
+        def record_console_starting(event: ConsoleStarting) -> None:
+            """Record the installed command catalog before execution.
+
+            Args:
+                event: Native metadata for the active Console catalog.
+            """
+            starting_events.append(event)
+            lifecycle.append("console-starting")
+
+        def record_command_starting(event: CommandStarting) -> None:
+            """Record which registered command is about to execute.
+
+            Args:
+                event: Native metadata for one command invocation.
+            """
+            lifecycle.append(f"command:{event.command_path}")
+
+        dispatcher.listen(ConsoleStarting, record_console_starting)
+        dispatcher.listen(CommandStarting, record_command_starting)
         status = await console.execute_async("documents count")
         log_fake.assert_logged_times(
             1,
@@ -1457,6 +1481,13 @@ async def _run_document_count_command(
         )
     if status != 0:
         message = "The injected document count command did not complete."
+        raise RuntimeError(message)
+    if (
+        lifecycle != ["console-starting", "command:documents count"]
+        or len(starting_events) != 1
+        or "documents count" not in starting_events[0].command_names
+    ):
+        message = "The installed Console lifecycle was not initialized."
         raise RuntimeError(message)
     document_count = record.context["document_count"]
     if isinstance(document_count, bool) or not isinstance(document_count, int):

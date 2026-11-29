@@ -10,11 +10,17 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
-from starlette.responses import PlainTextResponse
+from starlette.responses import PlainTextResponse, StreamingResponse
 
 from titanspan.contracts.container import ServiceRegistry
 from titanspan.contracts.foundation import ServiceProvider
-from titanspan.contracts.http import HttpRequest, HttpResponse, RequestHandler
+from titanspan.contracts.http import (
+    AsgiResponse,
+    HttpRequest,
+    HttpResponse,
+    MiddlewareResponse,
+    RequestHandler,
+)
 from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.http import (
     CorsMiddleware,
@@ -214,6 +220,43 @@ class StarletteResponseMiddleware:
         )
 
 
+class StarletteStreamingResponseMiddleware:
+    """Return a backend-owned stream through native middleware dispatch.
+
+    The test exercises the public response protocol without unsafe casts.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> MiddlewareResponse:
+        """Return a typed ASGI response without casting backend values.
+
+        Args:
+            request: Native request that reached this middleware.
+            next_handler: Remaining native middleware and route handler.
+
+        Returns:
+            A Starlette stream accepted by the public middleware contract.
+        """
+        _ = request, next_handler
+
+        async def chunks() -> AsyncIterator[str]:
+            """Yield response text when the ASGI server sends the body.
+
+            Streaming remains owned by Starlette until response transmission.
+            """
+            yield "streamed backend response"
+
+        response = StreamingResponse(
+            chunks(),
+            status_code=HTTPStatus.ACCEPTED,
+        )
+        backend_response: AsgiResponse = response
+        return backend_response
+
+
 def test_response_adapter_exposes_status_and_rejects_invalid_values() -> None:
     """Keep backend status visible and reject unsupported return values.
 
@@ -283,6 +326,25 @@ def test_starlette_response_satisfies_native_middleware_contract() -> None:
 
     assert result.status_code == HTTPStatus.ACCEPTED
     assert result.text == "backend response"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_starlette_streaming_response_adapts_without_casts() -> None:
+    """Keep streaming responses inside the typed native middleware API.
+
+    Native security middleware must still modify headers before transmission.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_http_middleware(StarletteStreamingResponseMiddleware)
+        .build()
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.get("/streamed-backend-response")
+
+    assert result.status_code == HTTPStatus.ACCEPTED
+    assert result.text == "streamed backend response"
     assert result.headers["x-content-type-options"] == "nosniff"
 
 

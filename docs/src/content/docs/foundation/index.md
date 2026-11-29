@@ -20,7 +20,7 @@ current working directory is used. `application.path("storage", "logs")`
 joins trusted path segments beneath that base; it does not validate external
 input.
 
-## Register and resolve services
+## Register services
 
 Use `Container()` for standalone services. Use `Application()` for the
 same container API with FastAPI.
@@ -89,6 +89,8 @@ from titanspan.container import Inject, inject
 async def welcome(service: Inject[GreetingService]) -> dict[str, str]:
     return {"message": service.message()}
 ```
+
+## Lifecycle
 
 FastAPI lifespan starts and closes the application. Each HTTP request
 opens a native Dishka request scope. `Inject` and `App.make()` use the

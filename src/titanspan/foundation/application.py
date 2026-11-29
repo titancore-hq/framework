@@ -1,81 +1,89 @@
 """Compose application settings and providers over FastAPI and Dishka.
 
-Foundation owns application paths and lifecycle. FastAPI owns ASGI routing,
-while Dishka owns dependency graph construction and resource finalization.
+Foundation owns application paths and startup hooks.
 """
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING
 
-from dishka import AsyncContainer, Provider, Scope, make_async_container
-from dishka.integrations.fastapi import FastapiProvider, setup_dishka
+from dishka import Provider, Scope
+from dishka.integrations.fastapi import FastapiProvider
+from dishka.provider import BaseProvider
 from fastapi import FastAPI
 
+from titanspan.container import Container
+from titanspan.container.injection import RequestScopeMiddleware, activate
 from titanspan.foundation.exceptions import ApplicationLifecycleError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
-    from types import TracebackType
+
+    from dishka import AsyncContainer
 
     from titanspan.config import Settings
+    from titanspan.foundation.service_provider import ServiceProvider
 
 
-class Application:
-    """Own application paths, settings, providers, and ASGI lifecycle.
+class Application(Container):
+    """Own application paths, provider hooks, and the FastAPI lifespan.
 
-    The application passes providers and settings to Dishka and exposes its
-    FastAPI host for application-owned routes.
+    The base container composes and owns the single native Dishka graph.
     """
+
+    _lifecycle_error = ApplicationLifecycleError
 
     def __init__(
         self,
         base_path: str | Path | None = None,
         *,
-        providers: tuple[Provider, ...] = (),
+        providers: tuple[BaseProvider | type[ServiceProvider], ...] = (),
         settings: Settings | None = None,
     ) -> None:
-        """Create the FastAPI host and the delegated Dishka container.
+        """Create the host and collect native and framework provider sources.
 
         Args:
-            base_path: Trusted application root. The current working
-                directory is used when omitted.
-            providers: Dishka providers used to build the application graph.
-            settings: Validated application settings registered in Dishka's
-                application scope.
+            base_path: Trusted root. Defaults to the working directory.
+            providers: Native provider instances or provider classes.
+            settings: Validated application settings exposed in the app scope.
         """
         root = Path.cwd() if base_path is None else Path(base_path)
         self._base_path = root.expanduser().resolve()
-        self._started = False
-        self._closed = False
-
-        selected_providers = list(providers)
+        native = [
+            value for value in providers if isinstance(value, BaseProvider)
+        ]
         context: dict[object, object] = {}
         if settings is not None:
             settings_type = type(settings)
             settings_provider = Provider()
             settings_provider.from_context(
-                provides=settings_type,
-                scope=Scope.APP,
+                provides=settings_type, scope=Scope.APP
             )
-            selected_providers.append(settings_provider)
+            native.append(settings_provider)
             context[settings_type] = settings
-        selected_providers.append(FastapiProvider())
-        self._container = make_async_container(
-            *selected_providers,
+        super().__init__(
+            providers=(*native, FastapiProvider()),
             context=context,
         )
+
         self._asgi = FastAPI(lifespan=self._lifespan)
-        setup_dishka(self._container, self._asgi)
+        self._asgi.add_middleware(
+            RequestScopeMiddleware, root=lambda: self.native
+        )
+        self._application_providers = tuple(
+            value(self)
+            for value in providers
+            if not isinstance(value, BaseProvider)
+        )
 
     @property
     def asgi(self) -> FastAPI:
-        """Return the FastAPI application for routes and ASGI hosts.
+        """Return the FastAPI application for route and host registration.
 
         Returns:
-            The FastAPI application configured with Dishka integration.
+            The application configured with native Dishka middleware.
         """
         return self._asgi
 
@@ -84,25 +92,18 @@ class Application:
         """Return the resolved application root.
 
         Returns:
-            The root selected when this application was constructed.
+            The base directory selected during construction.
         """
         return self._base_path
 
     @property
     def services(self) -> AsyncContainer:
-        """Return the started Dishka container.
+        """Return the started native container for advanced integrations.
 
         Returns:
-            The application-owned dependency container.
-
-        Raises:
-            ApplicationLifecycleError: If startup has not completed or the
-                application has already shut down.
+            The native Dishka application container.
         """
-        if not self._started or self._closed:
-            message = "Application services are available after startup."
-            raise ApplicationLifecycleError(message)
-        return self._container
+        return self.native
 
     def path(self, *parts: str) -> Path:
         """Join trusted path segments beneath the application root.
@@ -111,84 +112,47 @@ class Application:
             *parts: Trusted relative path segments.
 
         Returns:
-            The joined path. This helper does not validate untrusted input.
+            The joined path. External input requires separate validation.
         """
         return self._base_path.joinpath(*parts)
 
     async def startup(self) -> None:
-        """Start the application-owned Dishka container.
+        """Register providers, validate the native graph, and boot services.
 
-        Raises:
-            ApplicationLifecycleError: If startup already completed or the
-                application has been shut down.
+        A boot failure finalizes resources already opened through Dishka.
         """
-        if self._closed or self._started:
-            message = "Application startup is only available once."
-            raise ApplicationLifecycleError(message)
-
-        await self._container.__aenter__()
-        self._started = True
+        self._check_registration()
+        try:
+            for provider in self._application_providers:
+                provider.register()
+            await super().startup()
+            self._asgi.state.dishka_container = self.native
+            with activate(self._application_scope()):
+                for provider in self._application_providers:
+                    await provider.boot()
+        except BaseException as exc:
+            await self._close(exc)
+            raise
 
     async def shutdown(self) -> None:
-        """Close the application-owned container once.
+        """Close the application through its native container.
 
-        Dishka finalizes any resources resolved during application use.
         Repeated shutdown calls are safe.
         """
-        await self._close(None)
-
-    async def __aenter__(self) -> Self:
-        """Start the application for an asynchronous context.
-
-        Returns:
-            This started application.
-        """
-        await self.startup()
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        """Close services and pass any body exception to Dishka.
-
-        Args:
-            exc_type: Exception class raised in the context, if any.
-            exc: Exception raised in the context, if any.
-            traceback: Traceback associated with the body exception.
-        """
-        del exc_type, traceback
-        await self._close(exc)
+        await self.close()
 
     @asynccontextmanager
-    async def _lifespan(self, _asgi: FastAPI) -> AsyncGenerator[None, None]:
-        """Pair ASGI startup and shutdown with the Dishka container.
+    async def _lifespan(self, _asgi: FastAPI) -> AsyncGenerator[None]:
+        """Pair FastAPI's lifespan with the application container.
 
         Args:
-            _asgi: FastAPI host that owns this lifespan callback.
+            _asgi: FastAPI host that owns the lifespan callback.
 
         Yields:
-            Control to the ASGI host while services are available.
+            Control while application services are active.
         """
-        await self.startup()
-        try:
+        async with self:
             yield
-        finally:
-            await self.shutdown()
-
-    async def _close(self, exception: BaseException | None) -> None:
-        """Close Dishka and make the application lifecycle terminal.
-
-        Args:
-            exception: Exception from the application context, if any.
-        """
-        if self._closed:
-            return
-        self._started = False
-        self._closed = True
-        await self._container.close(exception)
 
 
 __all__ = ["Application"]

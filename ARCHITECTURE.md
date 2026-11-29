@@ -21,7 +21,7 @@ router, or settings parser.
 | --- | --- |
 | Foundation | Application paths, composition, and lifecycle. |
 | Config | Typed application settings. |
-| Container | Dishka provider and FastAPI dependency injection APIs. |
+| Container | Fluent registrations, native Dishka scopes, and FastAPI injection. |
 | HTTP | Application-scoped HTTPX client integration. |
 | Database | PostgreSQL pool, scoped sessions, declarative models, queries, and migrations. |
 | Cache | The native Redis cache client. |
@@ -60,11 +60,16 @@ verified use case. Comprehensive feature parity is outside this scope.
 
 ## Application lifecycle
 
-Application construction resolves a trusted base path, creates a Dishka
-container from supplied providers, registers optional settings in the
-application scope, and creates a FastAPI host. ASGI lifespan startup enters
-the container. Shutdown closes it so Dishka can finalize owned resources.
-The application can also be managed with an asynchronous context manager.
+Application construction resolves a trusted base path and creates the
+FastAPI host. Startup runs provider registration hooks, builds and
+validates one native Dishka graph, and runs provider boot hooks. Dishka
+closes the graph and finalizes resources during shutdown or startup
+failure.
+
+Application, request, and explicit execution scopes bind the existing
+native resolver for the `App` facade. A context variable restores the
+previous binding when a scope exits. The framework does not store
+dependencies or implement resolution separately from Dishka.
 
 ## Testing boundary
 

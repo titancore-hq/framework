@@ -20,13 +20,13 @@ current working directory is used. `application.path("storage", "logs")`
 joins trusted path segments beneath that base; it does not validate external
 input.
 
-## Register services
+## Register and resolve services
 
-Use Dishka's provider API through the Titanspan dependency module:
+Use `Container()` for standalone services. Use `Application()` for the
+same container API with FastAPI.
 
 ```python
-from titanspan import Application
-from titanspan.container import Provider, Scope, provide
+from titanspan.container import Container
 
 
 class GreetingService:
@@ -34,42 +34,67 @@ class GreetingService:
         return "Hello"
 
 
-class AppProvider(Provider):
-    @provide(scope=Scope.APP)
-    def greeting(self) -> GreetingService:
-        return GreetingService()
-
-
-application = Application(providers=(AppProvider(),))
+container = Container().singleton(GreetingService)
+async with container:
+    greeting = await container.make(GreetingService)
 ```
 
-The `providers` argument accepts Dishka providers. Titanspan adds Dishka's
-FastAPI integration and pairs the container lifecycle with ASGI startup and
-shutdown. Request injection uses Dishka's supported FastAPI integration:
+Use `bind(key, implementation)` for an uncached service.
+Use `singleton(key)` for a service shared within the application.
+Use `scoped(key)` to share a service within one request or execution.
+Each method also accepts a typed factory. Give a factory a return type
+when you pass the factory without a separate key.
+
+Use `instance(key, value)` to register an existing value.
+Use `alias(source, target)` to resolve the source under another type.
+Complete registration before startup. Use `container.native` for the
+started Dishka container.
+
+## Application providers
+
+Pass framework provider classes and native Dishka provider instances
+in `Application(providers=(...))`. The application calls `register()`,
+validates the native graph, and calls `boot()`. Boot can resolve services.
+Dishka closes any resources initialized before a startup failure.
 
 ```python
-from titanspan.container import FromDishka, inject
+from titanspan.facades import App
+from titanspan.foundation import Application, ServiceProvider
+
+
+class GreetingProvider(ServiceProvider):
+    def register(self) -> None:
+        self.app.scoped(GreetingService)
+
+
+application = Application(providers=(GreetingProvider,))
+async with application, application.scope():
+    greeting = await App.make(GreetingService)
+```
+
+Use `async with application.scope() as scope` in each background task
+or workflow execution. Use `scope.make(Service)` or `App.make(Service)`
+within that scope. Application scope is active inside
+`async with application`. A request or execution scope belongs to the
+task that entered it. Open a separate scope in each concurrent task.
+
+## Inject services in HTTP handlers
+
+```python
+from titanspan.container import Inject, inject
 
 
 @application.asgi.get("/welcome")
 @inject
-async def welcome(service: FromDishka[GreetingService]) -> dict[str, str]:
+async def welcome(service: Inject[GreetingService]) -> dict[str, str]:
     return {"message": service.message()}
 ```
 
-Routes, request parsing, response handling, and ASGI protocol behavior belong
-to FastAPI and Starlette. Titanspan does not provide a parallel routing or
-HTTP stack.
-
-## Lifecycle
-
-FastAPI's lifespan starts and closes the application container. An
-application can also be managed directly with `async with application`.
-Access `application.services` only after startup. Dishka finalizes resources
-declared by providers when the application shuts down.
-
-The current foundation does not include application discovery, implicit
-global state, a custom service registry, or component auto-registration.
+FastAPI lifespan starts and closes the application. Each HTTP request
+opens a native Dishka request scope. `Inject` and `App.make()` use the
+same scope. A background execution scope has no HTTP request context.
+Use `application.services` or `application.native` for the native
+application container.
 
 ## HTTP, Database, and Cache
 

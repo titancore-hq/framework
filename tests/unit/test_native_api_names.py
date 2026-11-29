@@ -12,7 +12,17 @@ from typing import cast
 import pytest
 
 from titanspan import Application, ApplicationLifecycleError, Settings
-from titanspan.container import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import (
+    Container,
+    FromDishka,
+    Inject,
+    Provider,
+    Scope,
+    inject,
+    provide,
+)
+from titanspan.facades import App
+from titanspan.foundation import ServiceProvider
 
 pytestmark = pytest.mark.unit
 PUBLIC_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -57,8 +67,8 @@ def test_ruff_keeps_naming_rules_enabled() -> None:
 def test_application_public_methods_use_snake_case() -> None:
     """Expose documented application methods with canonical Python names.
 
-    This check covers only the retained framework API and its dependency
-    integration; removed feature API names are not compatibility contracts.
+    The application exposes the fluent container contract alongside its
+    existing lifecycle and path methods.
     """
     public_methods = {
         name
@@ -66,7 +76,26 @@ def test_application_public_methods_use_snake_case() -> None:
         if not name.startswith("_") and callable(value)
     }
 
-    assert public_methods == {"path", "shutdown", "startup"}
+    container_methods = {
+        "alias",
+        "bind",
+        "close",
+        "instance",
+        "make",
+        "scope",
+        "scoped",
+        "singleton",
+        "startup",
+    }
+    assert {
+        name
+        for name, value in getmembers(Container)
+        if not name.startswith("_") and callable(value)
+    } == container_methods
+    assert public_methods == container_methods | {"path", "shutdown"}
+    assert Inject is FromDishka
+    assert isinstance(App, type)
+    assert isinstance(ServiceProvider, type)
     assert all(PUBLIC_NAME.fullmatch(name) for name in public_methods)
     assert isinstance(Application, type)
     assert isinstance(Settings, type)

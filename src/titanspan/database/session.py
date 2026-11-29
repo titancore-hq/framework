@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from typing import cast
 
+from dishka.exceptions import NoFactoryError
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     AsyncSessionTransaction,
@@ -16,26 +17,33 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import SessionTransactionOrigin
 
+from titanspan.container.injection import current_scope
+
 _binding: ContextVar[tuple[AsyncSession, object] | None] = ContextVar(
     "titanspan_database_session",
     default=None,
 )
 
 
-def current_session() -> AsyncSession:
-    """Return the SQLAlchemy session owned by this task.
+async def current_session() -> AsyncSession:
+    """Return the current native session or resolve it from the scope.
 
-    Returns:
-        The current scoped session.
-
-    Raises:
-        RuntimeError: If this task does not own an active session.
+    Explicit sessions remain restricted to their original task.
     """
     binding = _binding.get()
-    if binding is None or binding[1] is not current_task():
-        message = "Open a database session scope in this task first."
-        raise RuntimeError(message)
-    return binding[0]
+    message = "Open a database session scope in this task first."
+    if binding is not None:
+        if binding[1] is not current_task():
+            raise RuntimeError(message)
+        return binding[0]
+    try:
+        scope = current_scope()
+    except RuntimeError as exc:
+        raise RuntimeError(message) from exc
+    try:
+        return await scope.make(AsyncSession)
+    except NoFactoryError as exc:
+        raise RuntimeError(message) from exc
 
 
 @asynccontextmanager
@@ -70,7 +78,7 @@ async def transaction_scope() -> AsyncGenerator[AsyncSessionTransaction]:
     Yields:
         The native transaction managed by the block.
     """
-    session = current_session()
+    session = await current_session()
     existing = session.sync_session.get_transaction()
     if existing is None:
         async with session.begin() as transaction:

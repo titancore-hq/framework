@@ -48,6 +48,7 @@ PACKAGE_LICENSES = {
     "psycopg-pool": "LGPL-3.0-only",
     "regex": "Apache-2.0 AND CNRI-Python",
     "sniffio": "Apache Software License; MIT License",
+    "structlog": "MIT OR Apache-2.0",
 }
 
 # These locked wheels supply an MIT license file in lieu of clean metadata.

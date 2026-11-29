@@ -27,15 +27,23 @@ classifiers = [
 ]
 dependencies = [
     "alembic>=1.15,<2",
+    "anyio>=4,<5",
+    "blinker>=1.9,<2",
+    "cashews>=7.6.0",
     "dishka>=1.6,<2",
     "fastapi>=0.115,<1",
+    "fsspec>=2025",
     "httpx>=0.28,<1",
+    "more-itertools>=10,<12",
     "pgvector>=0.3,<0.4",
     "psycopg[binary]>=3.3,<4",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.7,<3",
+    "pyjwt>=2.10,<3",
     "python-dotenv>=1.0,<2",
     "redis>=6,<8",
     "sqlalchemy[asyncio]>=2.0,<3",
+    "structlog>=25,<27",
 ]
 
 [project.urls]

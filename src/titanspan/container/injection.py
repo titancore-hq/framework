@@ -7,6 +7,7 @@ from asyncio import current_task
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from uuid import uuid4
 
 from dishka import AsyncContainer
 from dishka import Scope as DishkaScope
@@ -14,6 +15,7 @@ from dishka.integrations.fastapi import FromDishka, inject
 from starlette.requests import Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocket
+from structlog.contextvars import bound_contextvars
 
 Inject = FromDishka
 
@@ -96,7 +98,8 @@ def activate(scope: ActiveScope) -> Generator[None]:
     """
     token = _active.set(scope)
     try:
-        yield
+        with bound_contextvars(execution_id=uuid4().hex):
+            yield
     finally:
         _active.reset(token)
 

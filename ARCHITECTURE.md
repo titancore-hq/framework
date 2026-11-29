@@ -24,7 +24,12 @@ router, or settings parser.
 | Container | Fluent registrations, native Dishka scopes, and FastAPI injection. |
 | HTTP | Application-scoped HTTPX client integration. |
 | Database | PostgreSQL pool, scoped sessions, declarative models, queries, and migrations. |
-| Cache | The native Redis cache client. |
+| Cache | Native Redis access and bounded Cashews stores. |
+| Auth | Request-local identity and native bearer validation. |
+| Hashing | Argon2 password operations through pwdlib. |
+| Events | Application-scoped Blinker signals. |
+| Filesystem | A local fsspec disk with scoped paths. |
+| Logging | Structlog events and execution context. |
 | AI | Native LangChain models, embeddings, and LangGraph PostgreSQL memory. |
 | Workflows | Native Redis checkpoints for application-defined LangGraph graphs. |
 | Tools | Native retrieval and trusted MCP server connections. |
@@ -57,6 +62,9 @@ AI applications define their models, graphs, tools, and tasks. LangChain
 and LangGraph own inference and workflow execution. The official skeleton
 drives new integration work. Add the minimum framework support for each
 verified use case. Comprehensive feature parity is outside this scope.
+
+The standard bootstrap loads validated settings and selects the configured
+providers. Dishka owns application and execution lifetimes.
 
 ## Application lifecycle
 

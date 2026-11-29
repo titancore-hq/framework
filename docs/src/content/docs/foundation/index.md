@@ -98,6 +98,54 @@ same scope. A background execution scope has no HTTP request context.
 Use `application.services` or `application.native` for the native
 application container.
 
+## Standard application bootstrap
+
+Call `titanspan.foundation.bootstrap()` to configure HTTPX, cache,
+structured logging, events, and password hashing. Set `DATABASE__URL`
+to enable PostgreSQL or `CACHE__URL` to enable Redis. Set `STORAGE_ROOT`
+to enable the local disk. Use `APP__NAME` to set the application name.
+The bootstrap loads `ApplicationSettings` from the environment once.
+Pass additional providers to compose application and AI services.
+
+Use `Config.get("app.name")` within an active application or execution.
+Missing keys return the supplied default. Use `await Cache.store("memory")`
+for the bounded process-local store. Workers have independent memory
+stores. `Cache.clear()` clears only framework cache keys. Redis values
+use JSON serialization.
+
+Use `await Storage.disk()` for the configured local disk. It accepts
+relative paths and rejects absolute paths, traversal, and symlink
+escapes. Keep the disk directory under application control.
+
+Use `Event.listen(EventType, async_listener)` from the application
+context. Dispatch with `await Event.dispatch(event)`. Blinker does not
+guarantee listener order. Listener errors propagate. Use `Log.info()`
+and other logging levels to add structured fields. Set `JSON_LOGS=true`
+to render JSON through standard logging. Each execution has its own
+`execution_id` field.
+
+Use `collect(items)` for eager typed transformations and
+`await Concurrent.run(operation_one, operation_two)` for independent
+async operations. The result follows argument order. AnyIO cancels
+sibling operations when one fails.
+
+## API authentication
+
+Pass `AuthProvider(settings, account_lookup, subject_lookup)` to the
+standard bootstrap. Supply `AuthSettings` with an issuer, audience, and
+a randomly generated signing key. Store password hashes with
+`await Hash.make(password)`. The account lookup returns a `LoginRecord`
+with its stored hash and trusted `Principal`. The subject lookup returns
+the current principal or None for an inactive account.
+
+Use `await Auth.attempt(credentials)` in a login endpoint. It returns an
+expiring bearer token or None. Install FastAPI's
+`Depends(require_user)` on protected endpoints, then use
+`await Auth.user()` to read the verified principal in the request.
+The application authorizes access to each resource. A token remains
+usable until expiration while its subject remains active. Revocation
+of individual tokens is outside this API.
+
 ## HTTP, Database, and Cache
 
 Register `HttpClientProvider()` from `titanspan.http.client`,
@@ -134,8 +182,9 @@ class User(Model):
     active: Mapped[bool] = mapped_column(default=True)
 ```
 
-In a request, inject `FromDishka[AsyncSession]` to bind the session for
-the handler. In a worker or workflow, resolve the native
+Model and DB facade operations resolve the configured native session
+from the active request or execution scope. Inject
+`FromDishka[AsyncSession]` for direct native access. In a worker or workflow, resolve the native
 `async_sessionmaker[AsyncSession]` from the application container. Enter
 `async with DB.scope(factory)` in each task that uses the database.
 

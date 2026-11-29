@@ -200,7 +200,9 @@ class Query[ModelT: DeclarativeBase]:
         Returns:
             The selected model instances.
         """
-        return list((await current_session().scalars(self.statement)).unique())
+        return list(
+            (await (await current_session()).scalars(self.statement)).unique()
+        )
 
     async def first(self) -> ModelT | None:
         """Return the first result of the configured selection.
@@ -209,7 +211,7 @@ class Query[ModelT: DeclarativeBase]:
             A model instance or None.
         """
         statement = self.statement.limit(0 if self._limit == 0 else 1)
-        return (await current_session().scalars(statement)).first()
+        return (await (await current_session()).scalars(statement)).first()
 
     async def find(self, identity: object) -> ModelT | None:
         """Find a primary key within the current selection.
@@ -235,7 +237,7 @@ class Query[ModelT: DeclarativeBase]:
         statement = self.statement.where(
             *(key == value for key, value in zip(keys, values, strict=True)),
         )
-        return (await current_session().scalars(statement)).first()
+        return (await (await current_session()).scalars(statement)).first()
 
     async def count(self) -> int:
         """Count rows in the current selection, including limits.
@@ -244,7 +246,7 @@ class Query[ModelT: DeclarativeBase]:
             The number of rows selected.
         """
         statement = select(func.count()).select_from(self.statement.subquery())
-        return (await current_session().execute(statement)).scalar_one()
+        return (await (await current_session()).execute(statement)).scalar_one()
 
     async def exists(self) -> bool:
         """Check whether the current selection contains a row.
@@ -253,7 +255,7 @@ class Query[ModelT: DeclarativeBase]:
             True if a row exists.
         """
         return (
-            await current_session().execute(
+            await (await current_session()).execute(
                 select(self.statement.exists()),
             )
         ).scalar_one()
@@ -283,7 +285,7 @@ class Query[ModelT: DeclarativeBase]:
         attributes = {
             self._column(name): value for name, value in values.items()
         }
-        result = await current_session().execute(
+        result = await (await current_session()).execute(
             update(self.model).where(self._selected_keys()).values(attributes),
         )
         return cast("CursorResult[Any]", result).rowcount
@@ -294,7 +296,7 @@ class Query[ModelT: DeclarativeBase]:
         Returns:
             The number of affected rows.
         """
-        result = await current_session().execute(
+        result = await (await current_session()).execute(
             delete(self.model).where(self._selected_keys()),
         )
         return cast("CursorResult[Any]", result).rowcount

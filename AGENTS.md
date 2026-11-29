@@ -50,6 +50,10 @@ Keep the infrastructure opinionated and add the smallest public API
 that supports the identified use case. Comprehensive feature parity is
 outside the framework's scope.
 
+Use the standard bootstrap for conventional configured services. Keep
+application identity, authorization, and model selection application-owned.
+Resolve facades through the existing application or execution context.
+
 ## Development
 
 - Inspect the current branch, worktree status, and nearby code before editing.

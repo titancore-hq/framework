@@ -12,6 +12,14 @@ from packaging.requirements import Requirement
 pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
     "alembic",
+    "anyio",
+    "blinker",
+    "fsspec",
+    "cashews",
+    "more-itertools",
+    "pwdlib",
+    "pyjwt",
+    "structlog",
     "dishka",
     "fastapi",
     "httpx",

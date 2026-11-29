@@ -45,7 +45,7 @@ class DB:
         Returns:
             The session used by model and query operations.
         """
-        return current_session()
+        return await current_session()
 
     @staticmethod
     def transaction() -> AbstractAsyncContextManager[AsyncSessionTransaction]:

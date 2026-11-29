@@ -72,7 +72,7 @@ class Model(DeclarativeBase):
         Returns:
             The mapped instance or None.
         """
-        return await current_session().get(cls, identity)
+        return await (await current_session()).get(cls, identity)
 
     @classmethod
     async def create(cls, **values: object) -> Self:
@@ -93,7 +93,7 @@ class Model(DeclarativeBase):
 
         SQLAlchemy tracks which changes to write.
         """
-        session = current_session()
+        session = await current_session()
         session.add(self)
         await session.flush()
 
@@ -102,6 +102,6 @@ class Model(DeclarativeBase):
 
         The caller controls commit and rollback.
         """
-        session = current_session()
+        session = await current_session()
         await session.delete(self)
         await session.flush()

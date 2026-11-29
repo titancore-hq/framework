@@ -38,6 +38,13 @@ fails when package metadata is missing or has an unreviewed license.
 | pgvector | 0.3.6 | MIT | [PyPI](https://pypi.org/project/pgvector/0.3.6/) |
 | Psycopg | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg/3.3.9/) |
 | psycopg-binary | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg-binary/3.3.9/) |
+| Blinker | 1.9.0 | MIT | [PyPI](https://pypi.org/project/blinker/1.9.0/) |
+| Cashews | 7.6.0 | MIT | [PyPI](https://pypi.org/project/cashews/7.6.0/) |
+| fsspec | 2026.9.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/fsspec/2026.9.0/) |
+| more-itertools | 11.2.1 | MIT | [PyPI](https://pypi.org/project/more-itertools/11.2.1/) |
+| pwdlib | 0.4.2 | MIT | [PyPI](https://pypi.org/project/pwdlib/0.4.2/) |
+| PyJWT | 2.15.1 | MIT | [PyPI](https://pypi.org/project/pyjwt/2.15.1/) |
+| structlog | 26.1.0 | MIT OR Apache-2.0 | [PyPI](https://pypi.org/project/structlog/26.1.0/) |
 
 The license inventory includes the locked AI extra. It checks compound
 license expressions against the reviewed expression for each distribution.

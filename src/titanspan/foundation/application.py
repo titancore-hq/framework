@@ -14,6 +14,7 @@ from dishka.integrations.fastapi import FastapiProvider
 from dishka.provider import BaseProvider
 from fastapi import FastAPI
 
+from titanspan.config import Settings
 from titanspan.container import Container
 from titanspan.container.injection import RequestScopeMiddleware, activate
 from titanspan.foundation.exceptions import ApplicationLifecycleError
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
     from dishka import AsyncContainer
 
-    from titanspan.config import Settings
     from titanspan.foundation.service_provider import ServiceProvider
 
 
@@ -61,6 +61,8 @@ class Application(Container):
             settings_provider.from_context(
                 provides=settings_type, scope=Scope.APP
             )
+            if settings_type is not Settings:
+                settings_provider.alias(settings_type, provides=Settings)
             native.append(settings_provider)
             context[settings_type] = settings
         super().__init__(

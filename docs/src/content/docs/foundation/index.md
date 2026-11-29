@@ -165,3 +165,6 @@ async def main() -> None:
 
 asyncio.run(main())
 ```
+
+The lockfile keeps Taskiq on 0.12. Taskiq Redis 1.2.2 imports
+compatibility helpers that Taskiq 0.13 removed.

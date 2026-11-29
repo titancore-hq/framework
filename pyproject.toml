@@ -56,6 +56,7 @@ ai = [
     "langgraph-checkpoint-redis>=0.2,<1",
     "pgvector>=0.3,<0.4",
     "rich>=14,<16",
+    "taskiq>=0.12,<0.13",
     "taskiq-redis>=1,<2",
     "typer>=0.16,<1",
 ]

@@ -12,7 +12,7 @@ Use when selecting, adding, upgrading, or wrapping a third-party package.
 ## References
 
 - `AGENTS.md` and `docs/src/content/docs/development/standards.md`
-- `ARCHITECTURE.md` and ADR 0010
+- `ARCHITECTURE.md` and `ROADMAP.md`
 - Official package docs, source repository, changelog, license, and advisories
 - `pyproject.toml` and `uv.lock`
 

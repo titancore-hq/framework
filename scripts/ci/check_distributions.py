@@ -15,7 +15,6 @@ from zipfile import BadZipFile, ZipFile
 
 WHEEL_REQUIRED_SUFFIXES = (
     "/METADATA",
-    "/entry_points.txt",
     "/licenses/LICENSE",
     "/licenses/THIRD_PARTY_NOTICES.md",
 )
@@ -74,14 +73,12 @@ def _contains_forbidden_content(members: list[str]) -> list[str]:
 def validate_wheel(
     members: list[str],
     metadata: str,
-    entry_points: str,
 ) -> list[str]:
-    """Validate runtime metadata, typing, CLI, and development-file policy.
+    """Validate runtime metadata, typing, and development-file policy.
 
     Args:
         members: Wheel archive member paths.
         metadata: Contents of the unique wheel METADATA file.
-        entry_points: Contents of the unique wheel entry-points file.
 
     Returns:
         Missing or invalid package contract diagnostics.
@@ -96,10 +93,10 @@ def validate_wheel(
         errors.append("wheel metadata must declare Name: titanspan")
     if "Requires-Python: >=3.12" not in metadata:
         errors.append("wheel metadata must require Python 3.12 or later")
-    if "[console_scripts]" not in entry_points:
-        errors.append("wheel entry points must declare console_scripts")
-    if "titanspan = titanspan.console.cli:main" not in entry_points:
-        errors.append("wheel must expose the titanspan CLI entry point")
+    if any(
+        member.endswith(".dist-info/entry_points.txt") for member in members
+    ):
+        errors.append("wheel must not declare obsolete entry points")
     return errors
 
 
@@ -150,28 +147,14 @@ def validate_distribution_directory(path: Path) -> list[str]:
             metadata_paths = [
                 item for item in members if item.endswith(".dist-info/METADATA")
             ]
-            entry_paths = [
-                item
-                for item in members
-                if item.endswith(".dist-info/entry_points.txt")
-            ]
             if len(metadata_paths) != 1:
                 errors.append("wheel must contain exactly one METADATA file")
-            if len(entry_paths) != 1:
-                errors.append(
-                    "wheel must contain exactly one entry_points.txt file"
-                )
             metadata = (
                 wheel.read(metadata_paths[0]).decode("utf-8")
                 if len(metadata_paths) == 1
                 else ""
             )
-            entry_points = (
-                wheel.read(entry_paths[0]).decode("utf-8")
-                if len(entry_paths) == 1
-                else ""
-            )
-            errors.extend(validate_wheel(members, metadata, entry_points))
+            errors.extend(validate_wheel(members, metadata))
     except (BadZipFile, OSError, UnicodeError) as exc:
         errors.append(f"cannot inspect wheel {wheels[0]}: {exc}")
 

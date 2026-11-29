@@ -26,11 +26,6 @@ COVERAGE_INPUT_JOBS = (
     "unit-tests",
     "integration-tests",
     "cross-component",
-    "feature-tests",
-    "regression-tests",
-    "concurrency-tests",
-    "security-tests",
-    "component-api-tests",
     "public-api",
 )
 JOB_UNVISITED = 0

@@ -10,10 +10,7 @@ TEST_CLASSIFICATIONS = frozenset(
     {
         "architecture",
         "benchmark",
-        "concurrency",
-        "feature",
         "integration",
-        "regression",
         "security",
         "stress",
         "unit",

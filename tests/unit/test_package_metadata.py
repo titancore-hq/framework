@@ -1,7 +1,6 @@
-"""Verify built-in runtime capabilities are declared in package metadata.
+"""Verify runtime and development dependency ownership in project metadata.
 
-The standard distribution must install native component dependencies without
-requiring optional extras or development groups.
+The package metadata keeps foundation engines separate from tooling.
 """
 
 import tomllib
@@ -11,24 +10,24 @@ import pytest
 from packaging.requirements import Requirement
 
 pytestmark = pytest.mark.unit
+RUNTIME_DEPENDENCIES = {
+    "dishka",
+    "fastapi",
+    "pydantic-settings",
+    "python-dotenv",
+}
+QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
 
 
-def test_database_and_number_dependencies_are_runtime_requirements() -> None:
-    """Require native Database and Number libraries in the base install.
+def test_runtime_dependencies_match_the_retained_foundation() -> None:
+    """Install only libraries required by current application composition.
 
-    Optional extras and development groups must not hide required runtime
-    dependencies from users of the standard distribution.
+    The framework does not declare dependencies for removed or planned
+    feature modules.
     """
     project_path = Path(__file__).resolve().parents[2] / "pyproject.toml"
     metadata = tomllib.loads(project_path.read_text(encoding="utf-8"))
     project = metadata["project"]
-    required = {
-        "aiosqlite",
-        "alembic",
-        "babel",
-        "num2words",
-        "sqlalchemy",
-    }
     runtime_names = {
         Requirement(value).name.lower() for value in project["dependencies"]
     }
@@ -37,6 +36,7 @@ def test_database_and_number_dependencies_are_runtime_requirements() -> None:
         for value in metadata["dependency-groups"]["dev"]
     }
 
-    assert required <= runtime_names
-    assert not required & development_names
-    assert not {"database", "numbers"} & project["optional-dependencies"].keys()
+    assert runtime_names == RUNTIME_DEPENDENCIES
+    assert development_names >= QUALITY_TOOLS
+    assert not project.get("optional-dependencies")
+    assert not project.get("scripts")

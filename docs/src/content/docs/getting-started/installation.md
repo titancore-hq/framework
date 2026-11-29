@@ -1,21 +1,37 @@
 ---
-title: "Installation"
+title: Installation
 ---
 
-<span id="installation"></span>
+Titanspan is under active development and is not published to PyPI. Use the
+repository's locked environment for framework development.
 
-Titanspan requires Python 3.12 or later and is currently installed from a
-source checkout. No PyPI release has been published.
+## Requirements
 
-Install [uv](https://docs.astral.sh/uv/), then clone and synchronize the
-project:
+- Python 3.12 or later.
+- [uv](https://docs.astral.sh/uv/) for Python environments and dependencies.
+- GNU Make for the canonical development commands.
+- Node.js 22.23.4 or later for the documentation site and browser checks.
+- Docker Engine with Compose for container verification.
+
+## Set up the framework repository
 
 ```sh
 git clone https://github.com/titanspan/framework.git
 cd framework
-uv sync --locked
-uv run titanspan --help
+uv sync --locked --all-groups
 ```
 
-The dependency lockfile is committed. Use `uv sync --locked` for reproducible
-development and `make help` to discover local tasks.
+Run the checks before making changes:
+
+```sh
+make check
+make ci
+```
+
+`make check` covers local code quality, types, policy, tests, and coverage.
+`make ci` also runs security audits, documentation browser checks, package
+build verification, container checks, and pre-commit hooks.
+
+The application skeleton is the practical consumer of framework APIs. Its
+README documents how to install the exact framework revision it verifies and
+start its working ASGI application.

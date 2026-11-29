@@ -1,25 +1,42 @@
-"""Exercise repeated application startup and shutdown behavior.
+"""Exercise repeated ASGI startup and shutdown for the application.
 
-The stress test checks deterministic lifecycle cleanup without relying on
-wall-clock thresholds.
+Each iteration uses FastAPI's real ASGI lifespan handling.
 """
+
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from fastapi.testclient import TestClient
 
+if TYPE_CHECKING:
+    from httpx2 import Client
+
 from titanspan import Application
+from titanspan.foundation import ApplicationLifecycleError
+
+HTTP_OK = 200
+LIFECYCLE_ITERATIONS = 20
 
 
 @pytest.mark.stress
-@pytest.mark.concurrency
 def test_application_can_start_and_stop_repeatedly() -> None:
-    """Start and stop native applications without an unused route graph.
+    """Close the application container after repeated real HTTP requests.
 
-    An external provider graph is composed only when the application supplies
-    explicit providers; ordinary ASGI apps use the native service container.
+    Each iteration creates an independent application, enters FastAPI's
+    lifespan, serves a request, and verifies the container is closed.
     """
-    for _ in range(20):
-        application = Application().asgi
+    for _ in range(LIFECYCLE_ITERATIONS):
+        application = Application()
+        application.asgi.add_api_route(
+            "/health",
+            lambda: {"status": "ok"},
+        )
 
-        with TestClient(application):
-            assert not hasattr(application.state, "dishka_container")
+        with TestClient(application.asgi) as client:
+            # Starlette's TestClient inherits HTTPX2's typed Client API.
+            response = cast("Client", client).get("/health")
+
+        assert response.status_code == HTTP_OK
+        assert response.json() == {"status": "ok"}
+        with pytest.raises(ApplicationLifecycleError):
+            _ = application.services

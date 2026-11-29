@@ -1,8 +1,9 @@
-"""Measure the small application composition cost for reference.
+"""Measure construction cost for the retained application foundation.
 
-The benchmark is informational and does not enforce unstable shared-runner
-timing thresholds.
+The benchmark records setup cost without enforcing timing thresholds.
 """
+
+from typing import cast
 
 import pytest
 from pytest_benchmark.fixture import BenchmarkFixture
@@ -12,9 +13,12 @@ from titanspan import Application
 
 @pytest.mark.benchmark
 def test_application_construction(benchmark: BenchmarkFixture) -> None:
-    """Measure construction through the public application entry point.
+    """Measure repeated construction of an unstarted application.
 
     Args:
-        benchmark: pytest-benchmark fixture that repeats the constructor call.
+        benchmark: Pytest Benchmark fixture that records operation timings.
     """
-    benchmark(Application)
+    # The benchmark fixture's callable return type is intentionally broad.
+    application = cast("Application", benchmark(Application))
+
+    assert application.base_path.is_absolute()

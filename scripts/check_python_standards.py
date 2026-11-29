@@ -19,7 +19,6 @@ PYTHON_DIRECTORIES = (
     "benchmarks",
     "examples",
     "scripts",
-    "stubs",
 )
 REQUIRED_LINE_LENGTH = 80
 

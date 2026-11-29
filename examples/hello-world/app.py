@@ -1,140 +1,58 @@
-"""Run a configured Titanspan application through its native Router.
+"""Run a small FastAPI application composed by Titanspan.
 
-The example composes native providers, contracts, facades, and automatic
-constructor injection before exposing one small HTTP route. FastAPI provides
-the ASGI host while Routing retains endpoint ownership.
+The example delegates routes to FastAPI and providers to Dishka.
 """
 
-from typing import Protocol
-
-from fastapi import FastAPI
-
 from titanspan import Application
-from titanspan.contracts.config import ConfigRepository
-from titanspan.contracts.container import ServiceRegistry
-from titanspan.contracts.foundation import ServiceProvider
-from titanspan.contracts.logging import LogWriter
-from titanspan.facades import Config, Log
-from titanspan.http import Request
-
-__all__ = ["app", "application"]
+from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
 
 
-class Greeter(Protocol):
-    """Describe the service used by the HTTP example.
+class GreetingService:
+    """Provide the greeting service used by the example route.
 
-    The route depends on this contract, while the application provider selects
-    the configured implementation.
+    The service has no infrastructure beyond its response text.
     """
 
-    def greet(self, name: str) -> str:
-        """Create a greeting for one recipient.
-
-        Args:
-            name: Recipient name included in the greeting.
+    def message(self) -> str:
+        """Provide the application welcome text.
 
         Returns:
-            A message containing the configured application name.
+            A short welcome message.
         """
-        ...
+        return "Hello, Titanspan"
 
 
-class ConfiguredGreeter:
-    """Create configured greetings and report their creation to logging.
+class ExampleProvider(Provider):
+    """Register the greeting service with Dishka.
 
-    The container injects both dependencies from their canonical contracts.
+    Dishka owns provider resolution and application-scoped instances.
     """
 
-    def __init__(
-        self,
-        configuration: ConfigRepository,
-        logger: LogWriter,
-    ) -> None:
-        """Retain application-owned configuration and logging services.
-
-        Args:
-            configuration: Repository selected by application bootstrap.
-            logger: Default logger resolved from the configured manager.
-        """
-        self._configuration = configuration
-        self._logger = logger
-
-    def greet(self, name: str) -> str:
-        """Return a greeting and emit a structured event.
-
-        Args:
-            name: Recipient name included in the greeting.
+    @provide(scope=Scope.APP)
+    def greeting_service(self) -> GreetingService:
+        """Construct the application-scoped greeting service.
 
         Returns:
-            A message containing the configured application name.
-
-        Raises:
-            TypeError: If the application name is not a string.
+            The service injected into the welcome route.
         """
-        application_name = self._configuration.get("app.name", "Titanspan")
-        if not isinstance(application_name, str):
-            message = "The configured application name must be a string."
-            raise TypeError(message)
-        self._logger.info(
-            "Greeting created",
-            application=application_name,
-            recipient=name,
-        )
-        return f"Hello from {application_name}, {name}!"
+        return GreetingService()
 
 
-class GreetingServiceProvider(ServiceProvider):
-    """Register the example greeting service with the application container.
-
-    Providers contribute bindings but do not construct a second registry or
-    resolve dependencies themselves.
-    """
-
-    def register(self, container: ServiceRegistry) -> None:
-        """Bind the greeter contract to its injectable implementation.
-
-        Args:
-            container: Canonical registry assembled by the application.
-        """
-        container.singleton(Greeter, ConfiguredGreeter)
+application = Application(providers=(ExampleProvider(),))
+app = application.asgi
 
 
-application = Application(
-    config={
-        "app": {
-            "name": "Titanspan Example",
-            "debug": False,
-        },
-    },
-    service_providers=(GreetingServiceProvider(),),
-)
-
-# The Application exposes its FastAPI-backed ASGI host to Uvicorn. Native
-# routes are declared on the application-owned Router below.
-app: FastAPI = application.asgi
-
-
-async def hello_world(
-    greeter: Greeter,
-    request: Request,
+@app.get("/")
+@inject
+async def welcome(
+    greeting: FromDishka[GreetingService],
 ) -> dict[str, str]:
-    """Return a configured greeting and this request's context identifier.
+    """Return the welcome message through a real ASGI endpoint.
+
+    Args:
+        greeting: Service resolved by Dishka for this request.
 
     Returns:
-        Application name, service-generated greeting, and request identifier.
+        A JSON welcome response.
     """
-    application_name = Config.string("app.name")
-    request_id = request.request_id
-    Log.info(
-        "Greeting request handled",
-        application=application_name,
-        request_id=request_id,
-    )
-    return {
-        "application": application_name,
-        "message": greeter.greet("world"),
-        "request_id": request_id,
-    }
-
-
-application.router.get("/", hello_world).name("hello_world")
+    return {"message": greeting.message()}

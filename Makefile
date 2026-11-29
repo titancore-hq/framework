@@ -1,15 +1,13 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help install sync update lint format format-check docs-check \
-	docblocks-check comments-check line-length-check syntax-check types \
-	python-standards typecheck architecture-check public-api-check agents-check lock-check \
-	workflows-check yaml-check unit-test integration-test \
-	vale-install vale-sync prose-check terminology-check prose-test \
-	architecture-integration-test feature-test \
-	regression-test concurrency-test security-test component-api-test test \
-	coverage audit license-check security benchmark stress-test build \
-	docs-build docs-test docker-check check ci fix clean hooks hooks-check serve docs \
-	docker-up docker-down
+	comments-check line-length-check syntax-check types python-standards \
+	architecture-check public-api-check agents-check lock-check \
+	workflows-check yaml-check prose-check terminology-check prose-test \
+	unit-test integration-test architecture-integration-test test coverage \
+	audit license-check secrets-check security benchmark stress-test build \
+	docs-build docs-test docker-check check ci fix clean hooks hooks-check \
+	serve docs
 
 PYTEST := uv run --locked pytest
 DIFF_COVER_BASE ?= HEAD
@@ -40,27 +38,10 @@ format: ## Format maintained Python files with Ruff
 format-check: ## Verify Python formatting without changing files
 	uv run --locked ruff format --check .
 
-docs-check: ## Verify multiline Python docstrings without changing files
+docs-check: ## Verify multiline Python docstrings
 	uv run --locked python scripts/check_python_standards.py --docblocks-only
 
-vale-install: ## Install the pinned Vale release with a verified checksum
-	sh scripts/install_vale.sh
-
-vale-sync: ## Install the pinned Vale styles and source grammar
-	uv run --locked python -m scripts.ci.check_prose sync
-
-prose-check: ## Lint maintained Markdown and Python comments/docstrings
-	uv run --locked python -m scripts.ci.check_prose prose
-
-terminology-check: ## Enforce canonical Titanspan terms and capitalization
-	uv run --locked python -m scripts.ci.check_prose terminology
-
-prose-test: ## Test Vale rules, configuration, and Python prose extraction
-	uv run --locked python -m scripts.ci.check_prose test
-
-docblocks-check: docs-check ## Alias for the Python docblock check
-
-comments-check: ## Verify rationale comments at high-risk operations
+comments-check: ## Verify rationale comments at sensitive operations
 	uv run --locked python -m scripts.ci.check_comments
 
 line-length-check: ## Enforce the strict 80-column Python source limit
@@ -70,26 +51,22 @@ line-length-check: ## Enforce the strict 80-column Python source limit
 syntax-check: ## Parse maintained Python files without importing them
 	uv run --locked python scripts/check_python_standards.py --syntax-only
 
-python-standards: docs-check line-length-check syntax-check ## Check all Python source standards
+python-standards: docs-check line-length-check syntax-check ## Check Python standards
 
 yaml-check: ## Validate YAML syntax, indentation, and repository style
 	uv run --locked yamllint --strict .
 
-types: ## Run strict Pyright over code, tests, and examples
+types: ## Run strict Pyright over source, tests, and examples
 	uv run --locked pyright
 
-typecheck: types ## Alias for strict Pyright verification
-
-architecture-check: ## Enforce implemented module dependency direction
+architecture-check: ## Enforce the retained package dependency boundary
 	uv run --locked lint-imports
 
-public-api-check: ## Verify public imports and native Python API policy
-	mkdir -p test-results
+public-api-check: ## Verify public imports and Python API conventions
 	$(PYTEST) tests/unit/test_public_api.py \
-		tests/unit/test_native_api_names.py -m unit \
-		--junitxml=test-results/public-api.xml -q
+		tests/unit/test_native_api_names.py -m unit -q
 
-agents-check: ## Validate agent policy and package boundaries
+agents-check: ## Validate canonical instructions and development adapters
 	uv run --locked python scripts/check_agent_configs.py
 
 lock-check: ## Confirm uv.lock matches project dependency declarations
@@ -99,77 +76,55 @@ workflows-check: ## Validate Actions syntax, pins, permissions, and graph
 	uv run --locked python -m scripts.ci.check_workflow_policy
 	uv run --locked python -m scripts.ci.actionlint
 
-unit-test: ## Run isolated unit tests outside specialized categories
+prose-check: ## Lint maintained Markdown and Python prose
+	uv run --locked python -m scripts.ci.check_prose prose
+
+terminology-check: ## Enforce canonical terms and capitalization
+	uv run --locked python -m scripts.ci.check_prose terminology
+
+prose-test: ## Test prose rules and extractors
+	uv run --locked python -m scripts.ci.check_prose test
+
+unit-test: ## Run unit tests that do not verify the public API separately
 	mkdir -p test-results
 	$(PYTEST) tests/unit \
-		--ignore=tests/unit/support \
-		--ignore=tests/unit/logging \
 		--ignore=tests/unit/test_public_api.py \
-		-m "unit and not feature and not regression and not security and not concurrency and not architecture" \
-		--junitxml=test-results/unit.xml -q
+		--ignore=tests/unit/test_native_api_names.py \
+		-m unit --junitxml=test-results/unit.xml -q
 
 integration-test: ## Run real dependency integration tests
 	mkdir -p test-results
 	$(PYTEST) tests/integration \
-		-m "integration and not architecture and not feature and not regression and not security and not concurrency" \
+		-m "integration and not architecture" \
 		--junitxml=test-results/integration.xml -q
 
-architecture-integration-test: ## Verify cross-component contracts and lifecycle
+architecture-integration-test: ## Verify FastAPI, settings, and Dishka composition
 	mkdir -p test-results
-	$(PYTEST) tests \
-		-m architecture \
+	$(PYTEST) tests/integration -m architecture \
 		--junitxml=test-results/architecture-integration.xml -q
 
-feature-test: ## Run complete user-facing feature tests
-	mkdir -p test-results
-	$(PYTEST) tests -m "feature and not architecture" \
-		--junitxml=test-results/feature.xml -q
-
-regression-test: ## Run focused regression tests
-	mkdir -p test-results
-	$(PYTEST) tests -m regression \
-		--junitxml=test-results/regression.xml -q
-
-concurrency-test: ## Run concurrency isolation and lifecycle tests
-	mkdir -p test-results
-	$(PYTEST) tests -m concurrency \
-		--junitxml=test-results/concurrency.xml -q
-
-security-test: ## Run security behavior tests
-	mkdir -p test-results
-	$(PYTEST) tests -m security \
-		--junitxml=test-results/security.xml -q
-
-component-api-test: ## Run Support and logging behavioral suites
-	mkdir -p test-results
-	$(PYTEST) tests/unit/support tests/unit/logging \
-		-m "unit and not regression and not security and not concurrency" \
-		--junitxml=test-results/component-api.xml -q
-
-test: ## Run every collected test exactly once
+test: ## Run every collected test once
 	$(PYTEST) -q
 
-coverage: ## Enforce independent 95% line and 90% branch coverage
+coverage: ## Enforce statement, branch, and changed-source coverage
 	$(PYTEST) -q --cov=titanspan --cov-branch \
 		--cov-fail-under=0 \
 		--cov-report=term-missing --cov-report=json:coverage.json \
 		--cov-report=xml:coverage.xml
-	# The policy validator enforces line and branch thresholds separately;
-	# Coverage.py's combined score has a different denominator.
 	uv run --locked python scripts/check_coverage.py coverage.json
 	uv run --locked diff-cover coverage.xml \
 		--compare-branch="$(DIFF_COVER_BASE)" \
 		--include "src/titanspan/**" --include-untracked --fail-under=95
 
-audit: ## Audit locked runtime, optional, and development dependencies
+audit: ## Audit every locked runtime and development dependency
 	mkdir -p .cache/ci
-	uv export --locked --all-groups --all-extras --no-emit-project \
+	uv export --locked --all-groups --no-emit-project \
 		--format requirements.txt \
 		--output-file .cache/ci/audit-requirements.txt >/dev/null
 	uv run --locked pip-audit --strict --disable-pip --require-hashes \
 		--requirement .cache/ci/audit-requirements.txt
 
-license-check: ## Audit installed dependency license metadata
+license-check: ## Audit locked runtime dependency license metadata
 	uv run --locked python -m scripts.ci.check_licenses
 
 secrets-check: ## Scan tracked files against the reviewed secret baseline
@@ -180,14 +135,14 @@ security: ## Run dependency, license, and secret checks
 	$(MAKE) license-check
 	$(MAKE) secrets-check
 
-benchmark: ## Run informational benchmarks without timing thresholds
+benchmark: ## Measure application construction without timing thresholds
 	mkdir -p benchmark-results
 	uv run --locked pytest benchmarks --benchmark-only -m benchmark \
 		--benchmark-json=benchmark-results/results.json
 	uv run --locked python -m scripts.ci.benchmark_metadata \
 		benchmark-results/results.json
 
-stress-test: ## Run lifecycle and high-volume stress tests
+stress-test: ## Repeat ASGI startup, request, and shutdown checks
 	mkdir -p test-results
 	uv run --locked pytest tests/stress -m stress \
 		--junitxml=test-results/stress.xml -q
@@ -209,69 +164,47 @@ docs-build: ## Build and validate the Astro Starlight documentation site
 docs-test: docs-build ## Run Playwright documentation browser tests
 	npm --prefix docs run docs:test:e2e
 
-docker-check: ## Smoke-test isolated Compose services and the non-root image
+docker-check: ## Build and run the non-root package smoke image
 	@set -eu; \
-	project="titanspan-ci-$$$$"; \
-	tag="titanspan-ci:check-$$$$"; \
-	mkdir -p test-results; \
+	project="titanspan-check-$$$$"; \
+	tag="titanspan-framework:check-$$$$"; \
 	cleanup() { \
 		status=$$?; \
-		if [ "$$status" -ne 0 ]; then \
-			POSTGRES_HOST_PORT=0 REDIS_HOST_PORT=0 \
-				docker compose --project-name "$$project" logs \
-					--no-color > test-results/docker-compose.log 2>&1 \
-				|| true; \
-		fi; \
-		POSTGRES_HOST_PORT=0 REDIS_HOST_PORT=0 \
-			docker compose --project-name "$$project" down \
-				--volumes --remove-orphans >/dev/null 2>&1 || true; \
+		docker compose --project-name "$$project" down --rmi local \
+			--remove-orphans >/dev/null 2>&1 || true; \
 		docker image rm "$$tag" >/dev/null 2>&1 || true; \
 		trap - EXIT; \
 		exit "$$status"; \
 	}; \
 	trap cleanup EXIT; \
-	export POSTGRES_HOST_PORT=0 REDIS_HOST_PORT=0; \
+	export TITANSPAN_IMAGE_TAG="$$tag"; \
 	docker compose --project-name "$$project" config --quiet; \
-	docker compose --project-name "$$project" \
-		--profile database --profile cache \
-		up --detach --wait --wait-timeout 120 postgres redis; \
-	docker compose --project-name "$$project" exec -T postgres \
-		pg_isready -U titanspan -d titanspan; \
-	docker compose --project-name "$$project" exec -T redis \
-		redis-cli ping; \
-	docker build --tag "$$tag" .; \
-	docker run --rm --entrypoint titanspan "$$tag" --help; \
-	docker run --rm --entrypoint titanspan "$$tag" --version
+	docker compose --project-name "$$project" build; \
+	docker compose --project-name "$$project" run --rm --no-deps framework-smoke
 
 check: lint format-check python-standards comments-check types \
 	architecture-check public-api-check agents-check lock-check \
 	workflows-check yaml-check prose-check terminology-check prose-test \
 	coverage ## Run the read-only local quality gate
 
-ci: check security docs-test build docker-check hooks-check ## Run all CI-equivalent checks without duplicating tests
+ci: check security docs-test build docker-check hooks-check ## Run all CI-equivalent checks
 
 fix: ## Apply safe Ruff lint fixes and formatting
 	uv run --locked ruff check --fix .
 	uv run --locked ruff format .
 
-clean: ## Remove only generated build, test, and type-check artifacts
+clean: ## Remove generated build, test, coverage, and type-check artifacts
 	rm -rf build dist .coverage .coverage.* coverage.xml coverage.json \
 		test-results .pytest_cache .ruff_cache .pyright htmlcov
 
 hooks: ## Install repository pre-commit hooks
 	uv run --locked pre-commit install --install-hooks
 
-hooks-check: ## Run all configured hooks against tracked files
+hooks-check: ## Run configured hooks against tracked files
 	uv run --locked pre-commit run --all-files
 
 serve: ## Run the Hello World ASGI example locally
 	uv run --locked uvicorn --app-dir examples/hello-world app:app --reload
 
-docs: ## Start the Astro Starlight documentation development server
+docs: ## Start the documentation development server
 	npm --prefix docs run docs:dev -- --host 127.0.0.1
-
-docker-up: ## Start local PostgreSQL and Redis services
-	docker compose --profile database --profile cache up -d
-
-docker-down: ## Stop local services without deleting named volumes
-	docker compose down

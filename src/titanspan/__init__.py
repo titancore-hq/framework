@@ -1,25 +1,18 @@
-"""Expose application construction and selected native framework services.
+"""Expose Titanspan's minimal application foundation.
 
-Component implementations and configuration remain available from their
-owning packages.
+The public imports keep application code independent of package internals.
 """
 
 from importlib.metadata import version
 
-from titanspan.filesystem import FilesystemServiceProvider
-from titanspan.foundation import Application, ApplicationBuilder, app
-from titanspan.routing.helpers import Redirector, redirect, route, url
+from titanspan.config import Settings
+from titanspan.foundation import Application, ApplicationLifecycleError
 
 __version__ = version("titanspan")
 
 __all__ = [
     "Application",
-    "ApplicationBuilder",
-    "FilesystemServiceProvider",
-    "Redirector",
+    "ApplicationLifecycleError",
+    "Settings",
     "__version__",
-    "app",
-    "redirect",
-    "route",
-    "url",
 ]

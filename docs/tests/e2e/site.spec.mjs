@@ -9,11 +9,10 @@ const sampleRoutes = [
   "./",
   "./getting-started/installation",
   "./architecture/",
-  "./http/streaming",
-  "./logging/configuration",
-  "./container/index",
-  "./container/method-bindings",
-  "./specifications/container",
+  "./foundation/",
+  "./config/",
+  "./testing/",
+  "./development/roadmap",
 ];
 const screenshotDirectory = path.join(process.cwd(), "screenshots");
 
@@ -44,10 +43,8 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
     await setTheme(page, theme);
     if (theme === "light") {
       await expect(
-        page.locator(
-          '.is-terminal button[title="Copy to clipboard"]',
-        ).first(),
-      ).toHaveAttribute("data-code", /git clone/);
+        page.getByText("Engineer beyond limits.", { exact: true }),
+      ).toBeVisible();
     }
     for (const width of viewportWidths) {
       await page.setViewportSize({ width, height: 1000 });
@@ -68,7 +65,9 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
 
 test("mobile navigation, nested sidebar, keyboard use, and search work", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("./architecture/", { waitUntil: "domcontentloaded" });
+  await page.goto("./getting-started/installation", {
+    waitUntil: "domcontentloaded",
+  });
 
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toHaveAttribute("class", /skip-link/);
@@ -79,45 +78,54 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   await menuButton.click();
   const sidebar = page.locator("#starlight__sidebar");
   await expect.poll(() => sidebar.evaluate((element) => element.matches(":popover-open"))).toBe(true);
-  const decisionGroup = sidebar
+  const foundationGroup = sidebar
     .locator("summary")
-    .filter({ hasText: "Architecture Decision Records" });
-  await expect(decisionGroup).toBeVisible();
-  await decisionGroup.focus();
+    .filter({ hasText: "Framework foundation" });
+  await expect(foundationGroup).toBeVisible();
+  const foundationDetails = foundationGroup.locator(
+    "xpath=ancestor::details[1]",
+  );
+  const foundationLink = sidebar.getByRole("link", {
+    name: "Application foundation",
+  });
+  if (await foundationDetails.evaluate((element) => element.open)) {
+    await foundationGroup.click();
+    await expect(foundationLink).toBeHidden();
+  }
+  await foundationGroup.focus();
   await page.keyboard.press("Enter");
-  await expect(sidebar.getByRole("link", { name: /ADR 0005.*Dishka Service Container/ })).toBeVisible();
+  await expect(foundationLink).toBeVisible();
   await page.keyboard.press("Escape");
   await expect.poll(() => sidebar.evaluate((element) => element.matches(":popover-open"))).toBe(false);
   await expect(menuButton).toBeFocused();
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.goto("./foundation/", { waitUntil: "domcontentloaded" });
   const desktopSidebar = page.locator("#starlight__sidebar");
   await expect(
-    desktopSidebar.getByRole("link", { name: /ADR 0005.*Dishka Service Container/ }),
+    desktopSidebar.getByRole("link", { name: "Application foundation" }),
   ).toBeVisible();
-  await page.goto("./database/", { waitUntil: "domcontentloaded" });
-  const databaseSidebarLink = page
+  const foundationSidebarLink = page
     .locator("#starlight__sidebar")
-    .getByRole("link", { name: "Database", exact: true });
-  await expect(databaseSidebarLink).toBeVisible();
-  const frameworkComponents = desktopSidebar
+    .getByRole("link", { name: "Application foundation", exact: true });
+  await expect(foundationSidebarLink).toBeVisible();
+  const foundationGroupDesktop = desktopSidebar
     .locator("summary")
-    .filter({ hasText: /^Framework components$/ })
+    .filter({ hasText: "Framework foundation" })
     .locator("xpath=ancestor::details[1]");
   await expect(
-    frameworkComponents.getByRole("link", {
-      name: "Database",
+    foundationGroupDesktop.getByRole("link", {
+      name: "Configuration",
       exact: true,
     }),
   ).toBeVisible();
-  const longNavigationLabel = desktopSidebar.getByRole("link", {
-    name: "Automatic dependency resolution",
+  const foundationNavigationLabel = desktopSidebar.getByRole("link", {
+    name: "Application foundation",
     exact: true,
   });
-  await expect(longNavigationLabel).toBeVisible();
+  await expect(foundationNavigationLabel).toBeVisible();
   expect(
-    await longNavigationLabel.evaluate(
+    await foundationNavigationLabel.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
@@ -127,15 +135,17 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   await searchButton.click();
   const searchBox = page.locator('dialog input[type="text"]');
   await expect(searchBox).toBeVisible();
-  await searchBox.fill("execution scopes");
-  await expect(page.getByRole("link", { name: /Execution scopes/ }).first()).toBeVisible();
+  await searchBox.fill("application lifecycle");
+  await expect(
+    page.getByRole("link", { name: "Application foundation" }).first(),
+  ).toBeVisible();
 
-  await page.goto("./container/scopes#execution-scopes", { waitUntil: "domcontentloaded" });
-  await expect(page.locator("#execution-scopes")).toHaveCount(1);
-  expect(new URL(page.url()).pathname).toBe("/framework/container/scopes");
+  await page.goto("./foundation/#lifecycle", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#lifecycle")).toHaveCount(1);
+  expect(new URL(page.url()).pathname).toBe("/framework/foundation/");
   await expect(page.getByRole("link", { name: "Edit page" })).toHaveAttribute(
     "href",
-    "https://github.com/titanspan/framework/edit/main/docs/src/content/docs/container/scopes.md",
+    "https://github.com/titanspan/framework/edit/main/docs/src/content/docs/foundation/index.md",
   );
 });
 
@@ -144,8 +154,11 @@ test("legacy clean and directory-index URLs resolve under the Pages base", async
     "./architecture/",
     "./architecture",
     "./architecture.html",
-    "./container/scopes",
-    "./container/scopes.html",
+    "./foundation/",
+    "./foundation",
+    "./foundation.html",
+    "./config/",
+    "./testing/",
     "./getting-started/installation",
     "./404.html",
   ]) {
@@ -203,9 +216,9 @@ test("captures representative pages in light and dark modes", async ({ page }) =
   await mkdir(screenshotDirectory, { recursive: true });
   const captures = [
     { route: "./", name: "home", width: 1440 },
-    { route: "./container/method-bindings", name: "module", width: 1440 },
-    { route: "./logging/configuration", name: "tablet-table", width: 768 },
-    { route: "./http/streaming", name: "mobile-module", width: 375 },
+    { route: "./foundation/", name: "foundation", width: 1440 },
+    { route: "./config/", name: "configuration", width: 768 },
+    { route: "./testing/", name: "mobile-testing", width: 375 },
   ];
 
   for (const capture of captures) {

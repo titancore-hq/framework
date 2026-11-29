@@ -1,20 +1,9 @@
-"""Expose native application construction and lifecycle primitives.
+"""Expose the minimal application lifecycle API.
 
-Foundation owns composition, provider boot, and application shutdown.
+The package keeps imports focused on application composition.
 """
 
 from titanspan.foundation.application import Application
-from titanspan.foundation.builder import ApplicationBuilder
-from titanspan.foundation.exceptions import (
-    ApplicationLifecycleError,
-    ProviderDiscoveryError,
-)
-from titanspan.foundation.helpers import app
+from titanspan.foundation.exceptions import ApplicationLifecycleError
 
-__all__ = [
-    "Application",
-    "ApplicationBuilder",
-    "ApplicationLifecycleError",
-    "ProviderDiscoveryError",
-    "app",
-]
+__all__ = ["Application", "ApplicationLifecycleError"]

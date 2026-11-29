@@ -1,21 +1,54 @@
 ---
-title: "Architecture"
+title: Architecture
 ---
 
-<span id="architecture"></span>
+Titanspan is an async-first application framework for agentic AI, stateful
+workflows, orchestration, and concurrent data processing. It provides
+application conventions and composition over established Python libraries.
 
-Titanspan is a modular monolith. The framework owns its application APIs,
-lifecycle, conventions, and testing helpers while mature libraries own
-underlying infrastructure.
+## Principles
 
-The current application foundation uses FastAPI, Dishka, and Pydantic
-Settings. Native configuration, logging, HTTP, and Routing use the same
-application service registry. Collections provides eager and lazy APIs for
-ordinary Python iterables. Other modules remain documented boundaries unless
-marked otherwise in the repository's root-level `ARCHITECTURE.md` file.
+1. **Delegate.** Use a mature library for infrastructure mechanics.
+2. **Adapt.** Add a narrow adapter only when an application boundary needs it.
+3. **Compose.** Keep services and lifecycles connected through the application.
+4. **Extend only where needed.** Add framework behavior for a demonstrated
+   application requirement.
 
-Read the complete
-[architecture guide](https://github.com/titanspan/framework/blob/main/ARCHITECTURE.md)
-and the [architecture decision records](/framework/architecture/decisions/).
-See the [framework engineering review](/framework/architecture/framework-review/)
-for implementation evidence and remaining limits.
+The framework currently delegates dependency resolution to Dishka, typed
+settings to Pydantic Settings, and ASGI hosting and routing to FastAPI and
+Starlette. It does not implement its own dependency engine, routing system,
+configuration parser, or HTTP client.
+
+## Retained packages
+
+| Package | Responsibility |
+| --- | --- |
+| `titanspan` | Public application, settings, error, and version exports. |
+| `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
+| `titanspan.config` | A typed base class that delegates to Pydantic Settings. |
+| `titanspan.dependencies` | Selected Dishka and FastAPI integration exports. |
+
+FastAPI owns route registration, request handling, and ASGI behavior. Dishka
+owns dependency graphs, scopes, and provider resources. Application code uses
+those libraries through the `Application` composition boundary.
+
+## Application composition
+
+An application creates a `titanspan.Application`, passes Dishka providers
+and optional settings, then uses `application.asgi` as its FastAPI app.
+FastAPI's lifespan starts and shuts down the Dishka container. Tests cover
+base-directory resolution, provider resolution, request injection, and
+resource cleanup.
+
+The official
+[application skeleton](https://github.com/titanspan/titanspan) is the primary
+consumer and practical example of these APIs. Framework work should begin
+with an application requirement demonstrated there.
+
+## Planned direction
+
+AI workflow orchestration, background work, and data processing are project
+goals, not implemented framework modules. Prefer libraries such as LangGraph,
+Taskiq, Polars, and Apache Arrow when an application requirement justifies
+those integrations. Do not install a future dependency before its capability
+is implemented and verified.

@@ -11,7 +11,6 @@ import json
 import re
 import sys
 import tomllib
-from contextlib import suppress
 from pathlib import Path
 from typing import TypeGuard, cast
 from zipfile import BadZipFile, ZipFile
@@ -34,34 +33,12 @@ REQUIRED_SKILL_SECTIONS = (
 SCOPED_INSTRUCTIONS = (
     "src/titanspan/AGENTS.md",
     "src/titanspan/foundation/AGENTS.md",
-    "src/titanspan/container/AGENTS.md",
-    "src/titanspan/config/AGENTS.md",
-    "src/titanspan/console/AGENTS.md",
     "tests/AGENTS.md",
     "benchmarks/AGENTS.md",
     "docs/AGENTS.md",
     "examples/AGENTS.md",
     ".github/AGENTS.md",
 )
-
-COPILOT_PROFILES = (
-    ".github/agents/architect.agent.md",
-    ".github/agents/implementer.agent.md",
-    ".github/agents/reviewer.agent.md",
-    ".github/agents/async-safety-reviewer.agent.md",
-    ".github/agents/security-reviewer.agent.md",
-    ".github/agents/performance-engineer.agent.md",
-    ".github/agents/test-engineer.agent.md",
-    ".github/agents/documentation-engineer.agent.md",
-)
-
-READ_ONLY_PROFILES = {
-    ".github/agents/architect.agent.md",
-    ".github/agents/reviewer.agent.md",
-    ".github/agents/async-safety-reviewer.agent.md",
-    ".github/agents/security-reviewer.agent.md",
-    ".github/agents/performance-engineer.agent.md",
-}
 
 DEVELOPMENT_CONFIG_DIRECTORIES = {
     ".agents",
@@ -94,7 +71,6 @@ REQUIRED_FILES = (
     "SECURITY.md",
     "docs/src/content/docs/development/standards.md",
     "docs/src/content/docs/development/agent-workflow.md",
-    "docs/src/content/docs/development/agent-compatibility.md",
     "docs/src/content/docs/development/writing-standards.md",
     "docs/src/content/docs/development/glossary.md",
     "scripts/check_python_standards.py",
@@ -140,7 +116,7 @@ def _is_string_list(value: object) -> TypeGuard[list[str]]:
     """Check and narrow a parsed JSON array to string values.
 
     Args:
-        value: Untrusted value parsed from profile frontmatter.
+        value: Untrusted value parsed from an adapter configuration.
 
     Returns:
         Whether the value is a list containing only strings.
@@ -191,7 +167,7 @@ def _parse_scalar(
 def _parse_frontmatter(
     path: Path,
 ) -> tuple[dict[str, str], str, list[str]]:
-    """Read the scalar YAML subset used by skills and agent profiles.
+    """Read the scalar YAML subset used by the retained shared skills.
 
     Args:
         path: Markdown file containing YAML frontmatter.
@@ -271,46 +247,6 @@ def validate_skill(path: Path) -> list[str]:
     for section in REQUIRED_SKILL_SECTIONS:
         if section not in body:
             errors.append(f"{path}: missing section {section!r}")
-    return errors
-
-
-def _validate_profile(path: Path, root: Path) -> list[str]:
-    """Check Copilot profile metadata, tool scope, and canonical guidance.
-
-    Args:
-        path: Custom agent profile Markdown file.
-        root: Repository root used to identify review-only profiles.
-
-    Returns:
-        Validation errors, or an empty list when the profile is valid.
-    """
-    metadata, body, errors = _parse_frontmatter(path)
-    if not metadata.get("name"):
-        errors.append(f"{path}: profile name is required")
-    if not metadata.get("description"):
-        errors.append(f"{path}: profile description is required")
-    if metadata.get("infer") != "false":
-        errors.append(f"{path}: explicit profiles must set infer: false")
-    if metadata.get("include-custom-instructions") != "true":
-        errors.append(
-            f"{path}: profiles must include canonical project instructions"
-        )
-    if "model" in metadata:
-        errors.append(f"{path}: model identifiers are not allowed")
-
-    raw_tools: object = None
-    with suppress(json.JSONDecodeError):
-        raw_tools = json.loads(metadata.get("tools", ""))
-    if not _is_string_list(raw_tools):
-        errors.append(f"{path}: tools must be a JSON-compatible YAML list")
-    else:
-        relative_path = path.relative_to(root).as_posix()
-        is_read_only_profile = relative_path in READ_ONLY_PROFILES
-        if is_read_only_profile and raw_tools != ["read", "search"]:
-            errors.append(f"{path}: review-only profile must be read-only")
-
-    if "AGENTS.md" not in body:
-        errors.append(f"{path}: profile must reference canonical AGENTS.md")
     return errors
 
 
@@ -508,22 +444,6 @@ def _validate_skills(root: Path) -> list[str]:
     return [error for path in paths for error in validate_skill(path)]
 
 
-def _validate_profiles(root: Path) -> list[str]:
-    """Check every configured optional Copilot specialist profile.
-
-    Args:
-        root: Repository root.
-
-    Returns:
-        Profile validation errors.
-    """
-    return [
-        error
-        for relative_path in COPILOT_PROFILES
-        for error in _validate_profile(root / relative_path, root)
-    ]
-
-
 def _validate_adapters(root: Path) -> list[str]:
     """Check configured harness adapters reference canonical instructions.
 
@@ -611,7 +531,7 @@ def _validate_package_layout(root: Path) -> list[str]:
 
 
 def validate_repository(root: Path) -> list[str]:
-    """Validate instructions, adapters, skills, profiles, and packaging.
+    """Validate instructions, adapters, skills, and packaging.
 
     Args:
         root: Repository directory to inspect.
@@ -624,7 +544,6 @@ def validate_repository(root: Path) -> list[str]:
         _validate_required_files,
         _validate_scoped_instructions,
         _validate_skills,
-        _validate_profiles,
         _validate_adapters,
         _validate_makefile,
         _validate_package_layout,

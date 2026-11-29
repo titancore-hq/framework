@@ -17,10 +17,10 @@ pytestmark = pytest.mark.unit
 
 @pytest.mark.security
 def test_repository_agent_configuration_is_valid() -> None:
-    """Reject unsafe or inconsistent repository agent configurations.
+    """Reject inconsistent human-led development instructions.
 
-    This policy check covers least-privilege review profiles and development
-    asset separation from the framework runtime package.
+    The policy check covers canonical instructions, optional shared skills,
+    repository adapters, and separation from the runtime package.
     """
     assert check_agent_configs.validate_repository(REPOSITORY_ROOT) == []
 

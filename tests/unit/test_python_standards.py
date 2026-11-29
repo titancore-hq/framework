@@ -68,7 +68,6 @@ def test_validator_accepts_multiline_documented_source(
     assert validate_python_file(source) == []
 
 
-@pytest.mark.regression
 def test_validator_rejects_missing_and_single_line_docstrings(
     tmp_path: Path,
 ) -> None:
@@ -186,7 +185,6 @@ def test_validator_can_parse_syntax_without_other_policies(
     assert any("invalid Python syntax" in error for error in errors)
 
 
-@pytest.mark.regression
 def test_validator_rejects_crlf_line_endings(tmp_path: Path) -> None:
     """Reject CRLF source so repository Python files remain LF-only.
 

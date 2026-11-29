@@ -35,8 +35,8 @@ def pytest_collection_modifyitems(
         examples = "\n".join(f"  - {node_id}" for node_id in unclassified)
         message = (
             "Every runtime test needs a category marker from architecture, "
-            "benchmark, concurrency, feature, integration, regression, "
-            "security, stress, or unit. Unclassified tests:\n"
+            "benchmark, integration, security, stress, or unit. "
+            "Unclassified tests:\n"
             f"{examples}"
         )
         raise pytest.UsageError(message)

@@ -5,13 +5,13 @@ build-backend = "uv_build"
 [project]
 name = "titanspan"
 version = "0.1.0.dev0"
-description = "An expressive, async-first Python framework for intelligent systems."
+description = "An async-first Python framework for agentic applications."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Jerome Thayananthajothy" }]
-keywords = ["ai", "async", "framework", "python", "workflow-orchestration"]
+keywords = ["agentic-ai", "async", "framework", "orchestration", "python"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Framework :: FastAPI",
@@ -26,32 +26,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "aiosqlite>=0.21,<1",
-    "alembic>=1.20.1,<2",
-    "anyio>=4.16,<5",
-    "argon2-cffi>=25.1,<26",
-    "babel>=2.18,<3",
-    "bcrypt>=5,<6",
-    "blinker>=1.9,<2",
-    "cachetools>=8,<9",
     "dishka>=1.6,<2",
-    "email-validator>=2.2,<3",
     "fastapi>=0.115,<1",
-    "fsspec>=2025.3,<2027",
-    "httpx2>=2,<3",
-    "num2words>=0.5.14,<1",
-    "prompt-toolkit>=3.0.53,<4",
-    "pydantic>=2.9,<3",
     "pydantic-settings>=2.7,<3",
     "python-dotenv>=1.0,<2",
-    "python-multipart>=0.0.32,<0.1",
-    "rich>=13.9,<15",
-    "sqlalchemy[asyncio]>=2.1.9,<2.2",
-    "structlog>=26.1,<27",
-    "taskiq>=0.13,<1",
-    "tenacity>=9.1,<10",
-    "typer>=0.15,<1",
-    "typing-extensions>=4.16,<5",
 ]
 
 [project.urls]
@@ -61,49 +39,25 @@ Documentation = "https://titanspan.github.io/framework/"
 Issues = "https://github.com/titanspan/framework/issues"
 Changelog = "https://github.com/titanspan/framework/blob/main/CHANGELOG.md"
 
-[project.scripts]
-titanspan = "titanspan.console.cli:main"
-
-[project.optional-dependencies]
-redis = [
-    "redis>=6,<9",
-]
-queue-redis = [
-    "taskiq-redis>=1.2.4,<2",
-]
-queue-rabbitmq = [
-    "taskiq-aio-pika>=0.6.1,<1",
-]
-postgresql = [
-    "psycopg[binary]>=3.2,<4",
-]
-mysql = [
-    "asyncmy>=0.2,<1",
-    "pymysql>=1.1,<2",
-]
-
 [dependency-groups]
 dev = [
     "defusedxml>=0.7.1,<1",
     "detect-secrets>=1.5,<2",
     "diff-cover>=9,<12",
-    "hypothesis>=6.130,<7",
+    "httpx2>=2.16,<3",
     "import-linter>=2.17,<3",
     "packaging>=25,<27",
     "pip-audit>=2.9,<3",
     "pip-licenses>=5,<6",
     "pre-commit>=4.2,<5",
-    "psycopg[binary]>=3.2,<4",
     "pyright>=1.1.400,<2",
     "pytest>=8.3,<10",
     "pytest-benchmark>=5,<6",
     "pytest-cov>=6,<8",
     "pyyaml>=6,<7",
-    "redis>=6,<9",
     "ruff>=0.14,<0.15",
     "twine>=7,<8",
     "types-pyyaml>=6.0,<7",
-    "uvicorn[standard]>=0.34,<1",
     "yamllint>=1.37,<2",
 ]
 
@@ -123,13 +77,9 @@ testpaths = ["tests"]
 markers = [
     "architecture: verifies real cross-component framework composition",
     "benchmark: performance measurement without a shared-runner threshold",
-    "concurrency: cancellation, isolation, bounded execution, or shutdown",
-    "feature: user-visible behavior across framework boundaries",
     "integration: real framework or dependency boundary behavior",
-    "regression: reproduces a previously observed defect",
     "security: validates a security or repository security policy",
     "stress: repeated or high-volume behavior checks",
-    "slow: test excluded from the fast default suite",
     "unit: isolated behavior without infrastructure services",
 ]
 
@@ -196,28 +146,6 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "benchmarks/**" = ["S101"]
-"src/titanspan/support/uri_query_string.py" = [
-    "SLF001", # The URI query adapter reads its owning URI's private state.
-]
-"src/titanspan/support/benchmark.py" = [
-    "PIE790", # Keep required overload declarations explicit.
-]
-"src/titanspan/logging/drivers/standard.py" = [
-    "N802", # Match TimedRotatingFileHandler.computeRollover.
-    "N803", # Match the computeRollover parameter required by the base hook.
-]
-"src/titanspan/validation/exceptions.py" = [
-    "N818", # Keep the task-required native ValidationException spelling.
-]
-"tests/integration/logging/test_webhook.py" = [
-    "A002", # Match BaseHTTPRequestHandler.log_message's format parameter.
-]
-"tests/unit/support/test_number.py" = [
-    "PLR2004", # Keep expected numeric outputs readable in behavior examples.
-]
-"tests/integration/support/test_number_integration.py" = [
-    "PLR2004", # Keep exact locale conversion fixtures readable.
-]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -243,7 +171,6 @@ quote-style = "double"
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
-stubPath = "stubs"
 include = ["src", "tests", "examples", "benchmarks", "scripts"]
 exclude = ["**/__pycache__"]
 extraPaths = ["src", "examples/hello-world"]
@@ -255,12 +182,7 @@ root_packages = ["titanspan"]
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
-name = "Implemented core dependency direction"
-type = "layers"
-layers = [
-    "titanspan.console",
-    "titanspan.foundation",
-    "titanspan.container",
-    "titanspan.config",
-    "titanspan.contracts",
-]
+name = "Settings remain independent of application composition"
+type = "forbidden"
+source_modules = ["titanspan.config"]
+forbidden_modules = ["titanspan.foundation"]

@@ -10,24 +10,22 @@ from scripts.ci.check_distributions import validate_sdist, validate_wheel
 pytestmark = pytest.mark.unit
 
 
-def test_wheel_contains_metadata_typing_and_cli_contracts() -> None:
-    """Accept a wheel with installable package metadata and no dev assets.
+def test_wheel_contains_metadata_typing_and_license() -> None:
+    """Accept a typed wheel with installable metadata and no dev assets.
 
     The wheel must include the runtime typing marker and preserve metadata
-    needed for installation, licensing, and the console entry point.
+    needed for installation and licensing.
     """
     members = [
         "titanspan/__init__.py",
         "titanspan/py.typed",
         "titanspan-1.2.3.dist-info/METADATA",
-        "titanspan-1.2.3.dist-info/entry_points.txt",
         "titanspan-1.2.3.dist-info/licenses/LICENSE",
         "titanspan-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
     ]
     metadata = "Name: titanspan\nVersion: 1.2.3\nRequires-Python: >=3.12\n"
-    entry_points = "[console_scripts]\ntitanspan = titanspan.console.cli:main\n"
 
-    assert validate_wheel(members, metadata, entry_points) == []
+    assert validate_wheel(members, metadata) == []
 
 
 def test_wheel_rejects_missing_runtime_contracts_and_agent_files() -> None:
@@ -42,12 +40,31 @@ def test_wheel_rejects_missing_runtime_contracts_and_agent_files() -> None:
             "titanspan-1.2.3.dist-info/METADATA",
         ],
         "Name: titanspan\nVersion: 1.2.3\n",
-        "",
     )
 
     assert any("py.typed" in error for error in errors)
     assert any("AGENTS.md" in error for error in errors)
-    assert any("console_scripts" in error for error in errors)
+    assert any("Python 3.12 or later" in error for error in errors)
+
+
+def test_wheel_rejects_obsolete_entry_points() -> None:
+    """Reject removed feature entry points in the installed package.
+
+    The retained foundation exposes its API through normal Python imports.
+    """
+    errors = validate_wheel(
+        [
+            "titanspan/__init__.py",
+            "titanspan/py.typed",
+            "titanspan-1.2.3.dist-info/METADATA",
+            "titanspan-1.2.3.dist-info/entry_points.txt",
+            "titanspan-1.2.3.dist-info/licenses/LICENSE",
+            "titanspan-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
+        ],
+        "Name: titanspan\nVersion: 1.2.3\nRequires-Python: >=3.12\n",
+    )
+
+    assert any("obsolete entry points" in error for error in errors)
 
 
 def test_sdist_contains_build_inputs_without_development_governance() -> None:

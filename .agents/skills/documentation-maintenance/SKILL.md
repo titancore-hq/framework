@@ -43,7 +43,7 @@ commands, or repository instructions change.
 ## Validation
 
 Run `make docs-build` and `make docs-test` for Starlight changes. Run
-`make agents-check` for instructions, skills, profiles, and adapters. Run
+`make agents-check` for instructions, skills, and adapters. Run
 `make prose-check`, `make terminology-check`, and `make prose-test` after
 prose changes. Run relevant framework checks for examples that execute Python
 code.

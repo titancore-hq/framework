@@ -18,11 +18,6 @@ from coverage.exceptions import CoverageException
 COVERAGE_CATEGORIES = (
     "unit",
     "integration",
-    "feature",
-    "regression",
-    "concurrency",
-    "security",
-    "component-api",
     "cross-component",
     "public-api",
 )

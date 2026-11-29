@@ -1,14 +1,9 @@
 ---
-name: Titanspan repository standards
+name: Titanspan repository instructions
 alwaysApply: true
 ---
 
-Before changing this repository, read and follow the root `AGENTS.md`, the
-nearest scoped `AGENTS.md`, and relevant architecture documents and ADRs.
-Treat `AGENTS.md` as canonical; this adapter adds no separate policy.
-
-Keep APIs idiomatic Python and async-safe. Use thin wrappers over the
-established libraries. Preserve module boundaries, strict Ruff and Pyright,
-tests, resource cleanup, and user changes. Use uv and existing Make targets.
-Never invent APIs or results, weaken quality gates, commit secrets, bypass
-user approval settings, or present planned work as implemented.
+Read the root `AGENTS.md` and nearest scoped `AGENTS.md` before changing
+files. They are the canonical project instructions. Keep changes focused on
+the current application requirement, use the existing `uv` and Make targets,
+preserve quality gates, and report only checks that actually ran.

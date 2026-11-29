@@ -1,87 +1,59 @@
 # Contributing to Titanspan
 
-Titanspan is early-stage open source software. Contributions should move one
-coherent capability forward without presenting planned functionality as
-available.
-
-## Before opening an issue
-
-Search current issues and Discussions before opening a report. For defects,
-include Titanspan and Python versions, the operating system, dependency
-versions, and reproduction steps. Add a minimal example, expected and actual
-behavior, and relevant logs. For performance reports, include a reproducible
-benchmark, workload, baseline, concurrency, and memory details.
-
-Use Discussions for design questions. Open an issue for a reproducible defect
-or a focused proposal.
+Titanspan is in early development and is maintained through focused,
+incremental changes. The official application skeleton is the primary
+consumer of framework APIs.
 
 ## Development setup
 
-Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), GNU Make, and
-Node.js 22.23.4+ with npm for documentation work. Docker is optional.
+Requirements: Python 3.12 or later, uv, GNU Make, Node.js 22.23.4 or later,
+npm, and Docker Engine with Compose for container checks.
 
 ```sh
-uv sync --locked
+uv sync --locked --all-groups
 make help
 make check
 ```
 
-`make check` is the required, read-only local gate. It runs Ruff, strict
-Pyright, YAML and lockfile checks, architecture checks, and agent validation.
-It also runs applicable tests and enforces statement and branch coverage
-separately. The minimums are 95% for statements and 90% for branches.
+Run `make ci` for security audits, docs browser checks, package build and
+installation checks, Docker verification, and pre-commit. `make docs` serves
+the site locally. `make docs-build` and `make docs-test` verify the built site
+and browser behavior.
 
-Run `make docs-build` when changing documentation and `make docs-test` to
-verify the rendered site in Playwright. Use `make ci` for the complete local CI
-suite, including dependency and secret audits, documentation build and browser
-verification, packaging, Docker, and hook checks. Do not skip, weaken, or
-bypass a required check to complete a contribution sooner.
+## Scope and architecture
 
-Follow the [technical writing standards](docs/src/content/docs/development/writing-standards.md)
-and canonical [glossary](docs/src/content/docs/development/glossary.md) when
-adding prose. Install the pinned Vale release with `make vale-install`, fetch
-its reviewed rules with `make vale-sync`, then run `make prose-check`,
-`make terminology-check`, and `make prose-test` before submitting content.
-`make check` also includes the prose and terminology gates.
+Start from a concrete application requirement. Check whether a mature library
+already provides the behavior. Prefer delegation, a narrow adapter, and
+application composition. Do not add speculative APIs, placeholders, or
+dependencies for planned functionality.
 
-See the [CI architecture](docs/src/content/docs/development/continuous-integration.md) for the
-required job inventory, compatibility matrices, artifact flow, and fail-closed
-gate. Changes to CI policy must explain why each affected status remains
-mandatory and preserve independent verification.
+Keep feature implementations out of the skeleton when they belong to the
+framework. Demonstrate new framework capabilities in the skeleton when
+useful. Keep both repositories installable and verify them together when a
+change crosses their boundary.
 
-## Engineering workflow
+## Testing and quality
 
-- Read [ARCHITECTURE.md](ARCHITECTURE.md) and relevant ADRs before changing
-  module boundaries or public APIs.
-- Use Red-Green-Refactor for meaningful behavior changes. Write a focused
-  failing test and verify its failure. Implement the smallest change. Refactor
-  with tests passing. Add a regression test for every bug fix.
-- Add comprehensive unit tests and real integration tests for implemented
-  dependency boundaries. Cover failure, validation, cleanup, cancellation,
-  scope isolation, and concurrency where applicable.
-- Fully annotate production, tests, examples, benchmarks, and development
-  scripts. Every module, class, function, method, fixture, and test needs a
-  physically multi-line Google-style docstring. Add concise comments that
-  explain non-obvious rationale, invariants, and lifecycle behavior.
-- Keep Python formatting at 80 columns and follow Ruff and strict Pyright.
-- Use UTF-8 and LF. Indent Python with four spaces and YAML with two. Use tabs
-  only for GNU Make recipes.
-- Prefer mature libraries over new infrastructure abstractions.
-- Preserve native library access and propagate cancellation.
-- Update user documentation and the changelog for public behavior changes.
-- Record major architectural decisions in a new ADR.
-- Do not lower coverage, disable quality policies, skip failing tests, or add
-  blanket exclusions/suppressions to make a change pass. Policy changes need a
-  focused justification and independent maintainer review.
+Write a focused failing test before a meaningful behavior change, then
+implement the smallest cohesive fix. Use real libraries for integration
+tests. Run applicable checks and report only observed results.
 
-## Pull requests
+Required thresholds are 95% statement coverage, 90% branch coverage, and 95%
+changed-source coverage. Ruff, strict Pyright, an 80-column source limit,
+security scans, package verification, documentation checks, and the
+fail-closed CI gate remain required. Do not lower a gate or weaken an
+assertion to make work pass.
 
-Describe the purpose, related issues, architecture impact, compatibility and
-breaking changes, tests, documentation, security, performance, and dependency
-effects. Keep each change focused and address review conversations before
-merging.
+Follow the [engineering standards](docs/src/content/docs/development/standards.md),
+[writing standards](docs/src/content/docs/development/writing-standards.md),
+and [glossary](docs/src/content/docs/development/glossary.md). Preserve the
+MIT license and existing attribution.
 
-## License
+## Issues and pull requests
 
-By contributing, you agree that your contributions are licensed under the
+Search existing issues and discussions before filing a new request. Keep
+proposals concrete and narrow. Pull requests should explain the use case,
+dependency choice, tests, documentation, and remaining limitations.
+
+By contributing, you agree that your contribution is licensed under the
 project's MIT License.

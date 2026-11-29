@@ -7,7 +7,8 @@ from collections.abc import AsyncIterator
 
 from httpx import AsyncClient
 
-from titanspan.dependencies import Provider, Scope, provide
+from titanspan.container import Provider, Scope, provide
+from titanspan.facades import Http
 
 
 class HttpClientProvider(Provider):
@@ -25,6 +26,18 @@ class HttpClientProvider(Provider):
         """
         async with AsyncClient() as client:
             yield client
+
+    @provide(scope=Scope.APP)
+    def http_facade(self, client: AsyncClient) -> Http:
+        """Expose the scoped HTTP facade.
+
+        Args:
+            client: Application-owned HTTPX client.
+
+        Returns:
+            A facade that delegates to the client.
+        """
+        return Http(client)
 
 
 __all__ = ["HttpClientProvider"]

@@ -1,4 +1,4 @@
-"""Expose selected Dishka APIs for application dependency injection.
+"""Type the Dishka provider decorator for the framework.
 
 Dishka owns provider declarations, dependency resolution, and lifecycle
 scopes. These exports keep applications on the framework dependency boundary.
@@ -7,14 +7,13 @@ scopes. These exports keep applications on the framework dependency boundary.
 from collections.abc import Callable
 from typing import ParamSpec, Protocol, TypeVar, cast
 
-from dishka import Provider, Scope
+from dishka import Scope
 
 # Dishka's overload currently exposes partially unknown provider types.
 from dishka import (
     provide as _dishka_provide,  # pyright: ignore[reportUnknownVariableType]
 )
 from dishka.dependency_source import CompositeDependencySource
-from dishka.integrations.fastapi import FromDishka, inject
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -59,4 +58,4 @@ def provide(*, scope: Scope) -> _ProviderDecorator:
     return provider_factory(scope=scope)
 
 
-__all__ = ["FromDishka", "Provider", "Scope", "inject", "provide"]
+__all__ = ["provide"]

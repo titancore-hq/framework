@@ -11,12 +11,9 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
 
-The project is resetting to a small foundation. The current runtime exposes
-`Application`, Pydantic `Settings`, and selected Dishka integration APIs.
-`Application` resolves its root, creates a FastAPI host, and manages a Dishka
-container lifecycle. The framework does not include its former web,
-database, queue, AI, workflow, or data-processing feature modules. Treat
-planned capabilities as future work.
+The core composes a FastAPI host, Pydantic Settings, and Dishka. The
+optional AI profile exposes native model, memory, tool, workflow checkpoint,
+and queue services. Add only components backed by verified behavior.
 
 Project slogan: **Engineer beyond limits.**
 
@@ -37,6 +34,21 @@ compatibility shims, speculative APIs, or dependencies for future work.
 `Application` passes providers directly to Dishka. It does not own a second
 service registry or a dependency-resolution engine. Path helpers accept
 trusted application paths and do not validate untrusted input.
+
+Use named component packages and keep miscellaneous modules out of the
+package root. Give each implementation file one responsibility. Name
+provider modules `service_provider.py`. Expose intentional public APIs
+from component initializers and mirror components in tests and docs.
+
+Foundation owns composition. Container owns dependency injection.
+`titanspan.facades` is the canonical Facades component. A facade delegates
+to a configured service in its existing scope. It owns no resource or
+service registry. Support is for reusable helpers.
+
+Use the official application skeleton to drive integration requirements.
+Keep the infrastructure opinionated and add the smallest public API
+that supports the identified use case. Comprehensive feature parity is
+outside the framework's scope.
 
 ## Development
 

@@ -4,7 +4,7 @@
 	comments-check line-length-check syntax-check types python-standards \
 	architecture-check public-api-check agents-check lock-check \
 	workflows-check yaml-check vale-install vale-sync prose-check terminology-check prose-test \
-	unit-test integration-test architecture-integration-test test coverage \
+	unit-test integration-test architecture-integration-test test ai-smoke coverage \
 	audit license-check secrets-check security benchmark stress-test build \
 	docs-build docs-test docker-check check ci fix clean hooks hooks-check \
 	serve docs
@@ -57,7 +57,7 @@ yaml-check: ## Validate YAML syntax, indentation, and repository style
 	uv run --locked yamllint --strict .
 
 types: ## Run strict Pyright over source, tests, and examples
-	uv run --locked pyright
+	uv run --locked --extra ai pyright
 
 architecture-check: ## Enforce the retained package dependency boundary
 	uv run --locked lint-imports
@@ -112,11 +112,15 @@ architecture-integration-test: ## Verify FastAPI, settings, and Dishka compositi
 test: ## Run every collected test once
 	$(PYTEST) -q
 
+ai-smoke: ## Verify native AI integrations in disposable Docker services
+	sh scripts/ci/ai-smoke.sh $(AI_SMOKE_FLAGS)
+
 coverage: ## Enforce statement, branch, and changed-source coverage
-	$(PYTEST) -q --cov=titanspan --cov-branch \
-		--cov-fail-under=0 \
-		--cov-report=term-missing --cov-report=json:coverage.json \
-		--cov-report=xml:coverage.xml
+	$(PYTEST) -q --cov=titanspan --cov-branch --cov-fail-under=0 --cov-report=
+	$(MAKE) ai-smoke AI_SMOKE_FLAGS="--cov=titanspan --cov-branch --cov-append --cov-fail-under=0 --cov-report="
+	uv run --locked coverage report --fail-under=0
+	uv run --locked coverage json --fail-under=0 -o coverage.json
+	uv run --locked coverage xml --fail-under=0 -o coverage.xml
 	uv run --locked python scripts/check_coverage.py coverage.json
 	uv run --locked diff-cover coverage.xml \
 		--compare-branch="$(DIFF_COVER_BASE)" \
@@ -131,7 +135,7 @@ audit: ## Audit every locked runtime and development dependency
 		--requirement .cache/ci/audit-requirements.txt
 
 license-check: ## Audit locked runtime dependency license metadata
-	uv run --locked python -m scripts.ci.check_licenses
+	uv run --locked --extra ai python -m scripts.ci.check_licenses
 
 secrets-check: ## Scan tracked files against the reviewed secret baseline
 	uv run --locked pre-commit run detect-secrets --all-files

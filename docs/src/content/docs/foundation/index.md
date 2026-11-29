@@ -26,7 +26,7 @@ Use Dishka's provider API through the Titanspan dependency module:
 
 ```python
 from titanspan import Application
-from titanspan.dependencies import Provider, Scope, provide
+from titanspan.container import Provider, Scope, provide
 
 
 class GreetingService:
@@ -48,7 +48,7 @@ FastAPI integration and pairs the container lifecycle with ASGI startup and
 shutdown. Request injection uses Dishka's supported FastAPI integration:
 
 ```python
-from titanspan.dependencies import FromDishka, inject
+from titanspan.container import FromDishka, inject
 
 
 @application.asgi.get("/welcome")
@@ -71,100 +71,90 @@ declared by providers when the application shuts down.
 The current foundation does not include application discovery, implicit
 global state, a custom service registry, or component auto-registration.
 
-## Register native clients
+## HTTP, Database, and Cache
 
-Register `HttpClientProvider()` and `DataProvider(database_url, cache_url)`
-with `Application`. Load the URLs from validated application settings.
-Use a `postgresql+asyncpg` URL for PostgreSQL and a `redis` or `rediss`
-URL for the cache.
+Register `HttpClientProvider()` from `titanspan.http.client`,
+`DatabaseProvider(database_url)` from `titanspan.database`, and
+`CacheProvider(cache_url)` from `titanspan.cache` as needed. Load the
+connection URLs from application settings. Use `postgresql+asyncpg` for
+the SQLAlchemy pool and `redis` or `rediss` for the cache.
 
-Request `httpx.AsyncClient`, `sqlalchemy.ext.asyncio.AsyncEngine`, or
-`redis.asyncio.Redis` from Dishka to use a shared client or pool.
-In a route, inject `sqlalchemy.ext.asyncio.AsyncSession` to get a session
-for that request. The application controls database transactions.
+Inject the native `AsyncClient`, `AsyncEngine`, or `Redis` to use a
+shared service. Inject `AsyncSession` in a route to receive one session
+for that request. The application controls the transaction.
 
-## Compose AI services
+Import `Http` from `titanspan.facades` to inject the HTTP facade.
+Call `await http.get(url)` on the injected instance. Use `http.client`
+for the full HTTPX API.
 
-Run `uv sync --locked --extra ai` in the framework checkout. In an
-application, declare the `titanspan[ai]` dependency.
+## AI and memory
 
-Use `ChatOpenAI` and `OpenAIEmbeddings` from `langchain_openai`. Read
-model identifiers and credentials from application settings. Use the native
-`ainvoke`, `astream`, `bind_tools`, and `with_structured_output` methods
-on a model that supports those operations. Use `FakeListChatModel` from
-`langchain_core.language_models.fake_chat_models` for deterministic tests.
+Install with `uv sync --locked --extra ai` in the framework checkout.
+In an application, declare the `titanspan[ai]` dependency.
 
-Use `StateGraph` from LangGraph to define and compile each workflow. Open
-`AsyncPostgresStore` for memory and `AsyncRedisSaver` for checkpoints.
-Register these context-managed resources as application-scoped Dishka
-providers when the application uses them. Run the store's `setup()` and
-the checkpointer's `asetup()` during infrastructure setup.
-
-Use a dedicated Redis instance for checkpoints. Enable persistence and
-set the eviction policy to `noeviction`. Use a Redis release with the
-JSON and search commands required by the checkpointer.
-
-Build checkpoint thread identifiers and memory namespaces from the
-authenticated user identifier on the server. Keep the user identifier
-in every read and write, including workflow resumption. To resume an
-interrupted workflow, call its compiled graph with `Command(resume=value)`
-and the same scoped thread identifier.
-
-Use the native LangChain PostgreSQL integration for semantic retrieval.
-Enable the PostgreSQL `vector` extension through an application migration.
-Use LangChain MCP adapters with trusted server configurations. Taskiq can
-run application workflows from the same bootstrap in a worker process.
-Pass user and thread identifiers as job arguments. Create each service in
-the worker process through the application container.
-
-### Test checkpoint resumption
-
-Set `CHECKPOINT_REDIS_URL` to a dedicated Redis instance. Run this example
-with the `ai` extra installed. It uses a local model with a fixed response.
+Register `ModelProvider` from `titanspan.ai` with two model factories.
+Use settings to select native models and identifiers.
 
 ```python
-import asyncio
-from os import environ
-from typing import TypedDict
+from langchain.chat_models import init_chat_model
+from langchain.embeddings import init_embeddings
 
-from langchain_core.language_models.fake_chat_models import FakeListChatModel
-from langgraph.checkpoint.redis.aio import AsyncRedisSaver
-from langgraph.graph import END, START, StateGraph
-from langgraph.types import Command, interrupt
+from titanspan.ai import ModelProvider
 
-
-class ReviewState(TypedDict, total=False):
-    question: str
-    answer: str
-
-
-async def review(state: ReviewState) -> ReviewState:
-    decision = interrupt(state["question"])
-    model = FakeListChatModel(responses=[str(decision)])
-    response = await model.ainvoke(state["question"])
-    return {"answer": response.text}
-
-
-async def main() -> None:
-    builder = StateGraph(ReviewState)
-    builder.add_node("review", review)
-    builder.add_edge(START, "review")
-    builder.add_edge("review", END)
-
-    async with AsyncRedisSaver.from_conn_string(
-        environ["CHECKPOINT_REDIS_URL"],
-    ) as saver:
-        await saver.asetup()
-        workflow = builder.compile(checkpointer=saver)
-        # In an API, obtain the user UUID from the authenticated session.
-        config = {"configurable": {"thread_id": "demo-user:review-1"}}
-        await workflow.ainvoke({"question": "Approve this request?"}, config)
-        result = await workflow.ainvoke(Command(resume="Approved"), config)
-        print(result["answer"])
-
-
-asyncio.run(main())
+models = ModelProvider(
+    chat=lambda: init_chat_model("openai:gpt-4o-mini"),
+    embeddings=lambda: init_embeddings("openai:text-embedding-3-small"),
+)
 ```
 
-The lockfile keeps Taskiq on 0.12. Taskiq Redis 1.2.2 imports
-compatibility helpers that Taskiq 0.13 removed.
+Inject `BaseChatModel` or `Embeddings`. Use the model's native methods for
+async invocation, streaming, tool calls, and structured output. Use the
+LangChain fake models and deterministic embeddings for local tests.
+
+Register `MemoryProvider` from `titanspan.ai.memory` with a validated
+PostgreSQL URL. Use the native `AsyncPostgresStore` for memory. Run its
+`setup()` as part of application database setup before serving requests.
+
+## Workflows and checkpoints
+
+Register `CheckpointProvider` from `titanspan.workflows` with a dedicated
+Redis URL. It uses the cache provider to compare Redis server identities
+at first resolution. Both connections must permit `INFO server`. Different
+logical databases on one server fail this check.
+
+Use a standalone checkpoint Redis instance with JSON and search support,
+an append-only file on persistent storage, and the `noeviction` policy.
+The provider checks server identity. The operator configures persistence
+and eviction. The smoke test verifies a graceful container restart. It
+does not measure data loss after an abrupt host failure.
+
+Resolve `AsyncRedisSaver` and run its `asetup()` during infrastructure
+setup. Pass the native saver and store to `StateGraph.compile()`. Use
+the compiled graph for async invocation, streaming, and state transitions.
+Resume an interrupt with `Command(resume=value)` and the same thread ID.
+
+Build thread IDs and memory namespaces on the server from the authenticated
+user ID. The application must enforce this boundary for every read and
+write. Use a user filter when querying documents from a shared table.
+
+## Tools and Queue
+
+Register `RetrievalProvider` from `titanspan.tools` with the name of a
+table installed by the application. Install the PostgreSQL vector extension
+and prepare the table through migrations. Inject `PGVectorStore` to add
+documents and search them with the configured embeddings. Use native
+document loaders and text splitters.
+
+Register `MCPProvider` with trusted server connection settings. Inject
+`MultiServerMCPClient` to discover and invoke native tools. Keep server
+commands and URLs in application configuration.
+
+Register `QueueProvider` from `titanspan.queue` with the native Redis
+broker that declares your tasks. Use a queue server separate from cache
+clearing and eviction. Use Taskiq to start a worker. Open the application
+container in the worker and pass serializable inputs to tasks. The
+locked Taskiq 0.12 release works with Taskiq Redis 1.2.2.
+
+Run `make ai-smoke` for a local example. It exercises checkpoint resumption,
+cache isolation, semantic retrieval, a local MCP tool, and a Taskiq worker
+without a paid model API.

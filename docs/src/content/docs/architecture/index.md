@@ -19,18 +19,20 @@ settings to Pydantic Settings, and ASGI hosting and routing to FastAPI and
 Starlette. It does not implement its own dependency engine, routing system,
 configuration parser, or HTTP client.
 
-## Retained packages
+## Components
 
-| Package | Responsibility |
-| --- | --- |
-| `titanspan` | Public application, settings, error, and version exports. |
-| `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
-| `titanspan.config` | A typed base class that delegates to Pydantic Settings. |
-| `titanspan.dependencies` | Selected Dishka and FastAPI integration exports. |
+Foundation composes the application. Config owns typed settings. Container
+provides Dishka integration. HTTP, Database, and Cache manage the HTTPX
+client, the SQLAlchemy pool, request sessions, and the Redis cache client.
 
-FastAPI owns route registration, request handling, and ASGI behavior. Dishka
-owns dependency graphs, scopes, and provider resources. Application code uses
-those libraries through the `Application` composition boundary.
+AI owns models, embeddings, and memory. Workflows owns checkpoint
+integration. Tools owns retrieval and MCP. Queue manages the native
+Taskiq broker. The `titanspan.facades` component exposes typed conveniences
+over services that the container already manages.
+
+Keep each provider in its component. Use public dependency APIs for
+execution and expose the native objects to the application. Create a
+component when it has an implemented responsibility.
 
 ## Application composition
 
@@ -45,10 +47,8 @@ The official
 consumer and practical example of these APIs. Framework work should begin
 with an application requirement demonstrated there.
 
-## Planned direction
+## Scope
 
-AI workflow orchestration, background work, and data processing are project
-goals, not implemented framework modules. Prefer libraries such as LangGraph,
-Taskiq, Polars, and Apache Arrow when an application requirement justifies
-those integrations. Do not install a future dependency before its capability
-is implemented and verified.
+Application code defines graphs, tasks, and authorization. The framework
+provides native AI integration and keeps new work tied to demonstrated
+skeleton needs. Comprehensive feature parity is outside this scope.

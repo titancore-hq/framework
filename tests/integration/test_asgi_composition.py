@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 from titanspan import Application
 from titanspan.config import Settings
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import FromDishka, Provider, Scope, inject, provide
 from titanspan.foundation import ApplicationLifecycleError
 
 pytestmark = [pytest.mark.architecture, pytest.mark.integration]

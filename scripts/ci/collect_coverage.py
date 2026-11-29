@@ -16,6 +16,7 @@ from coverage import CoverageData
 from coverage.exceptions import CoverageException
 
 COVERAGE_CATEGORIES = (
+    "ai-smoke",
     "unit",
     "integration",
     "cross-component",

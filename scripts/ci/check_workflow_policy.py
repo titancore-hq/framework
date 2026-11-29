@@ -23,6 +23,7 @@ TECHNICAL_DOCUMENTATION_NAME = "Quality: Technical documentation"
 PYTHON_MATRIX = ("3.12", "3.13", "3.14", "3.15")
 PLATFORM_MATRIX = ("macos-latest", "windows-latest")
 COVERAGE_INPUT_JOBS = (
+    "ai-smoke",
     "unit-tests",
     "integration-tests",
     "cross-component",

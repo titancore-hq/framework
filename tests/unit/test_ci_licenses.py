@@ -138,3 +138,42 @@ def test_license_inventory_rejects_malformed_report() -> None:
     assert rows == []
     assert len(errors) == 1
     assert errors[0].startswith("license report contains invalid JSON:")
+
+
+def test_ai_license_review_is_specific_to_distribution() -> None:
+    """Review reciprocal terms only for the expected AI distribution.
+
+    The same license from an unrelated package requires separate review.
+    """
+    rows, errors = validate_license_inventory(
+        json.dumps(
+            [
+                {"Name": "psycopg", "License": "LGPL-3.0-only"},
+                {"Name": "other", "License": "LGPL-3.0-only"},
+            ]
+        ),
+        expected_packages={"psycopg", "other"},
+    )
+    assert ("psycopg", "LGPL-3.0-only") in rows
+    assert errors == ["unreviewed license for other: LGPL-3.0-only"]
+
+
+def test_unknown_ai_license_requires_matching_wheel_evidence() -> None:
+    """Reject an unknown license when the reported file differs.
+
+    The audited wheel name and version alone cannot authorize metadata.
+    """
+    _, errors = validate_license_inventory(
+        json.dumps(
+            [
+                {
+                    "Name": "taskiq-dependencies",
+                    "Version": "1.5.7",
+                    "License": "UNKNOWN",
+                    "LicenseText": "A different license file",
+                }
+            ]
+        ),
+        expected_packages={"taskiq-dependencies"},
+    )
+    assert errors == ["unknown license metadata for taskiq-dependencies"]

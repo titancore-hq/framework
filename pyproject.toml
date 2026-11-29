@@ -95,7 +95,7 @@ addopts = "-ra"
 pythonpath = [".", "src", "examples/hello-world"]
 strict_config = true
 strict_markers = true
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration", "tests/stress"]
 markers = [
     "architecture: verifies real cross-component framework composition",
     "benchmark: performance measurement without a shared-runner threshold",
@@ -195,7 +195,7 @@ pythonVersion = "3.12"
 typeCheckingMode = "strict"
 include = ["src", "tests", "examples", "benchmarks", "scripts"]
 exclude = ["**/__pycache__"]
-extraPaths = ["src", "examples/hello-world"]
+extraPaths = ["src", "examples/hello-world", "tests/ai"]
 venvPath = "."
 venv = ".venv"
 
@@ -208,3 +208,8 @@ name = "Settings remain independent of application composition"
 type = "forbidden"
 source_modules = ["titanspan.config"]
 forbidden_modules = ["titanspan.foundation"]
+
+[[tool.importlinter.contracts]]
+name = "Framework components have no dependency cycles"
+type = "acyclic_siblings"
+ancestors = ["titanspan"]

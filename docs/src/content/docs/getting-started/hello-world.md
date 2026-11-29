@@ -22,7 +22,7 @@ The essential composition is:
 
 ```python
 from titanspan import Application
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import FromDishka, Provider, Scope, inject, provide
 
 
 class GreetingService:

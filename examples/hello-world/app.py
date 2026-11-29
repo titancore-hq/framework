@@ -4,7 +4,7 @@ The example delegates routes to FastAPI and providers to Dishka.
 """
 
 from titanspan import Application
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import FromDishka, Provider, Scope, inject, provide
 
 
 class GreetingService:

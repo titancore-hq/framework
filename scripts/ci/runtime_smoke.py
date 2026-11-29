@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from httpx2 import Client
 
 from titanspan import Application, Settings
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import FromDishka, Provider, Scope, inject, provide
 from titanspan.foundation import ApplicationLifecycleError
 
 HTTP_OK = 200

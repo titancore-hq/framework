@@ -32,3 +32,10 @@ fails when package metadata is missing or has an unreviewed license.
 | httpx | 0.29.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/httpx/0.29.0/) |
 | redis | 7.4.1 | MIT | [PyPI](https://pypi.org/project/redis/7.4.1/) |
 | SQLAlchemy | 2.1.9 | MIT | [PyPI](https://pypi.org/project/SQLAlchemy/2.1.9/) |
+
+
+The license inventory includes the locked AI extra. It checks compound
+license expressions against the reviewed expression for each distribution.
+It accepts the MIT license from the locked `taskiq-dependencies` and
+`tiktoken` wheels after checking the version and license file hash.
+Psycopg and its binary and pool distributions use LGPL-3.0-only.

@@ -49,3 +49,15 @@ Treat external input and configuration as untrusted. Keep credentials and
 private data out of source and logs. Preserve license and attribution. CI
 must keep applicable quality and security checks independently visible and
 fail closed. Never force-push or rewrite repository history.
+
+
+## Component conventions
+
+Keep each integration in its owning package. Use lowercase module names
+and put providers in `service_provider.py`. Export public names from the
+component initializer. Keep facades in `titanspan.facades` and inject a
+facade through Dishka. Use a native service when a facade adds no value.
+
+Run `make ai-smoke` to verify the optional AI profile with Docker.
+The coverage gate includes this profile. The standard compatibility
+matrix exercises the core package.

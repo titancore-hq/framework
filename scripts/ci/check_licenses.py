@@ -7,6 +7,7 @@ The script exports the locked runtime dependency profile, then asks
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -21,12 +22,42 @@ PINNED_REQUIREMENT_LINE = re.compile(
 )
 ALLOWED_LICENSES = {
     "Apache-2.0",
+    "Apache Software License",
+    "BSD-2-Clause",
     "BSD-3-Clause",
     "MIT",
     "MIT AND PSF-2.0",
     "MIT License",
+    "MIT-0",
+    "ISC License (ISCL)",
+    "Python Software Foundation License",
     "Mozilla Public License 2.0 (MPL 2.0)",
     "PSF-2.0",
+}
+
+# Review compound and reciprocal terms for the distributions that use them.
+PACKAGE_LICENSES = {
+    "aiohttp": "Apache-2.0 AND MIT",
+    "cryptography": "Apache-2.0 OR BSD-3-Clause",
+    "numpy": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+    "orjson": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+    "ormsgpack": "Apache-2.0 OR MIT",
+    "packaging": "Apache-2.0 OR BSD-2-Clause",
+    "psycopg": "LGPL-3.0-only",
+    "psycopg-binary": "LGPL-3.0-only",
+    "psycopg-pool": "LGPL-3.0-only",
+    "regex": "Apache-2.0 AND CNRI-Python",
+    "sniffio": "Apache Software License; MIT License",
+}
+
+# These locked wheels supply an MIT license file in lieu of clean metadata.
+MIT_WHEEL_LICENSES = {
+    ("taskiq-dependencies", "1.5.7"): (
+        "b666e365f319ac88939220e3dd894a1c8219e7b1f1dc8286b1a3657b12e4e11a"
+    ),
+    ("tiktoken", "0.14.0"): (
+        "d197968207e832a8f1b761d4cebec572643eac83fb2c5be70d04b4c76a875753"
+    ),
 }
 
 __all__ = [
@@ -92,6 +123,56 @@ def _string_mapping(value: object) -> dict[str, object] | None:
     return cast("dict[str, object]", raw_mapping)
 
 
+def _reported_license(
+    record: dict[str, object],
+    package: str,
+    license_name: str,
+) -> str:
+    """Accept verified wheel license text when metadata is insufficient.
+
+    Args:
+        record: Report fields for one locked distribution.
+        package: Normalized distribution name.
+        license_name: License from distribution metadata.
+
+    Returns:
+        The verified MIT identifier or the original license value.
+    """
+    license_text = record.get("LicenseText")
+    version = record.get("Version")
+    if not isinstance(version, str) or not isinstance(license_text, str):
+        return license_name.strip()
+    if license_name.strip() in {"UNKNOWN", license_text.strip()}:
+        digest = hashlib.sha256(license_text.strip().encode()).hexdigest()
+        if MIT_WHEEL_LICENSES.get((package, version)) == digest:
+            return "MIT"
+    return license_name.strip()
+
+
+def _license_diagnostic(package: str, license_name: str) -> str | None:
+    """Report missing or unreviewed license metadata.
+
+    Args:
+        package: Normalized distribution name.
+        license_name: License value to verify.
+
+    Returns:
+        Policy failure message, if any.
+    """
+    if not license_name or license_name.casefold() in {
+        "unknown",
+        "unknown license",
+        "unlicensed",
+    }:
+        return f"unknown license metadata for {package}"
+    if (
+        license_name not in ALLOWED_LICENSES
+        and PACKAGE_LICENSES.get(package) != license_name
+    ):
+        return f"unreviewed license for {package}: {license_name}"
+    return None
+
+
 def validate_license_inventory(
     payload: str,
     *,
@@ -121,11 +202,21 @@ def validate_license_inventory(
         mapping = _string_mapping(record)
         name = mapping.get("Name") if mapping else None
         license_name = mapping.get("License") if mapping else None
-        if not isinstance(name, str) or not isinstance(license_name, str):
+        if (
+            mapping is None
+            or not isinstance(name, str)
+            or not isinstance(license_name, str)
+        ):
             errors.append("license report contains an invalid package record")
             continue
         normalized = _normalize_package_name(name)
-        observed[normalized] = license_name.strip()
+        if normalized in observed:
+            errors.append(f"duplicate package license record: {normalized}")
+        observed[normalized] = _reported_license(
+            mapping,
+            normalized,
+            license_name,
+        )
 
     rows: list[tuple[str, str]] = []
     errors.extend(
@@ -138,16 +229,11 @@ def validate_license_inventory(
     )
 
     for package, license_name in sorted(observed.items()):
-        if not license_name or license_name.casefold() in {
-            "unknown",
-            "unknown license",
-            "unlicensed",
-        }:
-            errors.append(f"unknown license metadata for {package}")
-            continue
-        if license_name not in ALLOWED_LICENSES:
-            errors.append(f"unreviewed license for {package}: {license_name}")
-        rows.append((package, license_name))
+        reason = _license_diagnostic(package, license_name)
+        if reason is not None:
+            errors.append(reason)
+        if reason is None or reason.startswith("unreviewed license"):
+            rows.append((package, license_name))
 
     return sorted(rows), errors
 
@@ -190,6 +276,8 @@ def main() -> int:
             "export",
             "--locked",
             "--no-dev",
+            "--extra",
+            "ai",
             "--no-emit-project",
             "--format",
             "requirements.txt",
@@ -209,6 +297,7 @@ def main() -> int:
             "--python",
             sys.executable,
             "--from=mixed",
+            "--with-license-file",
             "--format=json",
             "--packages",
             *sorted(packages),

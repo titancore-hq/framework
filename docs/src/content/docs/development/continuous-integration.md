@@ -16,13 +16,16 @@ make ci
 
 `make check` covers Ruff linting and formatting, strict Pyright, Python
 standards, import boundaries, public API policy, repository configuration,
-unit and integration tests, and coverage. `make ci` adds dependency and
+unit and integration tests, and coverage. The coverage gate uses Docker
+to run the optional AI profile against disposable services. `make ci` adds dependency and
 license audits, secret scanning, package validation, documentation build and
 browser checks, Docker, and pre-commit.
 
 The current workflow also verifies the package on supported Python versions,
 builds a wheel and source archive, installs the wheel outside the repository,
-and tests a real FastAPI request with Dishka injection.
+and tests a real FastAPI request with Dishka injection. A separate required
+AI smoke job contributes coverage for the optional components. The runtime
+license audit includes the AI profile.
 
 ## Thresholds
 

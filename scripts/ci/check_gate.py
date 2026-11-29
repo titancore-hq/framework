@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 EXPECTED_JOBS = (
+    "ai-smoke",
     "lint",
     "format",
     "docblocks",

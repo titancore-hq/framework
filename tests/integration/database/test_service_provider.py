@@ -8,8 +8,9 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from titanspan import Application
-from titanspan.data import DataProvider
-from titanspan.dependencies import Scope
+from titanspan.cache import CacheProvider
+from titanspan.container import Scope
+from titanspan.database import DatabaseProvider
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -19,11 +20,11 @@ async def test_native_data_services() -> None:
 
     Check that separate requests receive separate sessions.
     """
-    provider = DataProvider(
+    database = DatabaseProvider(
         "postgresql+asyncpg://localhost/titanspan",
-        "redis://localhost:6379/0",
     )
-    async with Application(providers=(provider,)) as application:
+    cache_provider = CacheProvider("redis://localhost:6379/0")
+    async with Application(providers=(database, cache_provider)) as application:
         engine = await application.services.get(AsyncEngine)
         cache = await application.services.get(Redis)
         async with application.services(scope=Scope.REQUEST) as request:
@@ -60,4 +61,13 @@ def test_data_provider_rejects_unsupported_urls(
     Validate the URLs before the first request can resolve a client.
     """
     with pytest.raises(ValueError, match=message):
-        DataProvider(database_url, cache_url)
+        _compose_data(database_url, cache_url)
+
+
+def _compose_data(database_url: str, cache_url: str) -> None:
+    """Validate infrastructure settings before opening connections.
+
+    This follows the application provider registration order.
+    """
+    DatabaseProvider(database_url)
+    CacheProvider(cache_url)

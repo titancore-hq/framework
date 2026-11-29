@@ -15,37 +15,46 @@ over established Python libraries.
 The framework does not own a dependency-resolution engine, HTTP server,
 router, or settings parser.
 
-## Active foundation
+## Component ownership
 
-| Area | Responsibility |
+| Component | Owns |
 | --- | --- |
-| `titanspan` | Public exports and framework version. |
-| `titanspan.foundation` | Application root, filesystem paths, ASGI host, and lifecycle. |
-| `titanspan.config` | Pydantic Settings base class. |
-| `titanspan.dependencies` | Dishka and FastAPI integration exports. |
-| `titanspan.http_client` | Shared HTTPX client. |
-| `titanspan.data` | Shared PostgreSQL pool, Redis client, and request sessions. |
+| Foundation | Application paths, composition, and lifecycle. |
+| Config | Typed application settings. |
+| Container | Dishka provider and FastAPI dependency injection APIs. |
+| HTTP | Application-scoped HTTPX client integration. |
+| Database | PostgreSQL engine, connection pool, and request sessions. |
+| Cache | The native Redis cache client. |
+| AI | Native LangChain models, embeddings, and LangGraph PostgreSQL memory. |
+| Workflows | Native Redis checkpoints for application-defined LangGraph graphs. |
+| Tools | Native retrieval and trusted MCP server connections. |
+| Queue | Lifecycle of an application-configured Taskiq Redis broker. |
+| Facades | Typed conveniences over configured services. |
 
-`Application` accepts Dishka providers and optional Pydantic Settings.
-Dishka owns dependency graphs, scopes, and provider resources. FastAPI and
-Starlette own routing, request and response handling, and ASGI protocol
-behavior. FastAPI's lifespan starts and closes the container.
-
-The application exposes `application.asgi` as the host integration boundary.
-Application code may use FastAPI's public APIs and Dishka's supported
-FastAPI integration without a Titanspan-specific routing or injection
-engine.
+Use a component package for each responsibility. Export public names
+from its initializer. Put a provider in the component that owns the
+integration. Keep the package root for public exports. The canonical
+facade namespace is `titanspan.facades`. Facades use the application
+container and own no infrastructure or global service instances.
 
 ## Dependency ownership
 
-The core runtime includes HTTPX, SQLAlchemy, asyncpg, and redis-py.
-Providers keep these native services lazy and close them through Dishka.
+FastAPI and Starlette own HTTP serving and route selection. HTTPX owns
+outgoing HTTP. Dishka owns dependency resolution and scopes. Pydantic owns
+settings validation. PostgreSQL and SQLAlchemy own persistence, with
+Alembic for migrations and pgvector for semantic search. Redis owns cache
+and checkpoint storage. Taskiq owns queue execution. The optional AI
+profile also supplies Typer and Rich for application console commands.
+AnyIO provides asynchronous concurrency.
 
-The optional `ai` extra selects native packages for models, workflows,
-checkpointing, memory, retrieval, MCP, background jobs, and console commands.
-Applications own the graph, authentication, migrations, and worker entry
-point. PostgreSQL owns persistent data. Use a dedicated Redis instance for
-checkpoints and protect queue data from ordinary cache eviction and flushing.
+SQLAlchemy retains asyncpg. The native PostgreSQL memory store already
+uses Psycopg 3. Sharing a driver would still require separate pools for
+these two APIs. Keep the verified SQLAlchemy connection path.
+
+AI applications define their models, graphs, tools, and tasks. LangChain
+and LangGraph own inference and workflow execution. The official skeleton
+drives new integration work. Add the minimum framework support for each
+verified use case. Comprehensive feature parity is outside this scope.
 
 ## Application lifecycle
 

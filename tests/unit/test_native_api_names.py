@@ -12,7 +12,7 @@ from typing import cast
 import pytest
 
 from titanspan import Application, ApplicationLifecycleError, Settings
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.container import FromDishka, Provider, Scope, inject, provide
 
 pytestmark = pytest.mark.unit
 PUBLIC_NAME = re.compile(r"^[a-z][a-z0-9_]*$")

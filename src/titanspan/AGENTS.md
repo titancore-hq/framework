@@ -3,12 +3,10 @@
 Follow the repository's canonical [`AGENTS.md`](../../AGENTS.md). This file
 applies to runtime package code.
 
-The current runtime package contains the public entry point, Foundation,
-settings, and dependency integration. Keep application composition small.
-Delegate dependency graph behavior and resource cleanup to Dishka, settings
-validation to Pydantic Settings, and ASGI behavior to FastAPI and Starlette.
-Do not add a competing registry or implement planned feature modules without
-a focused maintainer request.
+Keep application composition in Foundation and Dishka integration in
+Container. Put service providers in their owning components. The
+`titanspan.facades` package exposes scoped developer conveniences.
+Delegate execution and resource management to the selected libraries.
 
 Keep imports absolute, APIs typed, exports explicit, and docstrings physically
 multi-line. Runtime dependencies must support behavior implemented in this

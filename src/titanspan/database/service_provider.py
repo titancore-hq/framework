@@ -5,7 +5,6 @@ SQLAlchemy owns connections and transactions.
 
 from collections.abc import AsyncIterator
 
-from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -14,6 +13,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from titanspan.container import Provider, Scope, provide
+from titanspan.database.connection import database_url as parse_database_url
+from titanspan.database.session import session_scope
 
 
 class DatabaseProvider(Provider):
@@ -23,19 +24,16 @@ class DatabaseProvider(Provider):
     """
 
     def __init__(self, database_url: str) -> None:
-        """Record the PostgreSQL and Redis connection settings.
+        """Record the PostgreSQL connection settings.
 
         Args:
-            database_url: SQLAlchemy URL with the asyncpg driver.
+            database_url: SQLAlchemy URL with the Psycopg driver.
 
         Raises:
             ValueError: If a URL does not select the supported infrastructure.
         """
         super().__init__()
-        self._database_url = make_url(database_url)
-        if self._database_url.drivername != "postgresql+asyncpg":
-            message = "The database URL must use postgresql+asyncpg."
-            raise ValueError(message)
+        self._database_url = parse_database_url(database_url)
 
     @provide(scope=Scope.APP)
     async def engine(self) -> AsyncIterator[AsyncEngine]:
@@ -78,5 +76,5 @@ class DatabaseProvider(Provider):
         Yields:
             The request session. The caller controls transactions.
         """
-        async with factory() as session:
+        async with session_scope(factory) as session:
             yield session

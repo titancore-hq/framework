@@ -23,7 +23,7 @@ router, or settings parser.
 | Config | Typed application settings. |
 | Container | Dishka provider and FastAPI dependency injection APIs. |
 | HTTP | Application-scoped HTTPX client integration. |
-| Database | PostgreSQL engine, connection pool, and request sessions. |
+| Database | PostgreSQL pool, scoped sessions, declarative models, queries, and migrations. |
 | Cache | The native Redis cache client. |
 | AI | Native LangChain models, embeddings, and LangGraph PostgreSQL memory. |
 | Workflows | Native Redis checkpoints for application-defined LangGraph graphs. |
@@ -47,9 +47,11 @@ and checkpoint storage. Taskiq owns queue execution. The optional AI
 profile also supplies Typer and Rich for application console commands.
 AnyIO provides asynchronous concurrency.
 
-SQLAlchemy retains asyncpg. The native PostgreSQL memory store already
-uses Psycopg 3. Sharing a driver would still require separate pools for
-these two APIs. Keep the verified SQLAlchemy connection path.
+SQLAlchemy and LangGraph memory both use Psycopg 3. Each library owns
+its native pool. SQLAlchemy owns application data and vector queries.
+LangGraph uses a separate native pool for persistent memory. Redis cache
+stores temporary data. A dedicated persistent Redis instance stores
+workflow checkpoints.
 
 AI applications define their models, graphs, tools, and tasks. LangChain
 and LangGraph own inference and workflow execution. The official skeleton

@@ -166,7 +166,7 @@ async def test_native_retrieval() -> None:
     Use deterministic embeddings in place of a hosted model.
     """
     postgres = os.environ["TITANSPAN_SMOKE_POSTGRES"]
-    database_url = postgres.replace("postgresql:", "postgresql+asyncpg:")
+    database_url = postgres.replace("postgresql:", "postgresql+psycopg:")
     table = f"smoke_{uuid4().hex}"
     providers = (
         DatabaseProvider(database_url),

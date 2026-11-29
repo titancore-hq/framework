@@ -3771,10 +3771,12 @@ name = "titanspan"
 version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
-    { name = "asyncpg" },
+    { name = "alembic" },
     { name = "dishka" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "pgvector" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
     { name = "redis" },
@@ -3783,7 +3785,6 @@ dependencies = [
 
 [package.optional-dependencies]
 ai = [
-    { name = "alembic" },
     { name = "langchain" },
     { name = "langchain-mcp-adapters" },
     { name = "langchain-openai" },
@@ -3792,7 +3793,6 @@ ai = [
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "langgraph-checkpoint-redis" },
-    { name = "pgvector" },
     { name = "rich" },
     { name = "taskiq" },
     { name = "taskiq-redis" },
@@ -3823,8 +3823,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "alembic", marker = "extra == 'ai'", specifier = ">=1.15,<2" },
-    { name = "asyncpg", specifier = ">=0.30,<1" },
+    { name = "alembic", specifier = ">=1.15,<2" },
     { name = "dishka", specifier = ">=1.6,<2" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },
@@ -3836,7 +3835,8 @@ requires-dist = [
     { name = "langgraph", marker = "extra == 'ai'", specifier = ">=1,<2" },
     { name = "langgraph-checkpoint-postgres", marker = "extra == 'ai'", specifier = ">=3,<4" },
     { name = "langgraph-checkpoint-redis", marker = "extra == 'ai'", specifier = ">=0.2,<1" },
-    { name = "pgvector", marker = "extra == 'ai'", specifier = ">=0.3,<0.4" },
+    { name = "pgvector", specifier = ">=0.3,<0.4" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
     { name = "pydantic-settings", specifier = ">=2.7,<3" },
     { name = "python-dotenv", specifier = ">=1.0,<2" },
     { name = "redis", specifier = ">=6,<8" },

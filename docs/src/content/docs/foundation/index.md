@@ -76,7 +76,7 @@ global state, a custom service registry, or component auto-registration.
 Register `HttpClientProvider()` from `titanspan.http.client`,
 `DatabaseProvider(database_url)` from `titanspan.database`, and
 `CacheProvider(cache_url)` from `titanspan.cache` as needed. Load the
-connection URLs from application settings. Use `postgresql+asyncpg` for
+connection URLs from application settings. Use `postgresql+psycopg` for
 the SQLAlchemy pool and `redis` or `rediss` for the cache.
 
 Inject the native `AsyncClient`, `AsyncEngine`, or `Redis` to use a
@@ -86,6 +86,87 @@ for that request. The application controls the transaction.
 Import `Http` from `titanspan.facades` to inject the HTTP facade.
 Call `await http.get(url)` on the injected instance. Use `http.client`
 for the full HTTPX API.
+
+## Models and fluent queries
+
+Derive a model from `titanspan.database.orm.Model`. Use SQLAlchemy types
+and mapping conventions.
+
+```python
+from sqlalchemy.orm import Mapped, mapped_column
+
+from titanspan.database.orm import Model
+from titanspan.facades import DB
+
+
+class User(Model):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    active: Mapped[bool] = mapped_column(default=True)
+```
+
+In a request, inject `FromDishka[AsyncSession]` to bind the session for
+the handler. In a worker or workflow, resolve the native
+`async_sessionmaker[AsyncSession]` from the application container. Enter
+`async with DB.scope(factory)` in each task that uses the database.
+
+```python
+async with DB.transaction():
+    user = await User.create(name="Ada")
+    user.name = "Ada Lovelace"
+    await user.save()
+
+users = await (
+    User.where(User.active, True)
+    .where_in("name", ["Ada Lovelace", "Grace Hopper"])
+    .order_by("name")
+    .limit(10)
+    .get()
+)
+```
+
+Use `find`, `all`, `create`, `save`, and `delete` on mapped models.
+The query supports `where`, `where_in`, `where_null`, `order_by`, `limit`,
+`offset`, `get`, `first`, `find`, `count`, `exists`, `update`, `delete`,
+and `with_`. Use `where("id", 10, ">=")` for comparisons. The other
+operators are `=`, `!=`, `<`, `<=`, and `>`. Names must match mapped
+columns or relationships. `with_("posts")` uses native select-in loading.
+Bulk writes apply to the selected rows, including ordering and limits.
+
+Use `query.statement` for the native `Select`. Use `await DB.session()`
+for SQLAlchemy Core or advanced ORM operations.
+
+## Transactions
+
+Start `DB.transaction()` before reads or writes that belong to the same
+transaction. Model writes flush and return generated values. Bulk writes
+execute in the current transaction. On success, the outer transaction
+commits. On error, it rolls back.
+
+If the session already has a transaction, `DB.transaction()` opens a
+savepoint. This also applies if a previous query started a transaction
+automatically. The caller still controls the outer transaction. Closing
+a session scope rolls back pending work. Never pass a session to a
+concurrent task. Give each task its own scope.
+
+## Migrations and vector storage
+
+Use an application-owned Alembic environment and native revision files.
+In a console or setup process, use `Migrator(Config("alembic.ini"), url)`
+from `titanspan.database.migrations`. Call `revision(message)`,
+`upgrade()`, `current()`, or `downgrade()`. Native commands such as
+`alembic revision -m "create users"`, `alembic upgrade head`,
+`alembic current`, and `alembic downgrade -1` also work with the configured
+Alembic environment.
+
+Enable `CREATE EXTENSION IF NOT EXISTS vector` in a migration. Declare
+a mapped column with `Vector(dimensions)` from `titanspan.database.vector`.
+Use `Document.query().where("user_id", user_id).nearest("embedding", vector)`
+and add `.limit(5)` to get the five nearest rows. The query orders by
+ascending Euclidean distance. Generate the vector with the configured
+AI model before passing it to the database.
 
 ## AI and memory
 
@@ -111,9 +192,34 @@ Inject `BaseChatModel` or `Embeddings`. Use the model's native methods for
 async invocation, streaming, tool calls, and structured output. Use the
 LangChain fake models and deterministic embeddings for local tests.
 
-Register `MemoryProvider` from `titanspan.ai.memory` with a validated
-PostgreSQL URL. Use the native `AsyncPostgresStore` for memory. Run its
-`setup()` as part of application database setup before serving requests.
+Register `MemoryProvider` from `titanspan.ai.memory` with the same
+PostgreSQL URL used for the database. A native `postgresql` URL also
+works. LangGraph opens its own Psycopg pool. Run `AsyncPostgresStore.setup()`
+as part of database setup before serving requests.
+
+For semantic search, pass a native index such as
+`index={"dims": 1536, "embed": embedding_model, "fields": ["text"]}`.
+Match the dimension to the configured embedding model. Search requires
+an index. Key operations also work without an index.
+
+Inject `Memory` from `titanspan.facades` with `FromDishka[Memory]`.
+Select a namespace with an identity obtained from a trusted context.
+
+```python
+preferences = memory.namespace("users", str(authenticated_user.id))
+await preferences.put("language", {"text": "Python"})
+value = await preferences.get("language")
+matches = await preferences.search("Preferred programming language")
+await preferences.delete("language")
+```
+
+Use an application-owned category and identifier for user, agent, or
+workflow memory. Derive the user identifier from authentication before
+selecting the namespace. Keep client-supplied namespace values out of
+authorization decisions. Use `memory.store` for native LangGraph access.
+
+PostgreSQL persists memory. The application Redis cache stores temporary
+results. Dedicated checkpoint Redis stores workflow state for resumption.
 
 ## Workflows and checkpoints
 

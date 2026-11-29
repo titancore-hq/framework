@@ -11,10 +11,12 @@ from packaging.requirements import Requirement
 
 pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
-    "asyncpg",
+    "alembic",
     "dishka",
     "fastapi",
     "httpx",
+    "pgvector",
+    "psycopg",
     "pydantic-settings",
     "python-dotenv",
     "redis",

@@ -24,7 +24,6 @@ fails when package metadata is missing or has an unreviewed license.
 | Starlette | 1.10.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/starlette/1.10.0/) |
 | typing-extensions | 4.16.0 | PSF-2.0 | [PyPI](https://pypi.org/project/typing-extensions/4.16.0/) |
 | typing-inspection | 0.4.5 | MIT | [PyPI](https://pypi.org/project/typing-inspection/0.4.5/) |
-| asyncpg | 0.32.0 | Apache-2.0 | [PyPI](https://pypi.org/project/asyncpg/0.32.0/) |
 | certifi | 2026.11.20 | MPL-2.0 | [PyPI](https://pypi.org/project/certifi/2026.11.20/) |
 | greenlet | 3.5.6 | MIT AND PSF-2.0 | [PyPI](https://pypi.org/project/greenlet/3.5.6/) |
 | h11 | 0.16.0 | MIT | [PyPI](https://pypi.org/project/h11/0.16.0/) |
@@ -32,10 +31,17 @@ fails when package metadata is missing or has an unreviewed license.
 | httpx | 0.29.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/httpx/0.29.0/) |
 | redis | 7.4.1 | MIT | [PyPI](https://pypi.org/project/redis/7.4.1/) |
 | SQLAlchemy | 2.1.9 | MIT | [PyPI](https://pypi.org/project/SQLAlchemy/2.1.9/) |
-
+| Alembic | 1.20.1 | MIT | [PyPI](https://pypi.org/project/alembic/1.20.1/) |
+| Mako | 1.4.3 | MIT | [PyPI](https://pypi.org/project/Mako/1.4.3/) |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | [PyPI](https://pypi.org/project/MarkupSafe/3.0.4/) |
+| NumPy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | [PyPI](https://pypi.org/project/numpy/2.5.5/) |
+| pgvector | 0.3.6 | MIT | [PyPI](https://pypi.org/project/pgvector/0.3.6/) |
+| Psycopg | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg/3.3.9/) |
+| psycopg-binary | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg-binary/3.3.9/) |
 
 The license inventory includes the locked AI extra. It checks compound
 license expressions against the reviewed expression for each distribution.
 It accepts the MIT license from the locked `taskiq-dependencies` and
 `tiktoken` wheels after checking the version and license file hash.
-Psycopg and its binary and pool distributions use LGPL-3.0-only.
+The AI profile also includes the native Psycopg pool and the retrieval
+integration's transitive asyncpg dependency.

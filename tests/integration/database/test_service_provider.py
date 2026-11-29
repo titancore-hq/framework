@@ -11,6 +11,7 @@ from titanspan import Application
 from titanspan.cache import CacheProvider
 from titanspan.container import Scope
 from titanspan.database import DatabaseProvider
+from titanspan.facades import DB
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -21,19 +22,24 @@ async def test_native_data_services() -> None:
     Check that separate requests receive separate sessions.
     """
     database = DatabaseProvider(
-        "postgresql+asyncpg://localhost/titanspan",
+        "postgresql+psycopg://localhost/titanspan",
     )
     cache_provider = CacheProvider("redis://localhost:6379/0")
     async with Application(providers=(database, cache_provider)) as application:
         engine = await application.services.get(AsyncEngine)
+        pool = engine.pool
         cache = await application.services.get(Redis)
         async with application.services(scope=Scope.REQUEST) as request:
             first = await request.get(AsyncSession)
             assert first.bind is engine
+            assert await DB.session() is first
             assert first is await request.get(AsyncSession)
             assert cache is await request.get(Redis)
         async with application.services(scope=Scope.REQUEST) as request:
             assert first is not await request.get(AsyncSession)
+    assert engine.pool is not pool
+    with pytest.raises(RuntimeError, match="session scope"):
+        await DB.session()
 
 
 @pytest.mark.parametrize(
@@ -45,7 +51,7 @@ async def test_native_data_services() -> None:
             "The database URL must use",
         ),
         (
-            "postgresql+asyncpg://localhost/test",
+            "postgresql+psycopg://localhost/test",
             "http://localhost",
             "URL scheme",
         ),

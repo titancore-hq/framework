@@ -3,6 +3,8 @@
 Applications select these integrations when registering providers.
 """
 
+from titanspan.facades.db import DB
 from titanspan.facades.http import Http
+from titanspan.facades.memory import Memory
 
-__all__ = ["Http"]
+__all__ = ["DB", "Http", "Memory"]

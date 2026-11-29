@@ -5,6 +5,7 @@ public release.
 
 ## Unreleased
 
+- Publish the application-aware ConsoleStarting event before command events.
 - Return HTTP 413 for oversized streamed JSON and form requests before
   FastAPI dispatches parsed endpoints.
 - Retry complete synchronous or asynchronous transactions with bounded

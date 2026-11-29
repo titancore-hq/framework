@@ -30,6 +30,7 @@ from titanspan.console import (
     ConsoleExitError,
     ConsoleRuntimeError,
     ConsoleServiceProvider,
+    ConsoleStarting,
     Option,
     TerminalOutput,
 )
@@ -54,6 +55,7 @@ _INTERRUPT_EXIT_CODE = 130
 _ISOLATION_BUSY_EXIT_CODE = 12
 _PROGRAMMATIC_EXIT_CODE = 17
 _NESTED_COMMAND_COUNT = 2
+_EXPECTED_CONSOLE_START_COUNT = 2
 _TEMPORARY_COMMAND_FAILURE = "temporary failure"
 _EXPECTED_MIGRATION_ATTEMPTS = 2
 
@@ -525,6 +527,90 @@ async def test_command_lifecycle_events_bracket_nested_execution() -> None:
         event for event in finished_events if event.command_path == "exit"
     )
     assert exit_event.exception_type is None
+
+
+@pytest.mark.anyio
+async def test_console_starting_event_is_once_before_nested_commands() -> None:
+    """Dispatch one Console event before command events per app lifecycle.
+
+    Nested commands reuse the root Application and its one startup event.
+    """
+    timeline: list[str] = []
+    starting_events: list[ConsoleStarting] = []
+
+    def record_console_starting(event: ConsoleStarting) -> None:
+        """Retain the host and record its application-level start.
+
+        Args:
+            event: Native Console lifecycle metadata.
+        """
+        starting_events.append(event)
+        timeline.append("console-starting")
+
+    def record_command_starting(event: CommandStarting) -> None:
+        """Record command order relative to Console startup.
+
+        Args:
+            event: Native command lifecycle metadata.
+        """
+        timeline.append(f"command:{event.command_path}")
+
+    def make_application(provider: ServiceProvider) -> Application:
+        """Build the command application and register lifecycle observers.
+
+        Args:
+            provider: Console services needed by command execution.
+
+        Returns:
+            The application composed for one root command invocation.
+        """
+        application = (
+            Application.builder().with_service_provider(provider).build()
+        )
+        dispatcher = application.container.make(EventDispatcher)
+        dispatcher.listen(ConsoleStarting, record_console_starting)
+        dispatcher.listen(CommandStarting, record_command_starting)
+        return application
+
+    console = Console(application_factory=make_application)
+
+    @console.command("child")
+    def child() -> None:
+        """Record one nested command handler invocation.
+
+        The test observes dispatch order through its lifecycle events.
+        """
+        timeline.append("handler:child")
+
+    @console.command("parent")
+    async def parent(command_host: Console) -> None:
+        """Execute one child through the active Console and Application.
+
+        Args:
+            command_host: Canonical command host shared by the application.
+        """
+        timeline.append("handler:parent")
+        assert await command_host.execute_async("child") == 0
+
+    assert await console.execute_async("parent") == 0
+
+    assert timeline == [
+        "console-starting",
+        "command:parent",
+        "handler:parent",
+        "command:child",
+        "handler:child",
+    ]
+    assert len(starting_events) == 1
+    assert {"child", "parent"} <= set(starting_events[0].command_names)
+
+    assert await console.execute_async("child") == 0
+    assert timeline[-3:] == [
+        "console-starting",
+        "command:child",
+        "handler:child",
+    ]
+    assert len(starting_events) == _EXPECTED_CONSOLE_START_COUNT
 
 
 def test_hidden_command_and_alias_use_native_parser() -> None:

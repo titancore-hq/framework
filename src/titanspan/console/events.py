@@ -18,6 +18,17 @@ class CommandStarting:
 
 
 @dataclass(frozen=True, slots=True)
+class ConsoleStarting:
+    """Describe the registered command catalog before command execution.
+
+    Attributes:
+        command_names: Sorted paths registered on the active Console.
+    """
+
+    command_names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class CommandFinished:
     """Describe the outcome of an application-aware command.
 
@@ -32,4 +43,4 @@ class CommandFinished:
     exception_type: str | None = None
 
 
-__all__ = ["CommandFinished", "CommandStarting"]
+__all__ = ["CommandFinished", "CommandStarting", "ConsoleStarting"]

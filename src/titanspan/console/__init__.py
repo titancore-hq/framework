@@ -4,7 +4,11 @@ Parser and terminal libraries remain behind private adapters.
 """
 
 from titanspan.console.application import Console
-from titanspan.console.events import CommandFinished, CommandStarting
+from titanspan.console.events import (
+    CommandFinished,
+    CommandStarting,
+    ConsoleStarting,
+)
 from titanspan.console.exceptions import (
     CommandDiscoveryError,
     CommandGenerationError,
@@ -37,6 +41,7 @@ __all__ = [
     "ConsoleResult",
     "ConsoleRuntimeError",
     "ConsoleServiceProvider",
+    "ConsoleStarting",
     "Option",
     "TerminalOutput",
     "generate_artifact",

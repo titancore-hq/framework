@@ -32,7 +32,7 @@ application composition and resource cleanup.
 | Async programmatic execution | Implemented | Active app reuse, standalone lifecycle, input checks, and cancellation tests |
 | Nested command execution | Implemented | `test_sync_command_executes_nested_command_in_the_same_application` and `test_async_nested_command_reuses_the_application` |
 | Silent nested execution | Implemented | `test_silent_sync_nested_command_hides_output_and_preserves_status` and `test_silent_async_nested_command_hides_failure_output` |
-| Command lifecycle events | Implemented for application-aware commands | `test_command_lifecycle_events_bracket_nested_execution`; standalone commands do not initialize application events |
+| Console startup and command lifecycle events | Implemented for application-aware commands | `test_console_starting_event_precedes_root_and_nested_commands` and `test_command_lifecycle_events_bracket_nested_execution`; standalone commands do not initialize application events |
 | Hidden commands and aliases | Implemented | Production parser and programmatic invocation tests in `tests/integration/console/test_console_lifecycle.py` |
 | Cache-backed isolatable commands | Implemented | Real Cache lock contention, independent keys, failure cleanup, and parser option tests in `tests/integration/console/test_console_lifecycle.py` |
 | Parser-backed command tests | Implemented | `ConsoleTester` delegates to the production parser |
@@ -58,6 +58,7 @@ application composition and resource cleanup.
 | `invoke(arguments, stdin=...)` | Run the real parser with captured streams |
 | `execute_async(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a registered command from Python; silent calls suppress output and retain status |
 | `execute_sync(command_path, values=None, silent=False, isolated=False, isolation_exit_code=0)` | Run a nested command from a synchronous handler in the current Application |
+| `ConsoleStarting` | Carry the sorted command catalog before the first command event in an application-aware root execution |
 | `output` | Return the configured `ConsoleOutput` implementation |
 | `ConsoleOutput.ask()`, `secret()`, `choice()`, `choices()`, `anticipate()` | Read text, hidden input, retried or bounded single choice, several checkbox selections, and free text with input-dependent suggestions |
 | `command_names` | Return registered command paths in sorted order |
@@ -198,8 +199,12 @@ must provide typed values for the command's declared arguments and options.
 Application-aware commands dispatch `CommandStarting` before handler execution
 and `CommandFinished` with their status afterward. Events include only the
 registered command path, exit code, and exception class. Standalone commands
-do not initialize the application event dispatcher. The process-level
-`ArtisanStarting` equivalent is not implemented.
+do not initialize the application event dispatcher. `ConsoleStarting` fires
+once after application startup and before the first `CommandStarting`; nested
+commands reuse the same event. Laravel dispatches `ArtisanStarting` before
+console bootstrap and command parsing, so Titanspan retains a timing
+difference for application-aware commands and standalone commands have no
+application startup event.
 
 ## Verification
 

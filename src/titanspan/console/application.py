@@ -44,7 +44,11 @@ import anyio
 from titanspan._application_context import active_application_context
 from titanspan.cache import CacheLockTimeoutError, CacheManager
 from titanspan.console._backends.typer import TyperBridge
-from titanspan.console.events import CommandFinished, CommandStarting
+from titanspan.console.events import (
+    CommandFinished,
+    CommandStarting,
+    ConsoleStarting,
+)
 from titanspan.console.exceptions import (
     CommandDiscoveryError,
     CommandInvocationError,
@@ -775,7 +779,13 @@ class Console:
             values: Parsed command values keyed by parameter name.
             execution: Application, output, and isolation policy for this call.
         """
+        is_root_execution = _ACTIVE_CONSOLE.get() is None
         token = _ACTIVE_CONSOLE.set(self)
+        starting_token = (
+            _CONSOLE_STARTING_DISPATCHED.set(False)
+            if is_root_execution
+            else None
+        )
         try:
             await self._execute_command(
                 handler,
@@ -783,6 +793,8 @@ class Console:
                 execution,
             )
         finally:
+            if starting_token is not None:
+                _CONSOLE_STARTING_DISPATCHED.reset(starting_token)
             _ACTIVE_CONSOLE.reset(token)
 
     async def _execute_command(
@@ -810,6 +822,7 @@ class Console:
             Foundation owns application context and resource cleanup.
             """
             dispatcher = application.container.make(EventDispatcher)
+            await self._dispatch_console_starting(dispatcher)
             await dispatcher.dispatch_async(
                 CommandStarting(execution.command_path)
             )
@@ -877,6 +890,20 @@ class Console:
             await application.run(operation)
         else:
             await operation()
+
+    async def _dispatch_console_starting(
+        self,
+        dispatcher: EventDispatcher,
+    ) -> None:
+        """Dispatch one startup event per root application-aware execution.
+
+        Args:
+            dispatcher: Application-owned event dispatcher for this command.
+        """
+        if _CONSOLE_STARTING_DISPATCHED.get():
+            return
+        await dispatcher.dispatch_async(ConsoleStarting(self.command_names))
+        _CONSOLE_STARTING_DISPATCHED.set(True)
 
     async def _invoke_isolated(
         self,
@@ -1181,6 +1208,10 @@ class Console:
 _ACTIVE_CONSOLE: ContextVar[Console | None] = ContextVar(
     "titanspan_active_console",
     default=None,
+)
+_CONSOLE_STARTING_DISPATCHED: ContextVar[bool] = ContextVar(
+    "titanspan_console_starting_dispatched",
+    default=False,
 )
 
 

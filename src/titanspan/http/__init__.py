@@ -53,7 +53,7 @@ from titanspan.http.exceptions import (
     UnexpectedHttpRequestError,
 )
 from titanspan.http.helpers import request, response
-from titanspan.http.maintenance import MaintenanceState
+from titanspan.http.maintenance import MaintenanceMode, MaintenanceState
 from titanspan.http.middleware import (
     CorsMiddleware,
     HttpsRedirectMiddleware,
@@ -124,6 +124,7 @@ __all__ = [
     "HttpsRedirectMiddleware",
     "JsonResponse",
     "JsonValue",
+    "MaintenanceMode",
     "MaintenanceModeMiddleware",
     "MaintenanceState",
     "MiddlewareDeclaration",

@@ -65,11 +65,14 @@ default trusts no peers. `trusted_proxy_headers` limits which forwarded fields
 the adapter accepts. Configure `TrustedHostMiddleware` after the proxy adapter
 so host validation checks the effective forwarded host.
 
-`MaintenanceModeMiddleware` returns a JSON 503 response when
-`http.server.maintenance_enabled` is true. Configure path patterns in
-`maintenance_exceptions` for health and readiness routes. Optional retry and
-refresh values populate `Retry-After` and `Refresh`. The mode is captured at
-application construction; Console `down` and `up` commands remain unconnected.
+`MaintenanceModeMiddleware` checks the application configuration and its
+persisted runtime state on each request. Configure path patterns in
+`maintenance_exceptions` for health and readiness routes. `titanspan down`
+can set retry guidance, browser refresh timing, a local redirect, an HTTP
+status, or a signed secret bypass cookie. Browser requests can follow the
+redirect; JSON requests receive the selected status directly. `titanspan up`
+clears runtime options and disables the override. Malformed or unreadable
+state remains closed to requests.
 
 The example uses the current native Request implementation's `request_id`
 metadata. Application middleware dependencies resolve from the same request

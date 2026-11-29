@@ -4,9 +4,13 @@ Titanspan owns response policy while Starlette handles ASGI protocol details.
 """
 
 from fnmatch import fnmatchcase
+from hashlib import sha256
+from hmac import compare_digest, new
 from http import HTTPStatus
+from time import time
 
 from titanspan.contracts.http import (
+    CookieOptions,
     HttpRequest,
     HttpResponse,
     RequestHandler,
@@ -23,12 +27,18 @@ from titanspan.http.exceptions import (
     RequestBodyTooLargeError,
     RequestInputError,
 )
-from titanspan.http.maintenance import MaintenanceState
-from titanspan.http.response import JsonResponse
+from titanspan.http.maintenance import MaintenanceMode, MaintenanceState
+from titanspan.http.response import (
+    JsonResponse,
+    RedirectResponse,
+    Response,
+)
 
 _BODY_LIMIT_MESSAGE = "Request body exceeds the configured size limit."
 _INVALID_CONTENT_LENGTH_MESSAGE = "Content-Length must contain ASCII digits."
 _MAINTENANCE_DETAIL = "The application is temporarily unavailable."
+_MAINTENANCE_COOKIE_NAME = "titanspan_maintenance"
+_MAINTENANCE_COOKIE_TTL_SECONDS = 12 * 60 * 60
 
 
 class SecurityHeadersMiddleware:
@@ -118,9 +128,9 @@ class RequestSizeLimitMiddleware:
 
 
 class MaintenanceModeMiddleware:
-    """Return a temporary unavailable response for non-exempt paths.
+    """Apply application maintenance state before route dispatch.
 
-    Path exceptions, retry guidance, and refresh timing are app-scoped.
+    Path exceptions and configured response guidance remain app-scoped.
     """
 
     def __init__(
@@ -152,30 +162,130 @@ class MaintenanceModeMiddleware:
             A 503 response or the downstream response for an exempt route.
         """
         server = self._configuration.server
-        enabled = await self._state.is_enabled(
-            default=server.maintenance_enabled,
+        mode = await self._state.current(
+            default=MaintenanceMode(
+                enabled=server.maintenance_enabled,
+                retry_after=(
+                    None
+                    if server.maintenance_retry_after is None
+                    else str(server.maintenance_retry_after)
+                ),
+                refresh=server.maintenance_refresh,
+            ),
         )
-        if not enabled or any(
+        if not mode.enabled or any(
             fnmatchcase(request.path, pattern)
             for pattern in server.maintenance_exceptions
         ):
             return await next_handler(request)
 
-        response = JsonResponse(
-            {"detail": _MAINTENANCE_DETAIL},
-            status=HTTPStatus.SERVICE_UNAVAILABLE,
+        if mode.secret is not None:
+            if request.path.lstrip("/") == mode.secret:
+                expires_at = int(time()) + _MAINTENANCE_COOKIE_TTL_SECONDS
+                response = RedirectResponse("/", status=HTTPStatus.FOUND)
+                response.with_cookie(
+                    _MAINTENANCE_COOKIE_NAME,
+                    _maintenance_cookie_value(mode.secret, expires_at),
+                    options=CookieOptions(
+                        max_age=_MAINTENANCE_COOKIE_TTL_SECONDS,
+                        secure=True,
+                        http_only=True,
+                        same_site="lax",
+                    ),
+                )
+                return response
+            cookie = request.cookie(_MAINTENANCE_COOKIE_NAME)
+            if _valid_maintenance_cookie(cookie, mode.secret):
+                return await next_handler(request)
+
+        redirect_path = mode.redirect
+        request_path = request.path.rstrip("/") or "/"
+        redirect_target_path = (
+            None if redirect_path is None else redirect_path.partition("?")[0]
         )
-        if server.maintenance_retry_after is not None:
-            response.with_header(
-                "Retry-After",
-                str(server.maintenance_retry_after),
+        if (
+            redirect_path is not None
+            and not request.expects_json()
+            and request_path != redirect_target_path
+        ):
+            return RedirectResponse(
+                redirect_path,
+                status=HTTPStatus.FOUND,
             )
-        if server.maintenance_refresh is not None:
-            response.with_header("Refresh", str(server.maintenance_refresh))
+
+        if mode.status in _BODYLESS_STATUSES:
+            response = Response(None, status=mode.status)
+        else:
+            response = JsonResponse(
+                {"detail": _MAINTENANCE_DETAIL},
+                status=mode.status,
+            )
+        if mode.retry_after is not None:
+            response.with_header("Retry-After", mode.retry_after)
+        if mode.refresh is not None:
+            response.with_header("Refresh", str(mode.refresh))
         return response
 
     _configuration: HttpConfiguration
     _state: MaintenanceState
+
+
+def _maintenance_cookie_value(secret: str, expires_at: int) -> str:
+    """Sign a time-limited maintenance bypass cookie.
+
+    Args:
+        secret: Application operator's URL-safe bypass phrase.
+        expires_at: Unix timestamp when this cookie stops granting access.
+
+    Returns:
+        The expiry and HMAC signature encoded as a cookie-safe value.
+    """
+    timestamp = str(expires_at)
+    signature = new(
+        secret.encode("utf-8"),
+        timestamp.encode("ascii"),
+        sha256,
+    ).hexdigest()
+    return f"{timestamp}.{signature}"
+
+
+def _valid_maintenance_cookie(value: str | None, secret: str) -> bool:
+    """Check a maintenance bypass cookie without timing-sensitive equality.
+
+    Args:
+        value: Untrusted cookie value supplied by the requesting client.
+        secret: Active application bypass phrase.
+
+    Returns:
+        Whether the signature is valid and the cookie has not expired.
+    """
+    if value is None:
+        return False
+    try:
+        timestamp, signature = value.split(".", maxsplit=1)
+        if not timestamp.isascii() or not timestamp.isdecimal():
+            return False
+        expires_at = int(timestamp)
+    except (ValueError, OverflowError):
+        return False
+    if expires_at <= int(time()):
+        return False
+    if len(signature) != sha256().digest_size * 2:
+        return False
+    expected = _maintenance_cookie_value(secret, expires_at).split(".")[1]
+    return compare_digest(
+        signature.encode("utf-8"),
+        expected.encode("ascii"),
+    )
+
+
+_BODYLESS_STATUSES = frozenset(
+    {
+        HTTPStatus.NO_CONTENT,
+        HTTPStatus.RESET_CONTENT,
+        HTTPStatus.NOT_MODIFIED,
+    }
+)
 
 
 __all__ = [

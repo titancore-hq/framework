@@ -40,7 +40,7 @@ application composition and resource cleanup.
 | Framework information command | Implemented | `about` reports Titanspan and Python versions without starting an application |
 | Route inspection commands | Implemented | `route:list`, `route:cache`, and `route:clear` use active application services |
 | Event inspection commands | Implemented | `event:list`, `event:cache`, and `event:clear` use the Events discovery API and application configuration |
-| Runtime HTTP maintenance commands | Implemented | `down` and `up` resolve `MaintenanceState` from the canonical Application Container; integration and installed-wheel smoke tests exercise live HTTP changes |
+| Runtime HTTP maintenance commands | Implemented | `down` and `up` resolve `MaintenanceState` from the canonical Application Container; retry, refresh, redirect, status, signed bypass, and live `up` behavior are covered by `tests/integration/console/test_maintenance_commands.py` and installed-wheel smoke |
 | Artifact generation | Implemented | Seven generators write typed files under `ApplicationPaths`; middleware targets `app/http/middleware/` and `test_generated_middleware_imports_and_runs_in_route_dispatch` imports and dispatches the generated class |
 | Full application scaffolding | Deferred | No complete generated application template is maintained |
 

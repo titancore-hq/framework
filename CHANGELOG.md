@@ -37,8 +37,8 @@ public release.
 - Honor configured forwarded request metadata only from trusted IP peers.
 - Validate multi-hop proxy chains, conflicting forwarded fields, and encoded
   prefixes while preserving effective public URL generation.
-- Add persisted application maintenance state with native Console `down` and
-  `up` commands.
+- Add persisted maintenance options for Console `down` and `up`, including
+  retry and refresh headers, local redirects, custom status, and signed bypass.
 - Accept FastAPI and Starlette responses through the typed middleware contract.
 - Reject malformed percent-decoded UTF-8 paths before route dispatch.
 - Register route middleware aliases and groups through the canonical

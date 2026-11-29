@@ -31,7 +31,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Invalid percent-decoded UTF-8 paths rejected before routing | `PathEncodingMiddleware` | `tests/integration/http/test_path_encoding.py`; installed-wheel `scripts/ci/runtime_smoke.py` |
 | Trusted proxy allowlists and forwarded metadata validation | `TrustedProxyMiddleware`, `ServerConfiguration` | `tests/integration/http/test_trusted_proxies.py` verifies nearest-untrusted multi-hop selection, duplicate forwarded values, encoded prefixes, public URL generation, and Uvicorn proxy middleware behavior; `tests/unit/http/test_trusted_proxy_parsing.py` |
 | Concurrent application isolation for proxy policies | Application-scoped HTTP configuration | `tests/integration/http/test_trusted_proxies.py::test_concurrent_proxy_config_is_application_local` |
-| Configured and runtime maintenance state with Console `down` and `up` | `MaintenanceState`, `MaintenanceModeMiddleware`, `ServerConfiguration` | `tests/integration/http/test_maintenance_mode.py`, `tests/integration/console/test_maintenance_commands.py`, and installed-wheel `scripts/ci/runtime_smoke.py` |
+| Configured and runtime maintenance state with Console `down` and `up` | `MaintenanceMode`, `MaintenanceState`, `MaintenanceModeMiddleware` | `tests/integration/http/test_maintenance_mode.py`; `tests/integration/console/test_maintenance_commands.py` verifies retry dates, refresh, redirect loop avoidance, status overrides, signed bypass cookies, and `up` restoration; installed-wheel `scripts/ci/runtime_smoke.py` |
 | Starlette ASGI middleware through canonical application composition | `ApplicationBuilder.with_asgi_middleware` | `tests/integration/http/test_middleware.py` verifies CORS, host rejection, and HTTPS redirect through native routes |
 | Parameter-aware route middleware capability | `ParameterizedHttpMiddleware`, `MiddlewareDeclaration` | `tests/integration/routing/test_parameterized_middleware.py` |
 | Canonical builder registration of route middleware aliases and groups | `ApplicationBuilder` | `test_application_builder_registers_isolated_route_groups`; route-discovery integration |
@@ -86,10 +86,15 @@ When Uvicorn proxy-header processing is enabled, Uvicorn rewrites the client
 and scheme before Titanspan middleware runs. Configure only one owner for
 overlapping forwarded fields: disable Uvicorn proxy headers when Titanspan
 must validate the direct peer, or let Uvicorn own client and scheme handling.
-Configured maintenance mode returns 503 before route dispatch, with path
-exceptions and retry or refresh headers. `titanspan down` and `titanspan up`
-write an application-rooted override under `storage/framework/maintenance`;
-the explicit `up` state can override a configured maintenance default.
+Configured maintenance mode defaults to 503 before route dispatch, with path
+exceptions and retry or refresh headers. `titanspan down` atomically persists
+retry, refresh, local redirect, status, and optional signed bypass settings
+under `storage/framework/maintenance`. Browser redirects avoid redirecting a
+request to its current target; JSON requests receive the selected status.
+`titanspan up` disables the runtime override. Invalid or unreadable state fails
+closed. Pre-rendered maintenance views and shared-cache maintenance state
+remain unavailable because Titanspan has no native view renderer and this
+middleware does not yet use a distributed maintenance store.
 `PathEncodingMiddleware` rejects malformed UTF-8 from the server's
 percent-decoded raw path before routing. Parsed request input defaults to
 trimming and empty-string conversion through the application-scoped

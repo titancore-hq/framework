@@ -42,8 +42,10 @@ access.
 
 Maintenance mode rejects requests before endpoint execution and accepts only
 validated absolute path patterns as exceptions. The secure response headers
-remain present on maintenance responses. The Console does not yet toggle this
-per-application configuration at runtime.
+remain present on maintenance responses. Console `down` and `up` commands
+persist runtime state per application. Optional bypass paths issue a signed,
+HTTP-only, secure cookie with a bounded lifetime; invalid or expired cookies
+do not bypass maintenance mode.
 
 The canonical `ApplicationBuilder` adds response security headers by default:
 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict referrer

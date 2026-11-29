@@ -64,11 +64,13 @@ explicitly trusts every peer and should only be used behind a network boundary
 that prevents direct untrusted access.
 
 The canonical `ApplicationBuilder` reads `maintenance_enabled` when it builds
-an application. While enabled, it returns a 503 response before route and
-request-size handling. `maintenance_exceptions` accepts absolute path patterns
-that remain available; optional `maintenance_retry_after` and
-`maintenance_refresh` values add the corresponding response headers. The
-native Console `down` and `up` commands are not connected to this setting yet.
+an application. `maintenance_exceptions` accepts absolute path patterns that
+remain available. The native Console `down` and `up` commands persist an
+application-rooted override at `storage/framework/maintenance`. `down` supports
+retry guidance, browser refresh timing, a local redirect, a response status,
+and an optional secret bypass path. `up` disables the override. When runtime
+options omit retry or refresh values, the configured values remain in effect.
+Malformed or unreadable state fails closed.
 
 `ApplicationBuilder` includes request-size validation and
 `SecurityHeadersMiddleware` in its default global stack. Declared

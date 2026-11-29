@@ -3,6 +3,7 @@
 The tests exercise the canonical application builder and real ASGI stack.
 """
 
+import json
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from pathlib import Path
@@ -151,6 +152,123 @@ async def test_runtime_state_overrides_config_during_application_lifecycle(
     assert initial.status_code == HTTPStatus.SERVICE_UNAVAILABLE
     assert available.status_code == HTTPStatus.OK
     assert unavailable.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert await state.is_enabled(default=False)
+
+
+@pytest.mark.anyio
+async def test_runtime_down_retains_configured_retry_and_refresh(
+    tmp_path: Path,
+) -> None:
+    """Keep configured guidance when runtime down options omit both values.
+
+    The persisted toggle only overrides values explicitly selected by Console.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_base_path(tmp_path)
+        .with_config(
+            {
+                "app": {"name": "maintenance defaults"},
+                "http": {
+                    "server": {
+                        "maintenance_retry_after": 90,
+                        "maintenance_refresh": 15,
+                    }
+                },
+            }
+        )
+        .build()
+    )
+    state = application.container.make(MaintenanceState)
+    await state.enable()
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/ready")
+
+    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.headers["retry-after"] == "90"
+    assert response.headers["refresh"] == "15"
+
+
+@pytest.mark.parametrize(
+    ("marker_value", "expected"),
+    [("enabled", True), ("disabled", False)],
+)
+@pytest.mark.anyio
+async def test_legacy_state_markers_remain_readable(
+    marker_value: str,
+    expected: bool,
+    tmp_path: Path,
+) -> None:
+    """Preserve state markers published before the options payload.
+
+    Existing application storage can be upgraded without losing its toggle.
+    """
+    marker = tmp_path / "storage" / "framework" / "maintenance"
+    marker.parent.mkdir(parents=True)
+    marker.write_text(marker_value, encoding="ascii")
+    application = (
+        ApplicationBuilder(Application).with_base_path(tmp_path).build()
+    )
+    state = application.container.make(MaintenanceState)
+
+    assert await state.is_enabled(default=False) is expected
+
+
+@pytest.mark.parametrize(
+    "marker_value",
+    [
+        "[]",
+        "{}",
+        json.dumps(
+            {
+                "enabled": True,
+                "retry_after": None,
+                "refresh": "15",
+                "redirect": None,
+                "status": 503,
+                "secret": None,
+            }
+        ),
+        json.dumps(
+            {
+                "enabled": True,
+                "retry_after": None,
+                "refresh": 0,
+                "redirect": None,
+                "status": 503,
+                "secret": None,
+            }
+        ),
+        json.dumps(
+            {
+                "enabled": True,
+                "retry_after": None,
+                "refresh": None,
+                "redirect": "//[invalid",
+                "status": 503,
+                "secret": None,
+            }
+        ),
+    ],
+)
+@pytest.mark.anyio
+async def test_invalid_maintenance_payloads_fail_closed(
+    marker_value: str,
+    tmp_path: Path,
+) -> None:
+    """Fail closed when persisted options have an invalid JSON shape.
+
+    Invalid external state must never disable maintenance or raise in requests.
+    """
+    marker = tmp_path / "storage" / "framework" / "maintenance"
+    marker.parent.mkdir(parents=True)
+    marker.write_text(marker_value, encoding="ascii")
+    application = (
+        ApplicationBuilder(Application).with_base_path(tmp_path).build()
+    )
+    state = application.container.make(MaintenanceState)
+
     assert await state.is_enabled(default=False)
 
 

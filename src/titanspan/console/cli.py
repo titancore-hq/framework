@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import json
 import platform
+import secrets
+from datetime import UTC, datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn, TypeGuard, cast
 
@@ -38,7 +41,7 @@ from titanspan.events import (
     clear_event_cache,
     inspect_events,
 )
-from titanspan.http.maintenance import MaintenanceState  # noqa: TC001
+from titanspan.http.maintenance import MaintenanceMode, MaintenanceState
 from titanspan.queue.commands import register_queue_commands
 from titanspan.routing import RouteCache, RouteCacheError
 from titanspan.routing.router import Router  # noqa: TC001
@@ -202,18 +205,97 @@ def validate_config(
     "down",
     description="Put the application into maintenance mode.",
 )
-async def maintenance_down(
+# Typer maps each option to a distinct annotated command parameter.
+async def maintenance_down(  # noqa: PLR0913
     state: MaintenanceState,
     output: ConsoleOutput,
+    retry: Annotated[
+        str | None,
+        Option(
+            "--retry",
+            description=(
+                "Seconds or an HTTP date before clients should retry."
+            ),
+        ),
+    ] = None,
+    refresh: Annotated[
+        int | None,
+        Option(
+            "--refresh",
+            description="Seconds before browsers refresh the page.",
+        ),
+    ] = None,
+    redirect: Annotated[
+        str | None,
+        Option(
+            "--redirect",
+            description="Local path for browser maintenance redirects.",
+        ),
+    ] = None,
+    secret: Annotated[
+        str | None,
+        Option(
+            "--secret",
+            description="URL-safe path segment that grants a bypass cookie.",
+        ),
+    ] = None,
+    with_secret: Annotated[
+        bool,
+        Option(
+            "--with-secret",
+            description="Generate and display a random bypass path.",
+        ),
+    ] = False,
+    status: Annotated[
+        int,
+        Option(
+            "--status",
+            description="HTTP status for non-redirect responses.",
+        ),
+    ] = 503,
 ) -> None:
-    """Persist maintenance mode for the selected application.
+    """Persist maintenance mode and its request-time options.
 
     Args:
         state: Application-owned maintenance state service.
         output: Console output shared with the command application.
+        retry: Optional seconds or HTTP date for the Retry-After header.
+        refresh: Optional positive browser refresh delay.
+        redirect: Optional local path for non-JSON requests.
+        secret: Optional URL-safe path segment for temporary bypass.
+        with_secret: Generate a random bypass path when no secret is given.
+        status: Final HTTP status for requests that are not redirected.
     """
-    await state.enable()
+    retry_after = _maintenance_retry_after(retry, output)
+    if refresh is not None and (type(refresh) is not int or refresh <= 0):
+        _maintenance_option_error(
+            output,
+            "The --refresh option must be a positive integer.",
+        )
+    maintenance_secret = secret
+    if maintenance_secret is None and with_secret:
+        maintenance_secret = secrets.token_urlsafe(32)
+    try:
+        mode = MaintenanceMode(
+            enabled=True,
+            retry_after=retry_after,
+            refresh=refresh,
+            redirect=redirect,
+            status=status,
+            secret=maintenance_secret,
+        )
+    except ValueError as error:
+        _maintenance_option_error(output, str(error))
+    await state.enable(
+        retry_after=mode.retry_after,
+        refresh=mode.refresh,
+        redirect=mode.redirect,
+        status=mode.status,
+        secret=mode.secret,
+    )
     output.write("Application is now in maintenance mode.")
+    if maintenance_secret is not None:
+        output.write(f"Maintenance bypass path: /{maintenance_secret}")
 
 
 @console.command(
@@ -647,6 +729,67 @@ def _selected_base_path(base_path: Path | None) -> Path:
         The explicit root or the current directory for CLI convention.
     """
     return Path.cwd() if base_path is None else base_path
+
+
+def _maintenance_retry_after(
+    value: str | None,
+    output: ConsoleOutput,
+) -> str | None:
+    """Normalize retry input to seconds or an HTTP-date header value.
+
+    Args:
+        value: Optional positive seconds, HTTP date, or aware ISO date-time.
+        output: Command output used to report invalid user input.
+
+    Returns:
+        A validated Retry-After value or ``None`` when omitted.
+    """
+    if value is None:
+        return None
+    normalized = value.strip()
+    if normalized.isascii() and normalized.isdecimal():
+        seconds = int(normalized)
+        if seconds > 0:
+            return str(seconds)
+        _maintenance_option_error(
+            output,
+            "The --retry option must be a positive number of seconds.",
+        )
+    try:
+        retry_time = parsedate_to_datetime(normalized)
+    except (OverflowError, TypeError, ValueError):
+        try:
+            retry_time = datetime.fromisoformat(
+                normalized.replace("Z", "+00:00")
+            )
+        except ValueError:
+            _maintenance_option_error(
+                output,
+                "The --retry option must be positive seconds or a date.",
+            )
+    if retry_time.tzinfo is None:
+        _maintenance_option_error(
+            output,
+            "The --retry date must include a time zone.",
+        )
+    return format_datetime(retry_time.astimezone(UTC), usegmt=True)
+
+
+def _maintenance_option_error(
+    output: ConsoleOutput,
+    message: str,
+) -> NoReturn:
+    """Stop command execution after reporting invalid maintenance input.
+
+    Args:
+        output: Command output used to report the validation failure.
+        message: Safe validation detail for the command caller.
+
+    Raises:
+        ConsoleExitError: Always, with a non-zero command exit status.
+    """
+    output.write_error(message)
+    raise ConsoleExitError(2)
 
 
 def _event_rows(

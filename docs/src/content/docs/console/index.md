@@ -332,6 +332,25 @@ matching and URL generation. `route:cache` writes a validated metadata
 snapshot. `route:clear` removes it. Event cache commands require a configured
 `events.manifest_path`. Route snapshots do not skip route discovery at startup.
 
+## Toggle maintenance mode
+
+Use `down` and `up` to change request handling for the selected application.
+The commands share atomically persisted state with HTTP middleware:
+
+```bash
+titanspan down --retry=120 --refresh=30 --redirect=/maintenance
+titanspan down --with-secret
+titanspan up
+```
+
+`--retry` accepts positive seconds, an HTTP date, or a timezone-aware ISO date.
+`--redirect` accepts only an application-local path and applies to browser
+requests. JSON requests receive the selected status, which defaults to 503.
+`--secret` sets a URL-safe bypass path; `--with-secret` generates one. Visiting
+that path sets a signed, secure, HTTP-only cookie that expires after twelve
+hours. `up` clears runtime options. Pre-rendered maintenance views are not
+available because Titanspan does not yet provide a server-side view renderer.
+
 ## Generate application artifacts
 
 Use the native generators to create typed starter files under the selected

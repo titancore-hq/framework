@@ -14,6 +14,7 @@ from titanspan.foundation import Application, ApplicationBuilder
 from titanspan.http import MaintenanceState
 
 pytestmark = pytest.mark.integration
+_REPLACEMENT_ERROR = "maintenance marker replacement failed"
 
 
 def test_maintenance_response_precedes_size_checks_and_exempts_paths() -> None:
@@ -168,3 +169,73 @@ async def test_corrupted_runtime_marker_fails_closed(tmp_path: Path) -> None:
     state = application.container.make(MaintenanceState)
 
     assert await state.is_enabled(default=False)
+
+
+@pytest.mark.anyio
+async def test_unreadable_runtime_marker_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Treat inaccessible persisted state as maintenance mode.
+
+    A filesystem permission error must not reopen the application.
+    """
+    application = (
+        ApplicationBuilder(Application).with_base_path(tmp_path).build()
+    )
+    state = application.container.make(MaintenanceState)
+    marker = tmp_path / "storage" / "framework" / "maintenance"
+    original_read_text = Path.read_text
+
+    def deny_marker_read(
+        path: Path,
+        encoding: str | None = None,
+        errors: str | None = None,
+    ) -> str:
+        """Raise only for the maintenance marker read in this test.
+
+        Other path reads continue through the standard pathlib method.
+        """
+        if path == marker:
+            raise PermissionError from None
+        return original_read_text(path, encoding=encoding, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", deny_marker_read)
+
+    assert await state.is_enabled(default=False)
+
+
+@pytest.mark.anyio
+async def test_failed_state_replace_removes_temporary_marker(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Remove the temporary marker after an atomic replacement failure.
+
+    The original write error remains visible to the caller.
+    """
+    application = (
+        ApplicationBuilder(Application).with_base_path(tmp_path).build()
+    )
+    state = application.container.make(MaintenanceState)
+    marker = tmp_path / "storage" / "framework" / "maintenance"
+    original_replace = Path.replace
+
+    def fail_replace(source: Path, target: Path | str) -> Path:
+        """Fail only when the temporary maintenance marker is installed.
+
+        Other pathlib replacements continue through the standard method.
+        """
+        if source.parent == marker.parent and source.name.startswith(
+            ".maintenance-"
+        ):
+            raise OSError(_REPLACEMENT_ERROR)
+        return original_replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+
+    with pytest.raises(OSError, match=_REPLACEMENT_ERROR):
+        await state.enable()
+
+    assert not marker.exists()
+    assert list(marker.parent.glob(".maintenance-*")) == []

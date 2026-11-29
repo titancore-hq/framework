@@ -24,6 +24,7 @@ from titanspan.http import (
     StreamResponse,
     TrustedHostMiddleware,
 )
+from titanspan.http._middleware_response import adapt_middleware_response
 
 pytestmark = pytest.mark.integration
 _PRIVATE_FAILURE_DETAIL = "private failure detail"
@@ -213,6 +214,23 @@ class StarletteResponseMiddleware:
         )
 
 
+def test_response_adapter_exposes_status_and_rejects_invalid_values() -> None:
+    """Keep backend status visible and reject unsupported return values.
+
+    The adapter accepts only native or ASGI response contracts.
+    """
+    backend_response = PlainTextResponse(
+        "backend response",
+        status_code=HTTPStatus.ACCEPTED,
+    )
+
+    adapted = adapt_middleware_response(backend_response)
+
+    assert adapted.status_code == HTTPStatus.ACCEPTED
+    with pytest.raises(TypeError, match="Middleware responses must be"):
+        adapt_middleware_response(object())
+
+
 def test_native_middleware_is_ordered_injected_and_can_transform_response() -> (
     None
 ):
@@ -299,6 +317,39 @@ def test_route_middleware_accepts_starlette_response() -> None:
     assert result.status_code == HTTPStatus.ACCEPTED
     assert result.text == "backend response"
     assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_route_middleware_returns_native_short_circuit_response() -> None:
+    """Return native responses through route middleware without adaptation.
+
+    The endpoint remains uncalled when middleware short-circuits dispatch.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_route_middleware_alias("native-block", ShortCircuitMiddleware)
+        .build()
+    )
+    handled: list[bool] = []
+
+    async def endpoint() -> dict[str, str]:
+        """Record endpoint execution if route middleware allows dispatch.
+
+        The short-circuit response should prevent this function from running.
+        """
+        handled.append(True)
+        return {"status": "dispatched"}
+
+    application.router.get("/route-native-response", endpoint).middleware(
+        "native-block",
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.get("/route-native-response")
+
+    assert result.status_code == HTTPStatus.FORBIDDEN
+    assert result.text == "blocked"
+    assert result.headers["x-content-type-options"] == "nosniff"
+    assert handled == []
 
 
 def test_application_builder_configures_an_isolated_global_stack() -> None:

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Self
 
 from starlette.responses import Response as StarletteResponse
 
-from titanspan.contracts.http import AsgiResponse, CookieOptions, HttpResponse
+from titanspan.contracts.http import CookieOptions, HttpResponse
 from titanspan.contracts.http.cookies import DEFAULT_COOKIE_OPTIONS
 from titanspan.http._headers import validate_header
 from titanspan.http.response import validate_cookie
@@ -145,18 +145,18 @@ class NativeHttpResponseAdapter:
 
 
 def adapt_middleware_response(
-    response: HttpResponse | AsgiResponse,
+    response: object,
 ) -> HttpResponse:
     """Normalize backend responses before native middleware continues.
 
     Args:
-        response: Native or callable ASGI response from one middleware.
+        response: Value returned by one middleware implementation.
 
     Returns:
         A native response contract suitable for the next middleware.
     """
-    if isinstance(response, StarletteResponse):
-        return NativeHttpResponseAdapter(response)
     if isinstance(response, HttpResponse):
         return response
+    if isinstance(response, StarletteResponse):
+        return NativeHttpResponseAdapter(response)
     raise TypeError(_INVALID_MIDDLEWARE_RESPONSE_ERROR)

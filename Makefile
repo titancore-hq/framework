@@ -3,7 +3,7 @@
 .PHONY: help install sync update lint format format-check docs-check \
 	comments-check line-length-check syntax-check types python-standards \
 	architecture-check public-api-check agents-check lock-check \
-	workflows-check yaml-check prose-check terminology-check prose-test \
+	workflows-check yaml-check vale-install vale-sync prose-check terminology-check prose-test \
 	unit-test integration-test architecture-integration-test test coverage \
 	audit license-check secrets-check security benchmark stress-test build \
 	docs-build docs-test docker-check check ci fix clean hooks hooks-check \
@@ -75,6 +75,12 @@ lock-check: ## Confirm uv.lock matches project dependency declarations
 workflows-check: ## Validate Actions syntax, pins, permissions, and graph
 	uv run --locked python -m scripts.ci.check_workflow_policy
 	uv run --locked python -m scripts.ci.actionlint
+
+vale-install: ## Install the pinned Vale release with a verified checksum
+	sh scripts/install_vale.sh
+
+vale-sync: ## Install the pinned Vale styles and source grammar
+	uv run --locked python -m scripts.ci.check_prose sync
 
 prose-check: ## Lint maintained Markdown and Python prose
 	uv run --locked python -m scripts.ci.check_prose prose

@@ -165,7 +165,7 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --all-groups
       - name: Run strict static type checking
-        run: make typecheck
+        run: make types
 
   architecture:
     name: "Architecture: Package boundaries"

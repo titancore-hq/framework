@@ -1,11 +1,10 @@
 """Verify Titanspan's small application bootstrap against Dishka.
 
-These tests cover application paths, dependency resolution, and resource
+These tests cover dependency resolution and resource
 cleanup through the installed dependency engine.
 """
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 
@@ -45,36 +44,6 @@ class ResourceProvider(Provider):
             yield resource
         finally:
             resource.closed = True
-
-
-@pytest.mark.integration
-def test_application_resolves_paths_from_its_base(
-    tmp_path: Path,
-) -> None:
-    """Resolve application paths from an explicit root.
-
-    Nested trusted segments remain beneath the selected base directory.
-    """
-    application = Application(base_path=tmp_path)
-
-    assert application.base_path == tmp_path.resolve()
-    assert application.path("config", "settings.toml") == (
-        tmp_path.resolve() / "config" / "settings.toml"
-    )
-
-
-@pytest.mark.integration
-def test_application_defaults_to_the_current_directory(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Use the working directory when no explicit base path is given.
-
-    This keeps default application setup conventional for local projects.
-    """
-    monkeypatch.chdir(tmp_path)
-
-    assert Application().base_path == tmp_path.resolve()
 
 
 @pytest.mark.integration

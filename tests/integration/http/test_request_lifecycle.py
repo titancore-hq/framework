@@ -10,7 +10,7 @@ from typing import Annotated
 
 import anyio
 import pytest
-from fastapi import Depends
+from fastapi import Body, Depends, Form
 from fastapi import Request as FastAPIRequest
 from fastapi.testclient import TestClient
 from starlette.requests import ClientDisconnect
@@ -701,3 +701,130 @@ def test_body_limit_covers_interoperability_routes_too() -> None:
         result = client.post("/interop-bounded", content=b"12345")
 
     assert result.status_code == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("content_type", "body", "parser"),
+    [
+        ("application/json", b'{"x":"abc"}', "json"),
+        (
+            "application/x-www-form-urlencoded",
+            b"name=oversized",
+            "form",
+        ),
+        (
+            "multipart/form-data; boundary=titan",
+            b"--titan\r\n"
+            b'Content-Disposition: form-data; name="name"\r\n\r\n'
+            b"oversized\r\n--titan--\r\n",
+            "form",
+        ),
+    ],
+)
+async def test_chunked_body_limits_stop_before_endpoint_execution(
+    content_type: str,
+    body: bytes,
+    parser: str,
+) -> None:
+    """Reject chunked JSON and form bodies before FastAPI dispatches.
+
+    The request has no declared length, so the shared ASGI receive boundary
+    must enforce the limit for every framework parser.
+    """
+    application = Application(
+        config={
+            "app": {"name": "chunked JSON limit"},
+            "http": {"server": {"max_body_size": 8}},
+        }
+    )
+    called: list[bool] = []
+
+    async def json_endpoint(
+        payload: Annotated[dict[str, str], Body()],
+    ) -> dict[str, str]:
+        """Record whether FastAPI invokes the parsed JSON endpoint.
+
+        Args:
+            payload: JSON document parsed by FastAPI.
+
+        Returns:
+            The request value when it fits within the configured limit.
+        """
+        called.append(True)
+        return payload
+
+    async def form_endpoint(
+        name: Annotated[str, Form()],
+    ) -> dict[str, str]:
+        """Record whether FastAPI invokes a parsed form endpoint.
+
+        Args:
+            name: Form field parsed by FastAPI.
+
+        Returns:
+            The form field when it fits within the configured limit.
+        """
+        called.append(True)
+        return {"name": name}
+
+    endpoint = json_endpoint if parser == "json" else form_endpoint
+    application.asgi.add_api_route(
+        "/chunked-json",
+        endpoint,
+        methods=["POST"],
+    )
+    scope: Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/chunked-json",
+        "raw_path": b"/chunked-json",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"testserver"),
+            (b"content-type", content_type.encode("ascii")),
+        ],
+        "server": ("testserver", 80),
+        "client": ("127.0.0.1", 45000),
+        "extensions": {},
+        "state": {},
+    }
+    split = 6
+    received: list[Message] = [
+        {"type": "http.request", "body": body[:split], "more_body": True},
+        {"type": "http.request", "body": body[split:], "more_body": False},
+    ]
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        """Return streamed request chunks without a Content-Length header.
+
+        Return a disconnect after both body chunks have been consumed.
+        """
+        if received:
+            return received.pop(0)
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        """Record the real ASGI response for status assertions.
+
+        Args:
+            message: Response message emitted by the application stack.
+        """
+        sent.append(message)
+
+    await application.startup()
+    try:
+        await application.asgi(scope, receive, send)
+    finally:
+        await application.shutdown()
+
+    start = next(
+        message for message in sent if message["type"] == "http.response.start"
+    )
+    assert start["status"] == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+    assert called == []

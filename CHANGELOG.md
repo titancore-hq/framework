@@ -5,6 +5,8 @@ public release.
 
 ## Unreleased
 
+- Return HTTP 413 for oversized streamed JSON and form requests before
+  FastAPI dispatches parsed endpoints.
 - Retry complete synchronous or asynchronous transactions with bounded
   attempts after recognized transient failures and confirmed rollback.
 - Create and attach many-to-many related models atomically in sync and async

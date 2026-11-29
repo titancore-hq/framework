@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 from anyio import CancelScope
 from starlette.datastructures import FormData
 from starlette.datastructures import UploadFile as StarletteUpload
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import (
     FileResponse as StarletteFileResponse,
@@ -46,6 +47,30 @@ if TYPE_CHECKING:
 
 _BODY_LIMIT_MESSAGE = "The request body exceeds the configured size limit."
 _BODYLESS_STATUSES = frozenset({204, 205, 304})
+
+
+class _RequestBodyTooLargeASGIError(
+    RequestBodyTooLargeError,
+    StarletteHTTPException,
+):
+    """Preserve native size errors through FastAPI body parsing.
+
+    FastAPI converts arbitrary body-reader failures to HTTP 400. The HTTP
+    exception base preserves the configured 413 handler at that boundary.
+    """
+
+    def __init__(self, message: str) -> None:
+        """Initialize both the native error and Starlette status metadata.
+
+        Args:
+            message: Safe request-size detail without input data.
+        """
+        RequestBodyTooLargeError.__init__(self, message)
+        StarletteHTTPException.__init__(
+            self,
+            status_code=413,
+            detail=message,
+        )
 
 
 class RequestBoundary(NamedTuple):
@@ -479,7 +504,9 @@ def _limit_receive(
             body = cast("bytes", message.get("body", b""))
             consumed += len(body)
             if consumed > configuration.max_body_size:
-                raise RequestBodyTooLargeError(_BODY_LIMIT_MESSAGE)
+                # FastAPI must recognize the error as HTTP while retaining
+                # the native RequestBodyTooLargeError for Titanspan callers.
+                raise _RequestBodyTooLargeASGIError(_BODY_LIMIT_MESSAGE)
         return message
 
     return limited_receive

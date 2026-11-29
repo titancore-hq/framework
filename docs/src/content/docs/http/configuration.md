@@ -75,7 +75,10 @@ Malformed or unreadable state fails closed.
 `ApplicationBuilder` includes request-size validation and
 `SecurityHeadersMiddleware` in its default global stack. Declared
 `Content-Length` values above `max_body_size` are rejected before endpoint
-execution. Streamed body bytes remain bounded as they are consumed. The
+execution. When a request has no declared length, the ASGI boundary counts
+streamed bytes as parsers consume them. Crossing the limit returns a safe 413
+during native body reads and FastAPI JSON, urlencoded, or multipart parsing,
+before parsed endpoints run. The
 `http.server.security_headers` mapping overlays the built-in
 `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
 `X-Permitted-Cross-Domain-Policies`, and `X-XSS-Protection` values. Header names

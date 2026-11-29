@@ -6,6 +6,8 @@ public release.
 ## Unreleased
 
 - Publish the application-aware ConsoleStarting event before command events.
+- Cancel active CLI commands on POSIX SIGINT and SIGTERM while completing
+  application shutdown and recording the process status.
 - Return HTTP 413 for oversized streamed JSON and form requests before
   FastAPI dispatches parsed endpoints.
 - Retry complete synchronous or asynchronous transactions with bounded

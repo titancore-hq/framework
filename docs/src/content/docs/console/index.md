@@ -333,6 +333,17 @@ matching and URL generation. `route:cache` writes a validated metadata
 snapshot. `route:clear` removes it. Event cache commands require a configured
 `events.manifest_path`. Route snapshots do not skip route discovery at startup.
 
+## Handle process signals
+
+At the POSIX CLI process boundary, SIGINT and SIGTERM cancel active async
+commands, finish Foundation cleanup, and return statuses 130 and 143. The
+`CommandFinished` event records that status. Programmatic `execute_async()`
+does not install process signal handlers; its caller owns cancellation.
+
+Synchronous command handlers run in a worker thread and finish before
+shutdown. A process signal cannot interrupt Python code already running in
+that thread.
+
 ## Toggle maintenance mode
 
 Use `down` and `up` to change request handling for the selected application.

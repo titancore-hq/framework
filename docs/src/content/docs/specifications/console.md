@@ -28,7 +28,7 @@ application composition and resource cleanup.
 | Conventional application commands | Implemented | `routes/console.py` handlers exposed through trusted `titanspan.commands` entry points |
 | Terminal text, tables, confirmations, text/secret/single-choice/multiple-choice/suggested prompts, and progress | Implemented | Real parser and Foundation integration in `test_commands_support_interactive_text_secret_and_choice_prompts`; Prompt Toolkit input and completion tests, checkbox selection, Rich adapter, and silent delegation tests in `tests/unit/console/test_console.py` and `tests/integration/console/test_console_lifecycle.py` |
 | Process status and error reporting | Implemented | `ConsoleExitError` and validated integer handler results; `test_integer_command_results_set_process_status` and `test_integer_handler_result_rejects_out_of_range_status` |
-| Keyboard interrupt handling | Implemented at the CLI boundary | `test_keyboard_interrupt_reports_shell_status_and_cleans_application`; Click returns status 130 |
+| Process signal handling | Implemented for POSIX CLI entry points on the main thread | `test_cli_signal_cancels_command_and_shuts_down_application` verifies SIGINT/SIGTERM statuses and shutdown; `test_keyboard_interrupt_reports_shell_status_and_cleans_application` covers direct interrupts |
 | Async programmatic execution | Implemented | Active app reuse, standalone lifecycle, input checks, and cancellation tests |
 | Nested command execution | Implemented | `test_sync_command_executes_nested_command_in_the_same_application` and `test_async_nested_command_reuses_the_application` |
 | Silent nested execution | Implemented | `test_silent_sync_nested_command_hides_output_and_preserves_status` and `test_silent_async_nested_command_hides_failure_output` |
@@ -177,9 +177,11 @@ cancellation. This keeps command resources alive until user code exits.
 `ConsoleExitError` carries an operating-system status from 0 through 255.
 Other `Exception` values are reported through Foundation when an Application
 is active. Console writes a concise error and returns status 1. Cancellation
-propagates through Foundation cleanup. A CLI `KeyboardInterrupt` completes
-application cleanup and reports status 130 through Click; command completion
-events include that status. Programmatic cancellation continues to propagate.
+propagates through Foundation cleanup. The POSIX process entry point maps
+SIGINT and SIGTERM to statuses 130 and 143, then completes Application
+cleanup. `CommandFinished` records the signal status. A direct CLI
+`KeyboardInterrupt` reports status 130 through Click. Programmatic
+cancellation continues to propagate.
 
 ## Shared contracts
 
@@ -205,6 +207,10 @@ commands reuse the same event. Laravel dispatches `ArtisanStarting` before
 console bootstrap and command parsing, so Titanspan retains a timing
 difference for application-aware commands and standalone commands have no
 application startup event.
+
+POSIX signal handlers are installed only by a CLI process running on its main
+thread. Synchronous command handlers finish in their worker before shutdown;
+signal cancellation cannot interrupt Python code running in that worker.
 
 ## Verification
 

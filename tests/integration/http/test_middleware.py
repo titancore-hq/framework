@@ -8,6 +8,7 @@ from http import HTTPStatus
 
 import pytest
 from fastapi import HTTPException
+from fastapi.responses import JSONResponse as FastAPIJSONResponse
 from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
 from starlette.responses import PlainTextResponse, StreamingResponse
@@ -220,6 +221,35 @@ class StarletteResponseMiddleware:
         )
 
 
+class FastAPIResponseMiddleware:
+    """Return a FastAPI response through the native middleware contract.
+
+    FastAPI response classes remain structurally typed as ASGI responses.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> MiddlewareResponse:
+        """Return a typed FastAPI response without a backend cast.
+
+        Args:
+            request: Native request that reached this middleware.
+            next_handler: Remaining native middleware and route handler.
+
+        Returns:
+            A FastAPI response accepted by the public middleware contract.
+        """
+        _ = request, next_handler
+        response = FastAPIJSONResponse(
+            {"message": "fastapi response"},
+            status_code=HTTPStatus.ACCEPTED,
+        )
+        backend_response: MiddlewareResponse = response
+        return backend_response
+
+
 class StarletteStreamingResponseMiddleware:
     """Return a backend-owned stream through native middleware dispatch.
 
@@ -326,6 +356,25 @@ def test_starlette_response_satisfies_native_middleware_contract() -> None:
 
     assert result.status_code == HTTPStatus.ACCEPTED
     assert result.text == "backend response"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_fastapi_response_satisfies_native_middleware_contract() -> None:
+    """Dispatch FastAPI responses through native middleware without casts.
+
+    The application applies its configured security headers before sending.
+    """
+    application = (
+        ApplicationBuilder(Application)
+        .with_http_middleware(FastAPIResponseMiddleware)
+        .build()
+    )
+
+    with TestClient(application.asgi) as client:
+        result = client.get("/fastapi-response")
+
+    assert result.status_code == HTTPStatus.ACCEPTED
+    assert result.json() == {"message": "fastapi response"}
     assert result.headers["x-content-type-options"] == "nosniff"
 
 

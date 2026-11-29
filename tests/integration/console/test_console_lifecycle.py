@@ -4,8 +4,16 @@ Tests exercise the production parser, provider, Container, and Foundation
 lifecycle together.
 """
 
+import os
+import select
+import signal
+import subprocess
+import sys
+from collections.abc import AsyncIterator, Generator
+from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
+from threading import Event as ThreadEvent
 from types import SimpleNamespace
 from typing import Annotated
 
@@ -58,6 +66,42 @@ _NESTED_COMMAND_COUNT = 2
 _EXPECTED_CONSOLE_START_COUNT = 2
 _TEMPORARY_COMMAND_FAILURE = "temporary failure"
 _EXPECTED_MIGRATION_ATTEMPTS = 2
+_PROCESS_READY_TIMEOUT_SECONDS = 10
+_PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 10
+_SIGTERM_EXIT_CODE = 143
+_SIGNAL_TEST_START_TIMEOUT_ERROR = "Command did not start before timeout."
+_SIGTERM_SMOKE_SCRIPT = """
+import anyio
+from titanspan.console import CommandFinished, Console
+from titanspan.contracts.events import EventDispatcher
+from titanspan.contracts.foundation import ServiceProvider
+from titanspan.foundation import Application
+
+finished = []
+
+def make_application(provider: ServiceProvider) -> Application:
+    application = (
+        Application.builder().with_service_provider(provider).build()
+    )
+    application.container.make(EventDispatcher).listen(
+        CommandFinished,
+        finished.append,
+    )
+    def shutdown() -> None:
+        status = finished[0].exit_code if finished else "missing"
+        print(f"FINISHED {status}", flush=True)
+    application.on_shutdown(shutdown)
+    return application
+
+console = Console(application_factory=make_application)
+
+@console.command("wait")
+async def wait() -> None:
+    print("READY", flush=True)
+    await anyio.sleep_forever()
+
+console.run()
+"""
 
 
 class _CommandDependency:
@@ -1780,3 +1824,132 @@ def test_keyboard_interrupt_reports_shell_status_and_cleans_application() -> (
     assert len(finished_events) == 1
     assert finished_events[0].exit_code == _INTERRUPT_EXIT_CODE
     assert finished_events[0].exception_type == "KeyboardInterrupt"
+
+
+def test_cli_signal_receiver_cancels_a_started_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise signal cancellation through the live Application lifecycle.
+
+    The separate subprocess test verifies operating-system signal delivery.
+    """
+    command_started = ThreadEvent()
+    finished_events: list[CommandFinished] = []
+
+    @contextmanager
+    def receive_one_signal(
+        *_signals: signal.Signals,
+    ) -> Generator[AsyncIterator[signal.Signals], None, None]:
+        """Yield SIGTERM after the command begins in the application.
+
+        Args:
+            _signals: Signal choices requested by the CLI signal boundary.
+
+        Yields:
+            An async receiver that emits one deterministic termination.
+        """
+
+        async def signals() -> AsyncIterator[signal.Signals]:
+            """Wait for command startup before emitting SIGTERM.
+
+            The thread event coordinates the async command with this receiver.
+            """
+            started = await anyio.to_thread.run_sync(
+                command_started.wait,
+                _PROCESS_READY_TIMEOUT_SECONDS,
+            )
+            if not started:
+                raise RuntimeError(_SIGNAL_TEST_START_TIMEOUT_ERROR)
+            yield signal.SIGTERM
+
+        yield signals()
+
+    monkeypatch.setattr(anyio, "open_signal_receiver", receive_one_signal)
+
+    def make_application(provider: ServiceProvider) -> Application:
+        """Build the real command Application and observe completion.
+
+        Args:
+            provider: Console services registered before composition.
+
+        Returns:
+            An Application whose event dispatcher records command status.
+        """
+        application = (
+            Application.builder().with_service_provider(provider).build()
+        )
+        application.container.make(EventDispatcher).listen(
+            CommandFinished,
+            finished_events.append,
+        )
+        return application
+
+    console = Console(application_factory=make_application)
+
+    @console.command("wait")
+    async def wait() -> None:
+        """Stay active until the receiver delivers termination.
+
+        The command uses the actual application lifecycle.
+        """
+        command_started.set()
+        await anyio.sleep_forever()
+
+    result = console.invoke(["wait"])
+
+    assert result.exit_code == _SIGTERM_EXIT_CODE
+    assert len(finished_events) == 1
+    assert finished_events[0].exit_code == _SIGTERM_EXIT_CODE
+
+
+@pytest.mark.parametrize(
+    ("received_signal", "expected_exit_code"),
+    [
+        (signal.SIGINT, _INTERRUPT_EXIT_CODE),
+        (signal.SIGTERM, _SIGTERM_EXIT_CODE),
+    ],
+)
+@pytest.mark.skipif(sys.platform == "win32", reason="AnyIO signals need POSIX")
+def test_cli_signal_cancels_command_and_shuts_down_application(
+    received_signal: signal.Signals,
+    expected_exit_code: int,
+    tmp_path: Path,
+) -> None:
+    """Cancel a live CLI command and finish its application lifecycle.
+
+    The subprocess exercises operating-system signal delivery and cleanup.
+    """
+    environment = os.environ.copy()
+    source_path = Path(__file__).parents[3] / "src"
+    environment["PYTHONPATH"] = str(source_path)
+    # The executable, script, and command arguments are fixed by this test.
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", _SIGTERM_SMOKE_SCRIPT, "wait"],
+        cwd=tmp_path,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdout is not None
+
+    try:
+        readable, _, _ = select.select(
+            [process.stdout],
+            [],
+            [],
+            _PROCESS_READY_TIMEOUT_SECONDS,
+        )
+        assert readable, "CLI command did not signal readiness."
+        assert process.stdout.readline().strip() == "READY"
+        process.send_signal(received_signal)
+        stdout, stderr = process.communicate(
+            timeout=_PROCESS_SHUTDOWN_TIMEOUT_SECONDS,
+        )
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate(timeout=_PROCESS_SHUTDOWN_TIMEOUT_SECONDS)
+
+    assert process.returncode == expected_exit_code, stderr
+    assert f"FINISHED {expected_exit_code}" in stdout

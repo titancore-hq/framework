@@ -6,6 +6,7 @@ composition, dependency resolution, startup, and shutdown.
 
 from __future__ import annotations
 
+import signal
 import sys
 from contextlib import AsyncExitStack
 from contextvars import ContextVar
@@ -26,7 +27,7 @@ from inspect import (
 )
 from math import isfinite
 from pathlib import Path
-from threading import RLock
+from threading import RLock, current_thread, main_thread
 from traceback import format_exception
 from types import ModuleType
 from typing import (
@@ -90,6 +91,7 @@ _NESTED_SYNC_RUNTIME_ERROR = (
     "Synchronous nested execution requires a Console command handler."
 )
 _INTERRUPTED_EXIT_CODE = 130
+_SIGNAL_EXIT_OFFSET = 128
 _DEFAULT_ISOLATION_TTL = 3600.0
 _DEFAULT_ISOLATION_EXIT_CODE = 0
 _MAX_PROCESS_EXIT_CODE = 255
@@ -137,6 +139,16 @@ class _CommandIsolation:
     key: Callable[[Mapping[str, object]], str] | None
 
 
+@dataclass(slots=True)
+class _CommandSignalState:
+    """Retain the process signal status for one CLI invocation.
+
+    Programmatic execution does not install process signal handlers.
+    """
+
+    exit_code: int | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class _CommandExecution:
     """Carry execution policy through one Console dispatch.
@@ -150,6 +162,29 @@ class _CommandExecution:
     isolation: _CommandIsolation | None
     isolated: bool
     isolation_exit_code: int
+    signal_state: _CommandSignalState | None = None
+
+
+def _command_exception_status(
+    error: BaseException,
+    signal_state: _CommandSignalState | None,
+) -> tuple[int | None, str | None]:
+    """Map one command exception to its completion event fields.
+
+    Args:
+        error: Exception raised while executing the command.
+        signal_state: Process signal state for a CLI invocation, if present.
+
+    Returns:
+        A signal status for signal cancellation, otherwise exception metadata.
+    """
+    if (
+        signal_state is not None
+        and signal_state.exit_code is not None
+        and isinstance(error, anyio.get_cancelled_exc_class())
+    ):
+        return signal_state.exit_code, None
+    return None, type(error).__name__
 
 
 @dataclass(frozen=True, slots=True)
@@ -727,8 +762,9 @@ class Console:
                     ),
                 )
                 _validate_isolation_request(isolated, isolation_exit_code)
+            signal_state = _CommandSignalState()
             exit_code = anyio.run(
-                self._execute,
+                self._execute_cli_command,
                 handler,
                 command_values,
                 _CommandExecution(
@@ -738,6 +774,7 @@ class Console:
                     isolation=isolation,
                     isolated=isolated,
                     isolation_exit_code=isolation_exit_code,
+                    signal_state=signal_state,
                 ),
             )
         except ConsoleExitError as exit_request:
@@ -748,6 +785,69 @@ class Console:
         else:
             if exit_code != 0:
                 self._backend.exit(exit_code)
+
+    async def _execute_cli_command(
+        self,
+        handler: CommandHandler | type[ConsoleCommand],
+        values: dict[str, object],
+        execution: _CommandExecution,
+    ) -> int:
+        """Run a process command with cooperative POSIX signal handling.
+
+        Args:
+            handler: Function, callable object, or injectable command class.
+            values: Parsed CLI values passed by parameter name.
+            execution: Application, output, isolation, and signal policy.
+
+        Returns:
+            The command status or the standard status for a received signal.
+        """
+        signal_state = execution.signal_state
+        if (
+            signal_state is None
+            or sys.platform == "win32"
+            or current_thread() is not main_thread()
+        ):
+            return await self._execute(handler, values, execution)
+
+        receiver_ready = anyio.Event()
+        signal_scope = anyio.CancelScope()
+        result = 0
+        command_error: BaseException | None = None
+
+        async def receive_process_signal() -> None:
+            """Cancel the command after registering process signal handlers.
+
+            The receiver runs only around the synchronous CLI entry point.
+            """
+            with anyio.open_signal_receiver(
+                signal.SIGINT,
+                signal.SIGTERM,
+            ) as received_signals:
+                receiver_ready.set()
+                async for received_signal in received_signals:
+                    signal_state.exit_code = (
+                        _SIGNAL_EXIT_OFFSET + received_signal.value
+                    )
+                    signal_scope.cancel()
+                    return
+
+        async with anyio.create_task_group() as task_group:
+            task_group.start_soon(receive_process_signal)
+            await receiver_ready.wait()
+            try:
+                with signal_scope:
+                    result = await self._execute(handler, values, execution)
+            except BaseException as error:
+                command_error = error
+            finally:
+                task_group.cancel_scope.cancel()
+
+        if command_error is not None:
+            raise command_error
+        if signal_state.exit_code is not None:
+            return signal_state.exit_code
+        return result
 
     def _failure_message(
         self,
@@ -882,8 +982,10 @@ class Console:
                 )
                 raise
             except BaseException as error:
-                exit_code = None
-                exception_type = type(error).__name__
+                exit_code, exception_type = _command_exception_status(
+                    error,
+                    execution.signal_state,
+                )
                 raise
             finally:
                 with anyio.CancelScope(shield=True):

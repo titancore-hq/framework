@@ -132,10 +132,12 @@ _HTTP_UNPROCESSABLE_STATUS = 422
 _CONSOLE_SIGNAL_READY_TIMEOUT_SECONDS = 10
 _CONSOLE_SIGNAL_SHUTDOWN_TIMEOUT_SECONDS = 10
 _CONSOLE_SIGNAL_EXIT_CODE = 143
+_CONSOLE_SIGNAL_TRAP_EXIT_CODE = 0
 _CONSOLE_SIGNAL_SMOKE_SCRIPT = '''
 """Exercise signal handling through an isolated installed package."""
 
 from pathlib import Path
+import signal
 
 import anyio
 from titanspan.console import CommandFinished, Console
@@ -197,6 +199,30 @@ async def wait_for_signal() -> None:
     """
     print("READY", flush=True)
     await anyio.sleep_forever()
+
+
+@console.command("trap")
+async def wait_for_trapped_signal(console: Console) -> None:
+    """Finish normally after the parent sends a trapped SIGTERM.
+
+    Args:
+        console: Application-owned command host used to register the trap.
+    """
+    trapped = anyio.Event()
+
+    def record_signal(received_signal: signal.Signals) -> None:
+        """Record the signal and release the command.
+
+        Args:
+            received_signal: Signal delivered by the process receiver.
+        """
+        print(f"TRAPPED {received_signal.name}", flush=True)
+        trapped.set()
+
+    console.trap(signal.SIGTERM, record_signal)
+    print("READY", flush=True)
+    await trapped.wait()
+    print("DONE", flush=True)
 
 
 console.run()
@@ -333,6 +359,8 @@ class SmokeResult(TypedDict):
             worked from the standard package installation.
         console_signal_verified: Whether an installed-wheel command handled
             SIGTERM and completed application shutdown.
+        console_signal_trap_verified: Whether an installed-wheel command
+            trapped SIGTERM and completed normally.
     """
 
     health: object
@@ -356,6 +384,7 @@ class SmokeResult(TypedDict):
     database_verified: bool
     number_utilities_verified: bool
     console_signal_verified: bool
+    console_signal_trap_verified: bool
 
 
 class _ComponentFakeResults(TypedDict):
@@ -523,6 +552,11 @@ async def run_smoke() -> SmokeResult:
             base_path,
             abandon_on_cancel=False,
         )
+        console_signal_trap_verified = await anyio.to_thread.run_sync(
+            _verify_installed_console_signal_trap,
+            base_path,
+            abandon_on_cancel=False,
+        )
 
     result: SmokeResult = {
         "health": primary_http["health"].body,
@@ -558,6 +592,7 @@ async def run_smoke() -> SmokeResult:
         "database_verified": database_verified,
         "number_utilities_verified": number_utilities_verified,
         "console_signal_verified": console_signal_verified,
+        "console_signal_trap_verified": console_signal_trap_verified,
     }
     require_smoke_success(result)
     return result
@@ -754,14 +789,63 @@ def _verify_installed_console_signal(base_path: Path) -> bool:
     """
     application_root = base_path / "console-signal"
     application_root.mkdir()
+    _run_installed_console_signal_command(
+        application_root,
+        "wait",
+        _CONSOLE_SIGNAL_EXIT_CODE,
+        (f"FINISHED {_CONSOLE_SIGNAL_EXIT_CODE}",),
+    )
+    return True
+
+
+def _verify_installed_console_signal_trap(base_path: Path) -> bool:
+    """Verify trapped SIGTERM completes normally through the installed wheel.
+
+    Args:
+        base_path: Temporary application root isolated from repository code.
+
+    Returns:
+        Whether the trapped command completed with status zero.
+
+    Raises:
+        RuntimeError: If callback delivery or normal command completion fails.
+    """
+    application_root = base_path / "console-signal"
+    _run_installed_console_signal_command(
+        application_root,
+        "trap",
+        _CONSOLE_SIGNAL_TRAP_EXIT_CODE,
+        ("TRAPPED SIGTERM", "DONE", "FINISHED 0"),
+    )
+    return True
+
+
+def _run_installed_console_signal_command(
+    application_root: Path,
+    command_name: str,
+    expected_exit_code: int,
+    expected_output_markers: tuple[str, ...],
+) -> None:
+    """Send SIGTERM and validate one installed Console command lifecycle.
+
+    Args:
+        application_root: Isolated working directory for the child process.
+        command_name: Registered Console command executed by the wheel.
+        expected_exit_code: Process and Foundation shutdown status.
+        expected_output_markers: Required callback or completion messages.
+
+    Raises:
+        RuntimeError: If the process, callback, or shutdown result differs.
+    """
     marker = application_root / "console-signal-shutdown.txt"
+    marker.unlink(missing_ok=True)
     process = Popen(  # noqa: S603
         [
             sys.executable,
             "-I",
             "-c",
             _CONSOLE_SIGNAL_SMOKE_SCRIPT,
-            "wait",
+            command_name,
         ],
         cwd=application_root,
         stdout=PIPE,
@@ -793,16 +877,16 @@ def _verify_installed_console_signal(base_path: Path) -> bool:
             )
 
     if (
-        process.returncode != _CONSOLE_SIGNAL_EXIT_CODE
+        process.returncode != expected_exit_code
         or not marker.is_file()
-        or marker.read_text(encoding="utf-8") != str(_CONSOLE_SIGNAL_EXIT_CODE)
-        or f"FINISHED {_CONSOLE_SIGNAL_EXIT_CODE}" not in stdout
+        or marker.read_text(encoding="utf-8") != str(expected_exit_code)
+        or any(mark not in stdout for mark in expected_output_markers)
     ):
         message = (
-            "Installed Console did not record SIGTERM status and shutdown."
+            f"Installed Console command {command_name!r} did not complete "
+            "with the expected signal and shutdown result."
         )
         raise RuntimeError(message)
-    return True
 
 
 async def _verify_installed_database(base_path: Path) -> bool:
@@ -2284,6 +2368,7 @@ def require_smoke_success(result: SmokeResult) -> None:
         "installed Database integration": result["database_verified"],
         "Number utilities": result["number_utilities_verified"],
         "installed Console signal shutdown": result["console_signal_verified"],
+        "installed Console signal trap": result["console_signal_trap_verified"],
         "typed JSON validation": result["json_validation_safe"],
         "response cookie handling": result["response_cookie_verified"],
     }

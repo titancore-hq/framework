@@ -226,3 +226,5 @@ Signal traps are process-owned and cannot be registered through
 - Canonical factory: `tests/integration/console/test_console_lifecycle.py`.
 - Artifact generation: `tests/unit/console/test_generators.py` and real
   Console/Application/ASGI coverage in `tests/integration/console/`.
+- Installed wheel: `scripts/ci/runtime_smoke.py` verifies trapped and
+  untrapped SIGTERM through isolated Console processes.

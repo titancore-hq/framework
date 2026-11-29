@@ -1467,6 +1467,112 @@ async def test_async_execution_owns_standalone_lifecycle_and_exit_status() -> (
 
 
 @pytest.mark.anyio
+async def test_integer_command_results_set_process_status() -> None:
+    """Use integer handler results as process status codes.
+
+    The CLI parser, Python invocation, and finished event must agree.
+    """
+    events: list[CommandFinished] = []
+
+    def make_application(provider: ServiceProvider) -> Application:
+        """Build one app and retain its command lifecycle events.
+
+        Args:
+            provider: Console provider registered before composition.
+
+        Returns:
+            Application whose event dispatcher observes the handlers.
+        """
+        application = (
+            Application.builder().with_service_provider(provider).build()
+        )
+        application.container.make(EventDispatcher).listen(
+            CommandFinished,
+            events.append,
+        )
+        return application
+
+    console = Console(application_factory=make_application)
+
+    @console.command("integer-cli")
+    def integer_cli() -> int:
+        """Return one non-zero CLI status.
+
+        The parser must expose the returned process status.
+        """
+        return _PROGRAMMATIC_EXIT_CODE
+
+    @console.command("integer-python")
+    async def integer_python() -> int:
+        """Return one distinct async invocation status.
+
+        The Python API must return the handler's process status.
+        """
+        return _INTERRUPT_EXIT_CODE
+
+    cli_result = await anyio.to_thread.run_sync(
+        ConsoleTester(console).invoke,
+        ["integer-cli"],
+    )
+    programmatic_status = await console.execute_async("integer-python")
+
+    assert cli_result.exit_code == _PROGRAMMATIC_EXIT_CODE
+    assert programmatic_status == _INTERRUPT_EXIT_CODE
+    assert events == [
+        CommandFinished("integer-cli", _PROGRAMMATIC_EXIT_CODE),
+        CommandFinished("integer-python", _INTERRUPT_EXIT_CODE),
+    ]
+
+
+@pytest.mark.anyio
+async def test_integer_handler_result_rejects_out_of_range_status() -> None:
+    """Turn an invalid integer command status into a safe failure.
+
+    The lifecycle event records the rejected result without leaking it.
+    """
+    events: list[CommandFinished] = []
+
+    def make_application(provider: ServiceProvider) -> Application:
+        """Build an app that observes one command completion.
+
+        Args:
+            provider: Console provider registered before composition.
+
+        Returns:
+            Application whose event dispatcher records command completion.
+        """
+        application = (
+            Application.builder().with_service_provider(provider).build()
+        )
+        application.container.make(EventDispatcher).listen(
+            CommandFinished,
+            events.append,
+        )
+        return application
+
+    console = Console(application_factory=make_application)
+
+    @console.command("invalid-status")
+    def invalid_status() -> int:
+        """Return a status beyond the supported process range.
+
+        Console must report invalid return values as command failures.
+        """
+        return 256
+
+    status = await console.execute_async("invalid-status")
+
+    assert status == 1
+    assert events == [
+        CommandFinished(
+            "invalid-status",
+            1,
+            "CommandInvocationError",
+        )
+    ]
+
+
+@pytest.mark.anyio
 async def test_async_execution_rejects_unknown_and_missing_values() -> None:
     """Reject invalid programmatic input before application startup.
 

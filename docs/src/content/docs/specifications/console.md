@@ -27,7 +27,7 @@ application composition and resource cleanup.
 | Canonical application factory selection | Implemented | `test_default_factory_uses_conventional_application_bootstrap` |
 | Conventional application commands | Implemented | `routes/console.py` handlers exposed through trusted `titanspan.commands` entry points |
 | Terminal text, tables, confirmations, text/secret/single-choice/multiple-choice/suggested prompts, and progress | Implemented | Real parser and Foundation integration in `test_commands_support_interactive_text_secret_and_choice_prompts`; Prompt Toolkit input and completion tests, checkbox selection, Rich adapter, and silent delegation tests in `tests/unit/console/test_console.py` and `tests/integration/console/test_console_lifecycle.py` |
-| Process status and error reporting | Implemented | Exit-code, failure, and cleanup tests |
+| Process status and error reporting | Implemented | `ConsoleExitError` and validated integer handler results; `test_integer_command_results_set_process_status` and `test_integer_handler_result_rejects_out_of_range_status` |
 | Keyboard interrupt handling | Implemented at the CLI boundary | `test_keyboard_interrupt_reports_shell_status_and_cleans_application`; Click returns status 130 |
 | Async programmatic execution | Implemented | Active app reuse, standalone lifecycle, input checks, and cancellation tests |
 | Nested command execution | Implemented | `test_sync_command_executes_nested_command_in_the_same_application` and `test_async_nested_command_reuses_the_application` |

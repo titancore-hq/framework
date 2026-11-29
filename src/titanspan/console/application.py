@@ -92,7 +92,7 @@ _NESTED_SYNC_RUNTIME_ERROR = (
 _INTERRUPTED_EXIT_CODE = 130
 _DEFAULT_ISOLATION_TTL = 3600.0
 _DEFAULT_ISOLATION_EXIT_CODE = 0
-_MAX_ISOLATION_EXIT_CODE = 255
+_MAX_PROCESS_EXIT_CODE = 255
 _MAX_ISOLATION_KEY_LENGTH = 1024
 _ISOLATED_PARAMETER_NAME = "_titanspan_isolated"
 _ISOLATION_EXIT_CODE_PARAMETER_NAME = "_titanspan_isolation_exit_code"
@@ -109,6 +109,9 @@ _INVALID_ISOLATION_EXIT_CODE_ERROR = (
 _ISOLATION_DISABLED_ERROR = "This command is not registered as isolatable."
 _ISOLATION_OPTION_ERROR = (
     "An isolation exit code requires isolated command execution."
+)
+_INVALID_COMMAND_EXIT_CODE_ERROR = (
+    "Command handler exit codes must be integers from 0 through 255."
 )
 _MAX_EXCEPTION_DETAILS = 8192
 _APPLICATION_BOOTSTRAP_ERROR = "The application bootstrap could not be loaded."
@@ -604,7 +607,7 @@ class Console:
         if isolated and registration.isolation is None:
             raise CommandInvocationError(_ISOLATION_DISABLED_ERROR)
         try:
-            await self._execute(
+            return await self._execute(
                 registration.handler,
                 command_values,
                 _CommandExecution(
@@ -626,7 +629,6 @@ class Console:
                     self._failure_message(command_path, error),
                 )
             return 1
-        return 0
 
     def execute_sync(
         self,
@@ -725,7 +727,7 @@ class Console:
                     ),
                 )
                 _validate_isolation_request(isolated, isolation_exit_code)
-            anyio.run(
+            exit_code = anyio.run(
                 self._execute,
                 handler,
                 command_values,
@@ -743,6 +745,9 @@ class Console:
         except Exception as error:
             self._output.write_error(self._failure_message(command_path, error))
             self._backend.exit(1)
+        else:
+            if exit_code != 0:
+                self._backend.exit(exit_code)
 
     def _failure_message(
         self,
@@ -771,7 +776,7 @@ class Console:
         handler: CommandHandler | type[ConsoleCommand],
         values: dict[str, object],
         execution: _CommandExecution,
-    ) -> None:
+    ) -> int:
         """Run one command with context-local Console output selection.
 
         Args:
@@ -787,7 +792,7 @@ class Console:
             else None
         )
         try:
-            await self._execute_command(
+            return await self._execute_command(
                 handler,
                 values,
                 execution,
@@ -802,7 +807,7 @@ class Console:
         handler: CommandHandler | type[ConsoleCommand],
         values: dict[str, object],
         execution: _CommandExecution,
-    ) -> None:
+    ) -> int:
         """Resolve injected values and execute through Foundation lifecycle.
 
         Args:
@@ -811,12 +816,12 @@ class Console:
             execution: Application, output, and isolation policy for this call.
         """
         if not execution.with_application:
-            await self._execute_without_application(handler, values)
-            return
+            result = await self._execute_without_application(handler, values)
+            return _command_exit_code(result)
 
         application, owns_application = self._application_for_execution()
 
-        async def operation() -> object:
+        async def operation() -> int:
             """Resolve a command class and invoke its handler.
 
             Foundation owns application context and resource cleanup.
@@ -841,7 +846,7 @@ class Console:
                             )
                         )
                     if execution.isolation is not None and execution.isolated:
-                        return await self._invoke_isolated(
+                        result = await self._invoke_isolated(
                             application,
                             handler,
                             values,
@@ -849,11 +854,15 @@ class Console:
                             execution.isolation,
                             execution.isolation_exit_code,
                         )
-                    return await self._invoke_handler(
-                        application,
-                        handler,
-                        values,
-                    )
+                    else:
+                        result = await self._invoke_handler(
+                            application,
+                            handler,
+                            values,
+                        )
+                    result_status = _command_exit_code(result)
+                    exit_code = result_status
+                    return result_status
             except ConsoleExitError as error:
                 exit_code = error.code
                 raise
@@ -887,9 +896,8 @@ class Console:
                     )
 
         if owns_application:
-            await application.run(operation)
-        else:
-            await operation()
+            return await application.run(operation)
+        return await operation()
 
     async def _dispatch_console_starting(
         self,
@@ -1042,7 +1050,7 @@ class Console:
         self,
         handler: CommandHandler | type[ConsoleCommand],
         values: dict[str, object],
-    ) -> None:
+    ) -> object:
         """Run a synchronous or async bootstrap handler without DI.
 
         Args:
@@ -1066,7 +1074,8 @@ class Console:
                 abandon_on_cancel=False,
             )
         if isawaitable(result):
-            await result
+            return await result
+        return result
 
     @staticmethod
     def _validate_programmatic_values(
@@ -1462,9 +1471,28 @@ def _validate_isolation_exit_code(exit_code: int) -> None:
         CommandInvocationError: If the status is outside the process range.
     """
     if type(exit_code) is not int or not 0 <= exit_code <= (
-        _MAX_ISOLATION_EXIT_CODE
+        _MAX_PROCESS_EXIT_CODE
     ):
         raise CommandInvocationError(_INVALID_ISOLATION_EXIT_CODE_ERROR)
+
+
+def _command_exit_code(result: object) -> int:
+    """Translate a command's integer result into a process status.
+
+    Args:
+        result: Value returned by a command handler.
+
+    Returns:
+        The validated integer status, or zero for other return values.
+
+    Raises:
+        CommandInvocationError: If an integer is outside the process range.
+    """
+    if type(result) is not int:
+        return 0
+    if not 0 <= result <= _MAX_PROCESS_EXIT_CODE:
+        raise CommandInvocationError(_INVALID_COMMAND_EXIT_CODE_ERROR)
+    return result
 
 
 def _validate_isolation_request(isolated: bool, exit_code: int) -> None:

@@ -294,12 +294,13 @@ terminal echo. Silent command execution suppresses ordinary output but keeps
 prompts active. Suggestion callbacks receive the text before the cursor and
 should stay fast because the prompt reevaluates them while the user types.
 
-`ConsoleExitError` selects a process status from 0 through 255. Other command
-exceptions are reported and return status 1. Foundation shuts down the
-application before the CLI returns its status. The default terminal message
-shows the command and exception class. Set `Console(show_exception_details=True)`
-to print bounded chained exception details and a traceback. Those details may
-contain secrets.
+`ConsoleExitError` or an exact integer handler result selects a process status
+from 0 through 255. Other handler results indicate success. Invalid integer
+statuses and other command exceptions are reported and return status 1.
+Foundation shuts down the application before the CLI returns its status. The
+default terminal message shows the command and exception class. Set
+`Console(show_exception_details=True)` to print bounded chained exception
+details and a traceback. Those details may contain secrets.
 
 ## Test commands
 

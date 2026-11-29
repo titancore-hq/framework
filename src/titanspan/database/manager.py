@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import sqlite3
 import threading
 from collections.abc import Awaitable, Callable
 from contextlib import (
@@ -25,7 +26,7 @@ from typing import TYPE_CHECKING, Literal, NoReturn, Protocol, cast
 import anyio
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import CursorResult, Result
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -50,6 +51,7 @@ from titanspan.database.exceptions import (
     DatabaseTransactionError,
     DatabaseTransactionOwnershipError,
 )
+from titanspan.support.helpers import retry, retry_async
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -90,6 +92,15 @@ type _TransactionFinalization = tuple[
     tuple[_CommitCallback, ...],
     TransactionOutcome,
 ]
+
+_DEFAULT_TRANSACTION_ATTEMPTS = 3
+_MAX_TRANSACTION_ATTEMPTS = 10
+_TRANSACTION_RETRY_DELAY_MS = 10
+_RETRYABLE_SQL_STATES = frozenset({"40001", "40P01"})
+_RETRYABLE_DRIVER_CODES = frozenset({1205, 1213})
+_RETRYABLE_SQLITE_CODES = frozenset(
+    {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED},
+)
 
 
 @dataclass(slots=True)
@@ -675,6 +686,124 @@ class DatabaseManager:
         except BaseException as error:
             receipt.record_error(error)
             raise
+
+    def run_transaction[T](
+        self,
+        operation: Callable[[], T],
+        *,
+        attempts: int = _DEFAULT_TRANSACTION_ATTEMPTS,
+        name: str | None = None,
+    ) -> T:
+        """Run a complete synchronous transaction with bounded retries.
+
+        The operation is replayed only after a recognized transient driver
+        failure and a confirmed root rollback or savepoint rollback.
+
+        Args:
+            operation: Database work safe to repeat after rollback.
+            attempts: Maximum total executions, between one and ten.
+            name: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+
+        Raises:
+            ValueError: If attempts is outside the supported bound.
+            Exception: If the operation fails without a safe retry condition.
+        """
+        _validate_transaction_attempts(attempts)
+        retryable = False
+
+        def execute_attempt(_: int) -> T:
+            """Execute one isolated attempt and remember rollback evidence.
+
+            Returns:
+                The operation result after its transaction commits.
+            """
+            nonlocal retryable
+            retryable = False
+            receipt: TransactionReceipt | None = None
+            try:
+                with self.transaction(name) as receipt:
+                    return operation()
+            except Exception as error:
+                retryable = (
+                    receipt is not None
+                    and receipt.outcome
+                    in {
+                        TransactionOutcome.ROLLED_BACK,
+                        TransactionOutcome.SAVEPOINT_ROLLED_BACK,
+                    }
+                    and _is_retryable_transaction_error(error)
+                )
+                raise
+
+        return retry(
+            attempts,
+            execute_attempt,
+            sleep_milliseconds=_TRANSACTION_RETRY_DELAY_MS,
+            when=lambda error: retryable
+            and _is_retryable_transaction_error(error),
+        )
+
+    async def run_transaction_async[T](
+        self,
+        operation: Callable[[], Awaitable[T]],
+        *,
+        attempts: int = _DEFAULT_TRANSACTION_ATTEMPTS,
+        name: str | None = None,
+    ) -> T:
+        """Run an asynchronous transaction with bounded safe retries.
+
+        Each retry receives a fresh transaction or savepoint. Cancellation
+        propagates without another attempt.
+
+        Args:
+            operation: Async database work safe to repeat after rollback.
+            attempts: Maximum total executions, between one and ten.
+            name: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+
+        Raises:
+            ValueError: If attempts is outside the supported bound.
+            Exception: If the operation fails without a safe retry condition.
+        """
+        _validate_transaction_attempts(attempts)
+        retryable = False
+
+        async def execute_attempt(_: int) -> T:
+            """Await one transaction attempt and retain rollback evidence.
+
+            Returns:
+                The operation result after its transaction commits.
+            """
+            nonlocal retryable
+            retryable = False
+            receipt: TransactionReceipt | None = None
+            try:
+                async with self.transaction_async(name) as receipt:
+                    return await operation()
+            except Exception as error:
+                retryable = (
+                    receipt is not None
+                    and receipt.outcome
+                    in {
+                        TransactionOutcome.ROLLED_BACK,
+                        TransactionOutcome.SAVEPOINT_ROLLED_BACK,
+                    }
+                    and _is_retryable_transaction_error(error)
+                )
+                raise
+
+        return await retry_async(
+            attempts,
+            execute_attempt,
+            sleep_milliseconds=_TRANSACTION_RETRY_DELAY_MS,
+            when=lambda error: retryable
+            and _is_retryable_transaction_error(error),
+        )
 
     @contextmanager
     def _root_sync_scope(
@@ -2099,6 +2228,93 @@ def _combine_failures(
     if previous is None:
         return current
     return BaseExceptionGroup(message, [previous, current])
+
+
+def _validate_transaction_attempts(attempts: int) -> None:
+    """Require an explicit, small retry bound before opening a transaction.
+
+    Args:
+        attempts: Maximum total transaction executions.
+
+    Raises:
+        ValueError: If the value is not an integer from one through ten.
+    """
+    if type(attempts) is not int or not 1 <= attempts <= (
+        _MAX_TRANSACTION_ATTEMPTS
+    ):
+        message = (
+            "Transaction attempts must be an integer between 1 and "
+            f"{_MAX_TRANSACTION_ATTEMPTS}."
+        )
+        raise ValueError(message)
+
+
+def _is_retryable_transaction_error(error: Exception) -> bool:
+    """Recognize narrowly supported transient database driver failures.
+
+    Args:
+        error: Error raised after the transaction layer reports rollback.
+
+    Returns:
+        Whether its wrapped DBAPI error has a known transient code.
+    """
+    current: BaseException | None = error
+    visited: set[int] = set()
+    while current is not None and id(current) not in visited:
+        visited.add(id(current))
+        if isinstance(
+            current,
+            (
+                DatabaseCommitOutcomeUnknownError,
+                DatabaseTransactionCallbackError,
+            ),
+        ):
+            return False
+        if isinstance(current, BaseExceptionGroup):
+            return False
+        if isinstance(current, DBAPIError):
+            return _is_retryable_driver_error(current)
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _is_retryable_driver_error(error: DBAPIError) -> bool:
+    """Check public SQLSTATE and common driver codes without broad retries.
+
+    Args:
+        error: SQLAlchemy wrapper around one DBAPI exception.
+
+    Returns:
+        Whether the driver identifies a transaction conflict or lock wait.
+    """
+    if error.connection_invalidated:
+        return False
+    original = error.orig
+    if original is None:
+        return False
+    sql_state = getattr(original, "sqlstate", None) or getattr(
+        original,
+        "pgcode",
+        None,
+    )
+    if isinstance(sql_state, str) and sql_state in _RETRYABLE_SQL_STATES:
+        return True
+    if isinstance(original, sqlite3.Error):
+        sqlite_code = getattr(original, "sqlite_errorcode", None)
+        return (
+            isinstance(sqlite_code, int)
+            and sqlite_code & 0xFF in _RETRYABLE_SQLITE_CODES
+        )
+    driver_code = getattr(original, "errno", None)
+    if isinstance(driver_code, int) and driver_code in _RETRYABLE_DRIVER_CODES:
+        return True
+    arguments = original.args
+    if not arguments:
+        return False
+    return (
+        isinstance(arguments[0], int)
+        and arguments[0] in _RETRYABLE_DRIVER_CODES
+    )
 
 
 def _detach_result(result: Result[object]) -> DatabaseResult:

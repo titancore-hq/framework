@@ -110,6 +110,60 @@ class DB(Facade[DatabaseService]):
         return cls.resolve_service().transaction_async(name)
 
     @classmethod
+    def run_transaction[T](
+        cls,
+        operation: Callable[[], T],
+        *,
+        attempts: int = 3,
+        connection: str | None = None,
+    ) -> T:
+        """Run sync database work with bounded retries after rollback.
+
+        The callback can execute more than once. Keep its effects inside the
+        transaction or register external work with ``DB.after_commit``.
+
+        Args:
+            operation: Database work safe to replay after rollback.
+            attempts: Maximum total executions, between one and ten.
+            connection: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+        """
+        return cls.resolve_service().run_transaction(
+            operation,
+            attempts=attempts,
+            name=connection,
+        )
+
+    @classmethod
+    async def run_transaction_async[T](
+        cls,
+        operation: Callable[[], Awaitable[T]],
+        *,
+        attempts: int = 3,
+        connection: str | None = None,
+    ) -> T:
+        """Run async database work with bounded retries after rollback.
+
+        The callback can execute more than once. Keep its effects inside the
+        transaction or register external work with ``DB.after_commit_async``.
+
+        Args:
+            operation: Async database work safe to replay after rollback.
+            attempts: Maximum total executions, between one and ten.
+            connection: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+        """
+        return await cls.resolve_service().run_transaction_async(
+            operation,
+            attempts=attempts,
+            name=connection,
+        )
+
+    @classmethod
     def after_commit(
         cls,
         callback: Callable[[], None],

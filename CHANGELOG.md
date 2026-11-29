@@ -5,6 +5,8 @@ public release.
 
 ## Unreleased
 
+- Retry complete synchronous or asynchronous transactions with bounded
+  attempts after recognized transient failures and confirmed rollback.
 - Create and attach many-to-many related models atomically in sync and async
   flows, including validated values for direct, mapped, and polymorphic pivots.
 - Query mapped many-to-many relations by pivot values and order in sync and

@@ -117,15 +117,27 @@ owning transaction or savepoint. `await DB.after_commit_async()` registers an
 awaited callback on the current task's transaction and preserves registration
 order with synchronous commit callbacks.
 
+Use `DB.run_transaction()` or `await DB.run_transaction_async()` when an
+operation may be replayed after a confirmed rollback. The default permits
+three total attempts; callers may choose a bound from one through ten.
+Titanspan retries recognized serialization failures, deadlocks, and SQLite
+busy or locked errors. It does not retry invalidated connections, uncertain
+commits, constraint failures, or callback failures. Nested calls use
+savepoints.
+
+The callback may execute more than once. Keep its effects transactional and
+register external work with `DB.after_commit()` or
+`DB.after_commit_async()`. Rollback callbacks run for each failed attempt.
+
 Transaction scopes expose a receipt with a confirmed outcome. If an
 after-commit callback fails, the receipt reports that the database already
 committed. If commit acknowledgement fails, Titanspan reports an unknown
 outcome and invalidates the physical connection; applications must decide
 whether a retry is safe.
 
-Retry policies, distributed transactions, and exactly-once side-effect
-delivery are not provided. A callback registered for commit must not be used
-to hide work that needs atomicity with an external service.
+Distributed transactions and exactly-once side-effect delivery are not
+provided. A callback registered for commit must not be used to hide work that
+needs atomicity with an external service.
 
 ## Query Builder
 

@@ -168,6 +168,44 @@ class DatabaseService(Protocol):
         """
         ...
 
+    def run_transaction[T](
+        self,
+        operation: Callable[[], T],
+        *,
+        attempts: int = 3,
+        name: str | None = None,
+    ) -> T:
+        """Run synchronous database work with bounded transaction retries.
+
+        Args:
+            operation: Database work safe to repeat after a confirmed rollback.
+            attempts: Maximum total executions, between one and ten.
+            name: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+        """
+        ...
+
+    async def run_transaction_async[T](
+        self,
+        operation: Callable[[], Awaitable[T]],
+        *,
+        attempts: int = 3,
+        name: str | None = None,
+    ) -> T:
+        """Run asynchronous database work with bounded safe retries.
+
+        Args:
+            operation: Async database work safe to repeat after rollback.
+            attempts: Maximum total executions, between one and ten.
+            name: Connection whose transaction owns each attempt.
+
+        Returns:
+            The operation result from the first committed attempt.
+        """
+        ...
+
     def after_commit(
         self,
         callback: Callable[[], None],

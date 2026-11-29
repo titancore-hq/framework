@@ -4,17 +4,14 @@ LangGraph owns memory records and the connection pool.
 """
 
 from collections.abc import AsyncIterator
-from typing import TYPE_CHECKING
 
 from langgraph.store.postgres.aio import AsyncPostgresStore
+from langgraph.store.postgres.base import PostgresIndexConfig
 from pydantic import PostgresDsn
 
 from titanspan.container import Provider, Scope, provide
 from titanspan.database.connection import postgres_dsn
 from titanspan.facades import Memory
-
-if TYPE_CHECKING:
-    from langgraph.store.postgres.base import PostgresIndexConfig
 
 
 class MemoryProvider(Provider):
@@ -27,7 +24,7 @@ class MemoryProvider(Provider):
         self,
         memory_url: PostgresDsn | str,
         *,
-        index: "PostgresIndexConfig | None" = None,
+        index: PostgresIndexConfig | None = None,
     ) -> None:
         """Record the validated PostgreSQL URL for memory.
 

@@ -17,6 +17,8 @@ from titanspan.database.vector.store import l2_distance
 if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
 
+type _MutationResult = CursorResult[Any]
+
 _OPERATORS = {
     "=": ColumnOperators.__eq__,
     "!=": ColumnOperators.__ne__,
@@ -288,7 +290,7 @@ class Query[ModelT: DeclarativeBase]:
         result = await (await current_session()).execute(
             update(self.model).where(self._selected_keys()).values(attributes),
         )
-        return cast("CursorResult[Any]", result).rowcount
+        return cast("_MutationResult", result).rowcount
 
     async def delete(self) -> int:
         """Delete selected rows in the current transaction.
@@ -299,4 +301,4 @@ class Query[ModelT: DeclarativeBase]:
         result = await (await current_session()).execute(
             delete(self.model).where(self._selected_keys()),
         )
-        return cast("CursorResult[Any]", result).rowcount
+        return cast("_MutationResult", result).rowcount

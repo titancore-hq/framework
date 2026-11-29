@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 import titanspan
-from titanspan import Application, __version__
 
 pytestmark = pytest.mark.unit
 
@@ -19,8 +18,8 @@ def test_package_version_comes_from_distribution_metadata() -> None:
 
     The framework does not hard-code its version in the runtime package.
     """
-    assert __version__ == version("titanspan")
-    assert isinstance(Application, type)
+    assert titanspan.__version__ == version("titanspan")
+    assert isinstance(titanspan.Application, type)
 
 
 def test_package_root_contains_only_public_exports() -> None:

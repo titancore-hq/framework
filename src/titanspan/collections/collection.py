@@ -15,6 +15,8 @@ from more_itertools import unique_everseen
 if TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
 
+type _ComparableItems = list[SupportsRichComparison]
+
 
 class Collection[T]:
     """Represent an eager sequence with typed transformation methods.
@@ -94,7 +96,7 @@ class Collection[T]:
         """
         if key is None:
             # The native sort rejects values that have no ordering.
-            comparable = cast("list[SupportsRichComparison]", self._items)
+            comparable = cast("_ComparableItems", self._items)
             items = cast("list[T]", sorted(comparable))
         else:
             items = sorted(self._items, key=key)

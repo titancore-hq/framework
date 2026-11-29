@@ -57,6 +57,7 @@ _EXPECTED_SYNC_COLLECTION_RECYCLED_PARENT_COUNT = 3
 _EXPECTED_SYNC_COLLECTION_RECYCLED_PIVOT_COUNT = 6
 _EXPECTED_MORPH_FACTORY_RELATION_COUNT = 2
 _EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT = 3
+_EXPECTED_MORPH_FACTORY_GRANDCHILDREN_PER_PARENT = 2
 _EXPECTED_MORPH_FACTORY_PARENTS_PER_APPLICATION = 1
 _SYNC_BATCH_COUNT = 2
 _ROLLBACK_MESSAGE = "factory rollback"
@@ -142,6 +143,23 @@ class FactoryTag(Model):
     name: Mapped[str] = mapped_column(String(120), unique=True)
 
 
+class FactoryMorphGrandchild(Model):
+    """Represent a nested row persisted through a morph factory relation.
+
+    The explicit descriptor on its parent owns the association keys.
+    """
+
+    table = "factory_morph_grandchildren"
+    fillable = ("owner_type", "owner_id", "body")
+    factory_attributes: ClassVar[Mapping[str, object]] = {
+        "body": "Generated nested morph child",
+    }
+
+    owner_type: Mapped[str] = mapped_column(String(80))
+    owner_id: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(String(120))
+
+
 class FactoryMorphChild(Model):
     """Represent a child stored through an explicit morph relation.
 
@@ -157,6 +175,12 @@ class FactoryMorphChild(Model):
     owner_type: Mapped[str] = mapped_column(String(80))
     owner_id: Mapped[int] = mapped_column(Integer)
     body: Mapped[str] = mapped_column(String(120))
+    nested_children = morph_many(
+        FactoryMorphGrandchild,
+        type_column="owner_type",
+        foreign_key="owner_id",
+        owner_key="id",
+    )
 
 
 class FactoryParent(Model):
@@ -265,7 +289,10 @@ def application(tmp_path: Path) -> Application:
                         "database": "database/factories.sqlite",
                     },
                 },
-                "morph_map": {"factory_parent": FactoryParent},
+                "morph_map": {
+                    "factory_morph_child": FactoryMorphChild,
+                    "factory_parent": FactoryParent,
+                },
             },
         },
         service_providers=(DatabaseServiceProvider(),),
@@ -971,6 +998,12 @@ async def _create_factory_morph_schema() -> None:
         table.integer("owner_id")
         table.string("body", length=120)
         table.timestamps()
+    async with Schema.create("factory_morph_grandchildren") as table:
+        table.id()
+        table.string("owner_type", length=80)
+        table.integer("owner_id")
+        table.string("body", length=120)
+        table.timestamps()
 
 
 async def test_factory_persists_morph_relationships_synchronously(
@@ -984,31 +1017,65 @@ async def test_factory_persists_morph_relationships_synchronously(
     async with application:
         await _create_factory_morph_schema()
         callbacks: list[bool] = []
+        nested_callbacks: list[bool] = []
         child_factory = FactoryMorphChild.factory().after_creating(
             lambda child: callbacks.append(child.exists),
         )
+        nested_factory = (
+            FactoryMorphChild.factory()
+            .relationship(
+                "nested_children",
+                FactoryMorphGrandchild.factory().after_creating(
+                    lambda child: nested_callbacks.append(child.exists),
+                ),
+            )
+            .after_creating(
+                lambda child: callbacks.append(child.exists),
+            )
+        )
         factory = (
             FactoryParent.factory()
-            .relationship("morph_children", child_factory, count=2)
-            .relationship("morph_child", child_factory.state({"body": "only"}))
+            .relationship("morph_children", nested_factory, count=2)
+            .relationship(
+                "morph_child",
+                child_factory.state({"body": "only"}),
+            )
         )
         made = factory.make()
         made_children = cast("list[FactoryMorphChild]", made.morph_children)
         assert not made.exists
         assert len(made_children) == _EXPECTED_MORPH_FACTORY_RELATION_COUNT
         assert not any(child.exists for child in made_children)
+        made_nested = cast(
+            "list[FactoryMorphGrandchild]",
+            made_children[0].nested_children,
+        )
+        assert len(made_nested) == 1
+        assert not made_nested[0].exists
         assert await DB.table("factory_morph_children").count_async() == 0
 
         parent = await anyio.to_thread.run_sync(factory.create)
         children = cast("list[FactoryMorphChild]", parent.morph_children)
         child = cast("FactoryMorphChild", parent.morph_child)
+        nested = [
+            cast("list[FactoryMorphGrandchild]", item.nested_children)
+            for item in children
+        ]
         assert parent.exists
         assert all(item.exists for item in [*children, child])
+        assert all(len(items) == 1 and items[0].exists for items in nested)
         assert all(
             item.owner_id == parent.id and item.owner_type == "factory_parent"
             for item in [*children, child]
         )
+        assert all(
+            nested_item.owner_id == owner.id
+            and nested_item.owner_type == "factory_morph_child"
+            for owner, items in zip(children, nested, strict=True)
+            for nested_item in items
+        )
         assert callbacks == [True, True, True]
+        assert nested_callbacks == [True, True]
         invalid_factory = FactoryParent.factory().relationship(
             "morph_child",
             FactoryMorphChild.factory().state({"body": None}),
@@ -1021,6 +1088,11 @@ async def test_factory_persists_morph_relationships_synchronously(
         assert await DB.table("factory_morph_children").count_async() == (
             _EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT
         )
+        assert await DB.table("factory_morph_grandchildren").count_async() == (
+            _EXPECTED_MORPH_FACTORY_GRANDCHILDREN_PER_PARENT
+        )
+        assert callbacks == [True, True, True]
+        assert nested_callbacks == [True, True]
 
 
 async def test_factory_persists_morph_relationships_asynchronously(
@@ -1034,24 +1106,52 @@ async def test_factory_persists_morph_relationships_asynchronously(
     async with application:
         await _create_factory_morph_schema()
         callbacks: list[bool] = []
+        nested_callbacks: list[bool] = []
         child_factory = FactoryMorphChild.factory().after_creating(
             lambda child: callbacks.append(child.exists),
         )
+        nested_factory = (
+            FactoryMorphChild.factory()
+            .relationship(
+                "nested_children",
+                FactoryMorphGrandchild.factory().after_creating(
+                    lambda child: nested_callbacks.append(child.exists),
+                ),
+            )
+            .after_creating(
+                lambda child: callbacks.append(child.exists),
+            )
+        )
         factory = (
             FactoryParent.factory()
-            .relationship("morph_children", child_factory, count=2)
-            .relationship("morph_child", child_factory.state({"body": "only"}))
+            .relationship("morph_children", nested_factory, count=2)
+            .relationship(
+                "morph_child",
+                child_factory.state({"body": "only"}),
+            )
         )
         parent = await factory.create_async()
         children = cast("list[FactoryMorphChild]", parent.morph_children)
         child = cast("FactoryMorphChild", parent.morph_child)
+        nested = [
+            cast("list[FactoryMorphGrandchild]", item.nested_children)
+            for item in children
+        ]
         assert parent.exists
         assert all(item.exists for item in [*children, child])
+        assert all(len(items) == 1 and items[0].exists for items in nested)
         assert all(
             item.owner_id == parent.id and item.owner_type == "factory_parent"
             for item in [*children, child]
         )
+        assert all(
+            nested_item.owner_id == owner.id
+            and nested_item.owner_type == "factory_morph_child"
+            for owner, items in zip(children, nested, strict=True)
+            for nested_item in items
+        )
         assert callbacks == [True, True, True]
+        assert nested_callbacks == [True, True]
         invalid_factory = FactoryParent.factory().relationship(
             "morph_child",
             FactoryMorphChild.factory().state({"body": None}),
@@ -1064,6 +1164,11 @@ async def test_factory_persists_morph_relationships_asynchronously(
         assert await DB.table("factory_morph_children").count_async() == (
             _EXPECTED_MORPH_FACTORY_CHILDREN_PER_PARENT
         )
+        assert await DB.table("factory_morph_grandchildren").count_async() == (
+            _EXPECTED_MORPH_FACTORY_GRANDCHILDREN_PER_PARENT
+        )
+        assert callbacks == [True, True, True]
+        assert nested_callbacks == [True, True]
 
 
 def test_morph_factory_rejects_incompatible_shapes() -> None:

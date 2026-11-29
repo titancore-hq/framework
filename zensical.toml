@@ -33,7 +33,7 @@ nav = [
     "components/authentication.md", "components/hashing.md",
     "components/events.md", "components/logging.md", "components/queue.md",
     "components/collections.md", "components/concurrency.md",
-    "components/support.md",
+    "components/support.md", "components/pipeline.md",
   ] },
   { AI = [
     "ai/overview.md", "ai/memory.md", "ai/workflows.md", "ai/tools.md",

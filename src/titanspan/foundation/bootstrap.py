@@ -6,6 +6,7 @@ Optional infrastructure stays inactive until its settings select it.
 from dishka.provider import BaseProvider
 from structlog.stdlib import BoundLogger
 
+from titanspan.agents import AgentProvider
 from titanspan.cache.service_provider import CacheProvider
 from titanspan.cache.stores_provider import CacheStoresProvider
 from titanspan.config.application import ApplicationSettings
@@ -36,6 +37,7 @@ def bootstrap(
     config = settings if settings is not None else ApplicationSettings()
     redis_url = str(config.cache.url) if config.cache.url is not None else None
     native: list[BaseProvider] = [
+        AgentProvider(),
         CacheStoresProvider(redis_url, config.cache.memory_size),
         HttpClientProvider(),
     ]

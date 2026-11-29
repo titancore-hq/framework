@@ -22,6 +22,10 @@ export const documentationSidebar = [
     ],
   },
   {
+    label: "AI",
+    items: ["ai/agents", "ai/agents/configuration", "ai/agents/tools"],
+  },
+  {
     label: "Contributors",
     items: [{ autogenerate: { directory: "development" } }],
   },

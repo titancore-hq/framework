@@ -3,6 +3,7 @@
 Applications select these integrations when registering providers.
 """
 
+from titanspan.facades.agent import Agent
 from titanspan.facades.app import App
 from titanspan.facades.auth import Auth
 from titanspan.facades.cache import Cache
@@ -17,6 +18,7 @@ from titanspan.facades.storage import Storage
 
 __all__ = [
     "DB",
+    "Agent",
     "App",
     "Auth",
     "Cache",

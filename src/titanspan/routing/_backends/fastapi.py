@@ -501,11 +501,15 @@ async def _invoke_route(execution: _RouteExecution) -> object:
     )
     definition = configuration.definition
     if definition.response_model_type is not None:
+        if isinstance(result, StarletteResponse):
+            return adapt_middleware_response(result)
         return result
-    return _normalize_response(
-        result,
-        execution.factory,
-        status=definition.response_status,
+    return adapt_middleware_response(
+        _normalize_response(
+            result,
+            execution.factory,
+            status=definition.response_status,
+        ),
     )
 
 

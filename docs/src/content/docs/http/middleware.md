@@ -34,6 +34,10 @@ class RequestIdMiddleware:
         return result
 ```
 
+Middleware may return `MiddlewareResponse` to support Titanspan, FastAPI, and
+Starlette response values. Titanspan preserves backend transmission without
+buffering and closes Starlette async-generator streams during cancellation.
+
 `ApplicationBuilder.with_http_middleware()` appends application middleware in
 outer-to-inner order. `prepend_http_middleware()` inserts classes before the
 application stack while preserving their order; the built-in security header

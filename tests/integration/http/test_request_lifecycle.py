@@ -14,6 +14,7 @@ from fastapi import Body, Depends, Form
 from fastapi import Request as FastAPIRequest
 from fastapi.testclient import TestClient
 from starlette.requests import ClientDisconnect
+from starlette.responses import StreamingResponse as StarletteStreamingResponse
 from starlette.types import Message, Scope
 
 from titanspan.contracts.http import (
@@ -339,7 +340,14 @@ async def test_disconnect_finalizes_stream_before_request_scope_closes() -> (
 
 @pytest.mark.anyio
 @pytest.mark.concurrency
-async def test_cancelled_stream_finalizes_before_request_scope_closes() -> None:
+@pytest.mark.parametrize(
+    "use_starlette_response",
+    [False, True],
+    ids=["native-response", "starlette-response"],
+)
+async def test_cancelled_stream_finalizes_before_request_scope_closes(
+    use_starlette_response: bool,
+) -> None:
     """Finalize a cancelled stream before the request scope exits.
 
     Cancellation during ASGI transmission must not abandon response-owned
@@ -371,6 +379,11 @@ async def test_cancelled_stream_finalizes_before_request_scope_closes() -> None:
                     "active" if active_request() is request else "different"
                 )
 
+        if use_starlette_response:
+            return StarletteStreamingResponse(
+                chunks(),
+                media_type="text/plain",
+            )
         return response().stream(chunks(), content_type="text/plain")
 
     application.router.get("/stream-cancel", endpoint)

@@ -5,9 +5,16 @@ This boundary preserves response streaming and backend-owned serialization.
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Self
 
-from starlette.responses import Response as StarletteResponse
+from anyio import CancelScope
+from starlette.responses import (
+    Response as StarletteResponse,
+)
+from starlette.responses import (
+    StreamingResponse as StarletteStreamingResponse,
+)
 
 from titanspan.contracts.http import CookieOptions, HttpResponse
 from titanspan.contracts.http.cookies import DEFAULT_COOKIE_OPTIONS
@@ -15,17 +22,18 @@ from titanspan.http._headers import validate_header
 from titanspan.http.response import validate_cookie
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from starlette.datastructures import MutableHeaders
+    from starlette.types import Receive, Scope, Send
 
 _INVALID_MIDDLEWARE_RESPONSE_ERROR = (
     "Middleware responses must be native, FastAPI, or Starlette responses."
 )
 
 
-class NativeHttpResponseAdapter:
+class NativeHttpResponseAdapter(StarletteResponse):
     """Expose an ASGI response through native middleware methods.
 
-    The original response retains status, headers, and stream ownership.
+    The wrapper delegates response transmission and retains stream ownership.
     """
 
     def __init__(self, response: StarletteResponse) -> None:
@@ -35,6 +43,7 @@ class NativeHttpResponseAdapter:
             response: FastAPI or Starlette response.
         """
         self._response = response
+        super().__init__(content=b"", status_code=response.status_code)
 
     @property
     def status_code(self) -> int:
@@ -45,12 +54,21 @@ class NativeHttpResponseAdapter:
         """
         return self._response.status_code
 
+    @status_code.setter
+    def status_code(self, value: int) -> None:
+        """Keep Starlette's response status synchronized with its delegate.
+
+        Args:
+            value: Status assigned by Starlette response initialization.
+        """
+        self._response.status_code = value
+
     @property
-    def headers(self) -> Mapping[str, str]:
-        """Expose headers for native middleware inspection.
+    def headers(self) -> MutableHeaders:
+        """Expose the backend headers modified by native middleware.
 
         Returns:
-            Current response fields without reading its body stream.
+            The wrapped response's current fields without reading its body.
         """
         return self._response.headers
 
@@ -134,12 +152,36 @@ class NativeHttpResponseAdapter:
         return self
 
     def asgi_response(self) -> StarletteResponse:
-        """Return the original response without buffering.
+        """Return a Starlette response that delegates to the backend value.
 
         Returns:
-            The same response object, retaining its stream and backend state.
+            This adapter, which retains the wrapped response and stream.
         """
-        return self._response
+        return self
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Delegate transmission and finalize streaming generators.
+
+        Args:
+            scope: ASGI connection scope supplied by the server.
+            receive: ASGI receiver used by the wrapped response.
+            send: ASGI sender used by the wrapped response.
+
+        Cancellation is shielded while a Starlette stream closes its source.
+        """
+        try:
+            await self._response(scope, receive, send)
+        finally:
+            if isinstance(self._response, StarletteStreamingResponse):
+                iterator = self._response.body_iterator
+                if isinstance(iterator, AsyncGenerator):
+                    with CancelScope(shield=True):
+                        await iterator.aclose()
 
     _response: StarletteResponse
 

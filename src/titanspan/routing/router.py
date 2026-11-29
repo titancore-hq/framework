@@ -1531,6 +1531,7 @@ class Router:
             RouteMetadata(
                 name_prefix=group.name_prefix,
                 middleware=group.middleware,
+                controller_middleware=_controller_middleware(action),
                 constraints=constraints,
                 defaults=defaults,
                 domain=group.domain_name,
@@ -1539,7 +1540,6 @@ class Router:
             ensure_mutable=self._ensure_mutable,
             validate_name=self._routes.validate_name,
         )
-        definition.middleware(_controller_middleware(action))
         self._routes.add(definition)
         return definition
 

@@ -6,6 +6,7 @@ The cases cover matching, middleware, facade identity, and response streams.
 from collections.abc import AsyncIterator
 from http import HTTPStatus
 from threading import get_ident
+from typing import ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,7 @@ from titanspan.contracts.container import ServiceRegistry
 from titanspan.contracts.http import (
     HttpRequest,
     HttpResponse,
+    MiddlewareDeclaration,
     RequestHandler,
     ResponseFactory,
 )
@@ -28,6 +30,7 @@ from titanspan.routing import EndpointResponseError
 pytestmark = pytest.mark.integration
 
 _TRACE: list[str] = []
+_MIDDLEWARE_ORDER: list[str] = []
 _ROUTE_MIDDLEWARE_NAMES: list[str] = []
 _EXPECTED_PATH = "/documents/create"
 _MIDDLEWARE_THREAD_IDS: list[int] = []
@@ -153,6 +156,74 @@ class TraceMiddleware:
         response = await next_handler(request)
         _TRACE.append("after")
         return response
+
+
+class _OrderMiddleware:
+    """Trace global and parameterized middleware around route dispatch.
+
+    One implementation identifies all four composition levels in the test.
+    """
+
+    async def handle(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+    ) -> HttpResponse:
+        """Trace the application-wide middleware boundary.
+
+        Args:
+            request: Active request contract.
+            next_handler: Remaining route middleware and endpoint.
+
+        Returns:
+            Response returned by the downstream request chain.
+        """
+        _MIDDLEWARE_ORDER.append("global:before")
+        response = await next_handler(request)
+        _MIDDLEWARE_ORDER.append("global:after")
+        return response
+
+    async def handle_with_parameters(
+        self,
+        request: HttpRequest,
+        next_handler: RequestHandler,
+        parameters: tuple[str, ...],
+    ) -> HttpResponse:
+        """Trace a named group, route, or controller declaration.
+
+        Args:
+            request: Active request contract.
+            next_handler: Remaining middleware and endpoint execution.
+            parameters: Single trace label from the declaration.
+
+        Returns:
+            Response returned by the downstream request chain.
+        """
+        label = parameters[0]
+        _MIDDLEWARE_ORDER.append(f"{label}:before")
+        response = await next_handler(request)
+        _MIDDLEWARE_ORDER.append(f"{label}:after")
+        return response
+
+
+class _MiddlewareOrderController:
+    """Expose one endpoint with class-level middleware for integration tests.
+
+    The Router resolves these declarations during actual request dispatch.
+    """
+
+    route_middleware: ClassVar[tuple[MiddlewareDeclaration, ...]] = (
+        MiddlewareDeclaration(_OrderMiddleware, ("controller",)),
+    )
+
+    async def show(self) -> dict[str, str]:
+        """Record the endpoint between middleware entry and exit.
+
+        Returns:
+            A small successful response body.
+        """
+        _MIDDLEWARE_ORDER.append("endpoint")
+        return {"status": "ok"}
 
 
 class ThreadMarkerMiddleware:
@@ -877,6 +948,43 @@ def test_global_and_route_middleware_wrap_endpoint_in_order() -> None:
 
     assert response.status_code == HTTPStatus.OK
     assert _TRACE == ["before", "before", "endpoint", "after", "after"]
+
+
+def test_global_group_route_and_controller_middleware_order() -> None:
+    """Compose all native middleware levels around one controller action.
+
+    The production ASGI dispatch path must preserve its outer-to-inner order.
+    """
+    _MIDDLEWARE_ORDER.clear()
+    application = Application(
+        http_middleware=(_OrderMiddleware,),
+    )
+    with (
+        application.router.prefix("/ordered")
+        .middleware(MiddlewareDeclaration(_OrderMiddleware, ("group",)))
+        .group()
+    ):
+        application.router.get(
+            "/dispatch",
+            (_MiddlewareOrderController, "show"),
+        ).middleware(MiddlewareDeclaration(_OrderMiddleware, ("route",)))
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/ordered/dispatch")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json() == {"status": "ok"}
+    assert _MIDDLEWARE_ORDER == [
+        "global:before",
+        "group:before",
+        "route:before",
+        "controller:before",
+        "endpoint",
+        "controller:after",
+        "route:after",
+        "group:after",
+        "global:after",
+    ]
 
 
 def test_sync_endpoint_uses_worker_thread_and_native_dependency_injection() -> (

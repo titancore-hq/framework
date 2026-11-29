@@ -86,8 +86,8 @@ Database component; Routing does not provide an ORM or model lookup service.
 
 Middleware uses the existing HTTP middleware contract. Register aliases with
 `alias_middleware` and reusable ordered groups with `middleware_group`.
-Groups, route declarations, and a controller's `route_middleware` class
-attribute contribute middleware in order. `without_middleware` removes
+Middleware runs from outer to inner as global, group, route, then controller
+declarations. `without_middleware` removes
 selected aliases or classes for a route. Current-route helpers are available
 while route middleware and the action execute. Use
 `MiddlewareDeclaration(alias_or_class, parameters)` for immutable string

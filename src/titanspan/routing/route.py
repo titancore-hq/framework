@@ -61,6 +61,7 @@ class RouteMetadata:
 
     name_prefix: str = ""
     middleware: tuple[MiddlewareItem, ...] = ()
+    controller_middleware: tuple[MiddlewareItem, ...] = ()
     constraints: Mapping[str, str] = field(
         default_factory=lambda: dict[str, str]()
     )
@@ -138,6 +139,7 @@ class RouteDefinition:
         self._name_prefix = metadata.name_prefix
         self._route_name: str | None = None
         self._middleware = list(metadata.middleware)
+        self._controller_middleware = metadata.controller_middleware
         self._excluded_middleware: list[str | type[HttpMiddleware]] = []
         self._constraints = dict(metadata.constraints)
         self._defaults = dict(metadata.defaults)
@@ -205,12 +207,16 @@ class RouteDefinition:
 
     @property
     def middleware_types(self) -> tuple[MiddlewareItem, ...]:
-        """Return route middleware declarations in execution order.
+        """Return group, route, and controller declarations in order.
 
         Returns:
-            The inherited and route-local middleware declarations.
+            Unique middleware declarations in their execution order.
         """
-        return tuple(self._middleware)
+        return tuple(
+            dict.fromkeys(
+                (*self._middleware, *self._controller_middleware),
+            ),
+        )
 
     @property
     def excluded_middleware(self) -> tuple[str | type[HttpMiddleware], ...]:

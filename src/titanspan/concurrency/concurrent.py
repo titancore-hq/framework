@@ -4,8 +4,11 @@ Structured cancellation remains native to AnyIO.
 """
 
 from collections.abc import Awaitable, Callable
+from typing import TypeVar
 
 from anyio import create_task_group
+
+T = TypeVar("T")
 
 
 class Concurrent:
@@ -15,7 +18,7 @@ class Concurrent:
     """
 
     @staticmethod
-    async def run[T](*operations: Callable[[], Awaitable[T]]) -> list[T]:
+    async def run(*operations: Callable[[], Awaitable[T]]) -> list[T]:
         """Run operations and return their results in order.
 
         Failure cancels siblings and propagates through the task group.

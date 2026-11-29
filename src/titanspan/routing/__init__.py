@@ -19,7 +19,11 @@ from titanspan.routing.exceptions import (
     UnsupportedRouteCacheError,
 )
 from titanspan.routing.resource_registrar import ResourceRegistrar
-from titanspan.routing.route import RouteDefinition, RouteMetadata
+from titanspan.routing.route import (
+    ControllerMiddleware,
+    RouteDefinition,
+    RouteMetadata,
+)
 from titanspan.routing.route_cache import RouteCache, RouteCacheEntry
 from titanspan.routing.route_collection import RouteCollection, RouteFilter
 from titanspan.routing.route_group import RouteGroupBuilder
@@ -28,6 +32,7 @@ from titanspan.routing.service_provider import RoutingServiceProvider
 from titanspan.routing.url_generator import UrlGenerator
 
 __all__ = [
+    "ControllerMiddleware",
     "DuplicateRouteError",
     "EndpointResponseError",
     "InvalidRouteError",

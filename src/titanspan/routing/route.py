@@ -53,6 +53,18 @@ _MAX_CONSTRAINT_LENGTH = 256
 
 
 @dataclass(frozen=True, slots=True)
+class ControllerMiddleware:
+    """Declare middleware for selected controller methods.
+
+    ``only`` includes named actions and ``except_`` excludes named actions.
+    """
+
+    middleware: MiddlewareItem
+    only: tuple[str, ...] = ()
+    except_: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class RouteMetadata:
     """Collect non-callable metadata shared by a route declaration.
 

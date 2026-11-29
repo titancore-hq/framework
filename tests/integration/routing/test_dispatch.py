@@ -25,7 +25,11 @@ from titanspan.contracts.http import (
 from titanspan.facades import Route
 from titanspan.foundation import Application
 from titanspan.http import Request
-from titanspan.routing import EndpointResponseError
+from titanspan.routing import (
+    ControllerMiddleware,
+    EndpointResponseError,
+    InvalidRouteError,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -224,6 +228,56 @@ class _MiddlewareOrderController:
         """
         _MIDDLEWARE_ORDER.append("endpoint")
         return {"status": "ok"}
+
+
+class _FilteredMiddlewareOrderController:
+    """Limit controller middleware with method inclusion and exclusion.
+
+    The integration test observes both policies through real ASGI requests.
+    """
+
+    route_middleware: ClassVar[tuple[ControllerMiddleware, ...]] = (
+        ControllerMiddleware(
+            MiddlewareDeclaration(_OrderMiddleware, ("selected",)),
+            only=("show",),
+        ),
+        ControllerMiddleware(
+            MiddlewareDeclaration(_OrderMiddleware, ("excluded",)),
+            except_=("show",),
+        ),
+    )
+
+    async def show(self) -> dict[str, str]:
+        """Return from the method selected by the inclusion policy.
+
+        Returns:
+            A response body identifying the selected method.
+        """
+        _MIDDLEWARE_ORDER.append("show")
+        return {"action": "show"}
+
+    async def index(self) -> dict[str, str]:
+        """Return from the method left by the exclusion policy.
+
+        Returns:
+            A response body identifying the remaining method.
+        """
+        _MIDDLEWARE_ORDER.append("index")
+        return {"action": "index"}
+
+
+class _InvalidFilterController:
+    """Declare an invalid method name for registration validation.
+
+    Route setup must reject invalid filter values before serving requests.
+    """
+
+    route_middleware: ClassVar[tuple[ControllerMiddleware, ...]] = (
+        ControllerMiddleware(
+            MiddlewareDeclaration(_OrderMiddleware, ("invalid",)),
+            only=("not a method",),
+        ),
+    )
 
 
 class ThreadMarkerMiddleware:
@@ -985,6 +1039,56 @@ def test_global_group_route_and_controller_middleware_order() -> None:
         "group:after",
         "global:after",
     ]
+
+
+def test_controller_middleware_only_and_except_filter_actions() -> None:
+    """Apply class middleware only to its selected controller methods.
+
+    The actual router must honor both inclusion and exclusion declarations.
+    """
+    _MIDDLEWARE_ORDER.clear()
+    application = Application()
+    application.router.get(
+        "/filtered/show",
+        (_FilteredMiddlewareOrderController, "show"),
+    )
+    application.router.get(
+        "/filtered/index",
+        (_FilteredMiddlewareOrderController, "index"),
+    )
+
+    with TestClient(application.asgi) as client:
+        show = client.get("/filtered/show")
+        assert _MIDDLEWARE_ORDER == [
+            "selected:before",
+            "show",
+            "selected:after",
+        ]
+        _MIDDLEWARE_ORDER.clear()
+        index = client.get("/filtered/index")
+
+    assert show.status_code == HTTPStatus.OK
+    assert show.json() == {"action": "show"}
+    assert index.status_code == HTTPStatus.OK
+    assert index.json() == {"action": "index"}
+    assert _MIDDLEWARE_ORDER == [
+        "excluded:before",
+        "index",
+        "excluded:after",
+    ]
+
+
+def test_controller_middleware_rejects_invalid_method_filters() -> None:
+    """Reject malformed controller action filters at route registration.
+
+    Invalid Python method names must fail before an application starts.
+    """
+    application = Application()
+
+    with pytest.raises(InvalidRouteError, match="invalid declaration"):
+        application.router.get(
+            "/invalid-filter", (_InvalidFilterController, "show")
+        )
 
 
 def test_sync_endpoint_uses_worker_thread_and_native_dependency_injection() -> (

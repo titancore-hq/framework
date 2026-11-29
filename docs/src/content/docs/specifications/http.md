@@ -38,6 +38,7 @@ Filesystem, Concurrency, or Telemetry components.
 | Built-in `web` and `api` groups on each Router | `Router` and `RouteDiscovery` | `tests/unit/routing/test_groups_and_resources.py`; `test_conventional_route_files_register_web_then_api` |
 | Application-wide route middleware configuration callback | `ApplicationBuilder.configure_route_middleware` | `test_conventional_route_files_register_web_then_api` uses a real application Router |
 | Route middleware priority ordering and insertion | `Router` | `test_route_middleware_priority_controls_real_dispatch_order`; `test_global_group_route_and_controller_middleware_order`; `tests/unit/routing/test_groups_and_resources.py` |
+| Controller middleware action filters | `ControllerMiddleware` | `test_controller_middleware_only_and_except_filter_actions` |
 | Ordered group customization and insertion around direct members | `Router` | `test_middleware_group_customization_controls_real_dispatch`; `tests/unit/routing/test_groups_and_resources.py` |
 | CORS, trusted hosts, and HTTPS redirects | Native ASGI middleware | `tests/integration/http/test_middleware.py` |
 | Sync/async pooled outgoing requests | `HttpClient`, `Http` | Loopback client integration tests |

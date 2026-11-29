@@ -88,8 +88,9 @@ Middleware uses the existing HTTP middleware contract. Register aliases with
 `alias_middleware` and reusable ordered groups with `middleware_group`.
 Middleware runs from outer to inner as global, group, route, then controller
 declarations. `without_middleware` removes
-selected aliases or classes for a route. Current-route helpers are available
-while route middleware and the action execute. Use
+selected aliases or classes for a route. `ControllerMiddleware` can limit a
+controller declaration with `only` or `except_` method names. Current-route
+helpers are available while route middleware and the action execute. Use
 `MiddlewareDeclaration(alias_or_class, parameters)` for immutable string
 parameters. Exact duplicate declarations run once; the same target with
 different parameters runs once per distinct declaration. Exclusions by alias

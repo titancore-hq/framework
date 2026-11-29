@@ -26,7 +26,11 @@ from titanspan.routing.resource_registrar import (
     ResourceOptions,
     ResourceRegistrar,
 )
-from titanspan.routing.route import RouteDefinition, RouteMetadata
+from titanspan.routing.route import (
+    ControllerMiddleware,
+    RouteDefinition,
+    RouteMetadata,
+)
 from titanspan.routing.route_collection import RouteCollection, RouteFilter
 from titanspan.routing.route_group import RouteGroup, RouteGroupBuilder
 
@@ -1577,29 +1581,111 @@ def _controller_middleware(
         InvalidRouteError: If ``route_middleware`` has an invalid value.
     """
     controller: type[object] | None = None
+    method_name = "__call__"
     if isinstance(action, type):
         controller = action
     elif isinstance(action, tuple):
-        controller = cast("ControllerAction", action)[0]
+        controller, method_name = cast("ControllerAction", action)
     if controller is None:
         return ()
+
+    middleware_values: list[MiddlewareItem] = []
+    for value in _controller_middleware_declarations(controller):
+        middleware = _controller_middleware_for_method(value, method_name)
+        if middleware is not None:
+            middleware_values.append(middleware)
+    return tuple(middleware_values)
+
+
+def _controller_middleware_declarations(
+    controller: type[object],
+) -> tuple[object, ...]:
+    """Return declared controller middleware as one validated sequence.
+
+    Args:
+        controller: Controller class associated with a route action.
+
+    Returns:
+        Middleware declarations in their class-defined order.
+
+    Raises:
+        InvalidRouteError: If the controller attribute is not a declaration.
+    """
     declarations = getattr(controller, "route_middleware", ())
     values: tuple[object, ...]
-    if isinstance(declarations, (str, type, MiddlewareDeclaration)):
+    if isinstance(
+        declarations,
+        (str, type, MiddlewareDeclaration, ControllerMiddleware),
+    ):
         values = (declarations,)
     elif isinstance(declarations, Sequence):
         values = tuple(cast("Sequence[object]", declarations))
     else:
         raise InvalidRouteError(_INVALID_CONTROLLER_MIDDLEWARE_ERROR)
-    if any(
-        not isinstance(value, (str, type, MiddlewareDeclaration))
-        for value in values
+    return values
+
+
+def _controller_middleware_for_method(
+    value: object,
+    method_name: str,
+) -> MiddlewareItem | None:
+    """Validate and select one controller middleware declaration.
+
+    Args:
+        value: Raw class-level controller middleware declaration.
+        method_name: Controller method selected by the route action.
+
+    Returns:
+        The middleware selected for the method, or None when filtered out.
+
+    Raises:
+        InvalidRouteError: If the declaration or method filter is invalid.
+    """
+    if isinstance(value, ControllerMiddleware):
+        _validate_controller_middleware_methods(value)
+        declaration = value.middleware
+        selected = (
+            not value.only or method_name in value.only
+        ) and method_name not in value.except_
+    else:
+        declaration = value
+        selected = True
+    if not isinstance(
+        declaration,
+        (str, type, MiddlewareDeclaration),
     ):
         raise InvalidRouteError(_INVALID_CONTROLLER_MIDDLEWARE_ERROR)
-    return cast(
-        "tuple[MiddlewareItem, ...]",
-        values,
-    )
+    if not selected:
+        return None
+    return cast("MiddlewareItem", declaration)
+
+
+def _validate_controller_middleware_methods(
+    declaration: ControllerMiddleware,
+) -> None:
+    """Reject invalid action names in controller middleware filters.
+
+    Args:
+        declaration: Controller middleware and its selected actions.
+
+    Raises:
+        InvalidRouteError: If an action name is not a Python identifier.
+    """
+    methods = (*declaration.only, *declaration.except_)
+    if any(not _is_controller_action_name(name) for name in methods):
+        raise InvalidRouteError(_INVALID_CONTROLLER_MIDDLEWARE_ERROR)
+
+
+def _is_controller_action_name(value: object) -> bool:
+    """Check that one runtime value is a valid Python method identifier.
+
+    Args:
+        value: Untrusted action name stored in a controller declaration.
+
+    Returns:
+        Whether the value names a valid Python method.
+    """
+    return isinstance(value, str) and value.isidentifier()
 
 
 def _join_prefix(prefix: str, path: str) -> str:

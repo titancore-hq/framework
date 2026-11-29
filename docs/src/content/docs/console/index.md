@@ -336,9 +336,13 @@ snapshot. `route:clear` removes it. Event cache commands require a configured
 ## Handle process signals
 
 At the POSIX CLI process boundary, SIGINT and SIGTERM cancel active async
-commands, finish Foundation cleanup, and return statuses 130 and 143. The
-`CommandFinished` event records that status. Programmatic `execute_async()`
-does not install process signal handlers; its caller owns cancellation.
+commands, finish Foundation cleanup, and return statuses 130 and 143. SIGQUIT
+is supported where the platform provides it. A command can register sync or
+async callbacks for these signals with `console.trap()`. Trapped signals run
+the callback and let the command continue; untrapped signals cancel it.
+`CommandFinished` records the resulting status. Programmatic
+`execute_async()` does not install process signal handlers, so `console.trap()`
+is available only during CLI command execution.
 
 Synchronous command handlers run in a worker thread and finish before
 shutdown. A process signal cannot interrupt Python code already running in

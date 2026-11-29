@@ -64,6 +64,7 @@ _ISOLATION_BUSY_EXIT_CODE = 12
 _PROGRAMMATIC_EXIT_CODE = 17
 _NESTED_COMMAND_COUNT = 2
 _EXPECTED_CONSOLE_START_COUNT = 2
+_EXPECTED_TRAPPED_SIGNAL_COUNT = 2
 _TEMPORARY_COMMAND_FAILURE = "temporary failure"
 _EXPECTED_MIGRATION_ATTEMPTS = 2
 _PROCESS_READY_TIMEOUT_SECONDS = 10
@@ -102,6 +103,82 @@ async def wait() -> None:
 
 console.run()
 """
+_SIGNAL_TRAP_SMOKE_SCRIPT = '''
+import anyio
+import signal
+from titanspan.console import CommandFinished, Console
+from titanspan.contracts.events import EventDispatcher
+from titanspan.contracts.foundation import ServiceProvider
+from titanspan.foundation import Application
+
+finished: list[CommandFinished] = []
+
+def make_application(provider: ServiceProvider) -> Application:
+    """Build an Application for the signal-trap process test.
+
+    Args:
+        provider: Console provider registered for the command process.
+
+    Returns:
+        The unstarted application used by this command.
+    """
+    application = (
+        Application.builder().with_service_provider(provider).build()
+    )
+    dispatcher = application.container.make(EventDispatcher)
+    dispatcher.listen(CommandFinished, finished.append)
+
+    def report_shutdown() -> None:
+        """Expose the lifecycle result to the parent test.
+
+        The parent uses this message to verify deterministic shutdown.
+        """
+        status = finished[-1].exit_code if finished else None
+        print(f"FINISHED {status}", flush=True)
+
+    application.on_shutdown(report_shutdown)
+    return application
+
+
+console = Console(application_factory=make_application)
+
+
+@console.command("wait")
+async def wait(console: Console) -> None:
+    """Finish only after the parent signal reaches the registered trap.
+
+    Args:
+        console: Application-owned command host used to register the trap.
+    """
+    trapped = anyio.Event()
+
+    def record_signal(received_signal: signal.Signals) -> None:
+        """Record the signal and let the command finish normally.
+
+        Args:
+            received_signal: Signal delivered by the operating system.
+        """
+        print(f"TRAPPED {received_signal.name}", flush=True)
+        trapped.set()
+
+    async def record_termination(received_signal: signal.Signals) -> None:
+        """Handle termination asynchronously before normal command exit.
+
+        Args:
+            received_signal: Signal delivered by the operating system.
+        """
+        await anyio.sleep(0)
+        record_signal(received_signal)
+
+    console.trap((signal.SIGINT, signal.SIGTERM), record_signal)
+    console.trap(signal.SIGTERM, record_termination)
+    print("READY", flush=True)
+    await trapped.wait()
+    print("DONE", flush=True)
+
+
+console.run()
+'''
 
 
 class _CommandDependency:
@@ -1902,6 +1979,90 @@ def test_cli_signal_receiver_cancels_a_started_command(
     assert finished_events[0].exit_code == _SIGTERM_EXIT_CODE
 
 
+def test_cli_signal_traps_run_sync_and_async_callbacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run registered signal callbacks without cancelling the command.
+
+    The in-process receiver exercises trap registration and callback dispatch
+    under pytest coverage while Console uses its normal Application lifecycle.
+    """
+    traps_registered = ThreadEvent()
+    handled_signals: list[str] = []
+
+    @contextmanager
+    def receive_trapped_signals(
+        *_signals: signal.Signals,
+    ) -> Generator[AsyncIterator[signal.Signals], None, None]:
+        """Yield two signals after the command has registered both callbacks.
+
+        Args:
+            _signals: Signal choices requested by the CLI signal boundary.
+
+        Yields:
+            An async receiver that emits the two trapped signals.
+        """
+
+        async def signals() -> AsyncIterator[signal.Signals]:
+            """Wait for trap registration before emitting signals.
+
+            The parent receiver waits until both callbacks are available.
+            """
+            started = await anyio.to_thread.run_sync(
+                traps_registered.wait,
+                _PROCESS_READY_TIMEOUT_SECONDS,
+            )
+            if not started:
+                raise RuntimeError(_SIGNAL_TEST_START_TIMEOUT_ERROR)
+            yield signal.SIGTERM
+            yield signal.SIGINT
+
+        yield signals()
+
+    monkeypatch.setattr(anyio, "open_signal_receiver", receive_trapped_signals)
+    console = Console()
+
+    @console.command("wait")
+    async def wait(console: Console) -> None:
+        """Wait until both signal callbacks finish.
+
+        Args:
+            console: Application-owned Console service used for registration.
+        """
+        callbacks_finished = anyio.Event()
+
+        def handle_termination(received_signal: signal.Signals) -> None:
+            """Record SIGTERM without interrupting the active command.
+
+            Args:
+                received_signal: Signal delivered by the process receiver.
+            """
+            handled_signals.append(received_signal.name)
+            if len(handled_signals) == _EXPECTED_TRAPPED_SIGNAL_COUNT:
+                callbacks_finished.set()
+
+        async def handle_interrupt(received_signal: signal.Signals) -> None:
+            """Record SIGINT through the asynchronous callback path.
+
+            Args:
+                received_signal: Signal delivered by the process receiver.
+            """
+            await anyio.lowlevel.checkpoint()
+            handled_signals.append(received_signal.name)
+            if len(handled_signals) == _EXPECTED_TRAPPED_SIGNAL_COUNT:
+                callbacks_finished.set()
+
+        console.trap(signal.SIGTERM, handle_termination)
+        console.trap(signal.SIGINT, handle_interrupt)
+        traps_registered.set()
+        await callbacks_finished.wait()
+
+    result = console.invoke(["wait"])
+
+    assert result.exit_code == 0
+    assert handled_signals == ["SIGTERM", "SIGINT"]
+
+
 @pytest.mark.parametrize(
     ("received_signal", "expected_exit_code"),
     [
@@ -1953,3 +2114,116 @@ def test_cli_signal_cancels_command_and_shuts_down_application(
 
     assert process.returncode == expected_exit_code, stderr
     assert f"FINISHED {expected_exit_code}" in stdout
+
+
+@pytest.mark.parametrize(
+    ("received_signal", "expected_signal_name"),
+    [(signal.SIGINT, "SIGINT"), (signal.SIGTERM, "SIGTERM")],
+)
+@pytest.mark.skipif(sys.platform == "win32", reason="AnyIO signals need POSIX")
+def test_cli_signal_trap_runs_callback_and_finishes_normally(
+    received_signal: signal.Signals,
+    expected_signal_name: str,
+    tmp_path: Path,
+) -> None:
+    """Run a trapped signal callback without cancelling its command.
+
+    The child process exercises signal delivery, dependency injection, and
+    Application shutdown through the installed Console runtime.
+
+    Args:
+        received_signal: Signal delivered by the parent process.
+        expected_signal_name: Name recorded by the signal callback.
+        tmp_path: Isolated working directory for the child process.
+    """
+    environment = os.environ.copy()
+    source_path = Path(__file__).parents[3] / "src"
+    environment["PYTHONPATH"] = str(source_path)
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", _SIGNAL_TRAP_SMOKE_SCRIPT, "wait"],
+        cwd=tmp_path,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdout is not None
+
+    try:
+        readable, _, _ = select.select(
+            [process.stdout],
+            [],
+            [],
+            _PROCESS_READY_TIMEOUT_SECONDS,
+        )
+        assert readable, "Signal-trap command did not become ready."
+        assert process.stdout.readline().strip() == "READY"
+        process.send_signal(received_signal)
+        stdout, stderr = process.communicate(
+            timeout=_PROCESS_SHUTDOWN_TIMEOUT_SECONDS,
+        )
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate(timeout=_PROCESS_SHUTDOWN_TIMEOUT_SECONDS)
+
+    assert process.returncode == 0, stderr
+    assert f"TRAPPED {expected_signal_name}" in stdout
+    assert "DONE" in stdout
+    assert "FINISHED 0" in stdout
+
+
+@pytest.mark.anyio
+async def test_programmatic_execution_rejects_signal_traps() -> None:
+    """Require process-owned signal handling for command traps.
+
+    The programmatic execution API leaves process cancellation to its caller.
+    """
+    console = Console()
+
+    @console.command("trap")
+    async def register_trap(console: Console) -> None:
+        """Attempt registration outside the CLI process boundary.
+
+        Args:
+            console: Application-owned Console service.
+        """
+        console.trap(signal.SIGTERM, lambda _: None)
+
+    with pytest.raises(ConsoleRuntimeError, match="only during CLI"):
+        await console.execute_async("trap")
+
+
+@pytest.mark.parametrize("signals", [(), (signal.SIGABRT,)])
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="CLI signal traps need POSIX",
+)
+def test_cli_signal_trap_rejects_invalid_signal_configuration(
+    signals: tuple[signal.Signals, ...],
+) -> None:
+    """Reject empty and unsupported signal configuration.
+
+    Args:
+        signals: Invalid signal configuration passed to the command.
+    """
+    console = Console()
+    errors: list[str] = []
+
+    @console.command("trap")
+    def register_trap(console: Console) -> None:
+        """Attempt an empty signal registration.
+
+        Args:
+            console: Application-owned Console service.
+        """
+        try:
+            console.trap(signals, lambda _: None)
+        except ConsoleRuntimeError as error:
+            errors.append(str(error))
+
+    result = ConsoleTester(console).invoke(["trap"])
+
+    assert result.exit_code == 0
+    assert len(errors) == 1
+    assert "Signal traps support" in errors[0]

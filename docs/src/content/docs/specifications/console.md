@@ -178,10 +178,14 @@ cancellation. This keeps command resources alive until user code exits.
 Other `Exception` values are reported through Foundation when an Application
 is active. Console writes a concise error and returns status 1. Cancellation
 propagates through Foundation cleanup. The POSIX process entry point maps
-SIGINT and SIGTERM to statuses 130 and 143, then completes Application
-cleanup. `CommandFinished` records the signal status. A direct CLI
-`KeyboardInterrupt` reports status 130 through Click. Programmatic
-cancellation continues to propagate.
+untrapped SIGINT and SIGTERM to statuses 130 and 143, then completes
+Application cleanup. SIGQUIT is handled where the platform provides it.
+`Console.trap()` registers sync or async callbacks for supported signals
+during CLI command execution; a trapped signal runs its callback without
+cancelling the command. `CommandFinished` records the final status. A direct
+CLI `KeyboardInterrupt` reports status 130 through Click. Programmatic
+cancellation continues to propagate, and `execute_async()` does not expose
+process signal traps.
 
 ## Shared contracts
 
@@ -211,6 +215,8 @@ application startup event.
 POSIX signal handlers are installed only by a CLI process running on its main
 thread. Synchronous command handlers finish in their worker before shutdown;
 signal cancellation cannot interrupt Python code running in that worker.
+Signal traps are process-owned and cannot be registered through
+`execute_async()`.
 
 ## Verification
 

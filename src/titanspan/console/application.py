@@ -66,7 +66,7 @@ from titanspan.contracts.events import EventDispatcher
 from titanspan.foundation import Application
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
     from types import ModuleType
 
     from titanspan.contracts.console import (
@@ -115,6 +115,18 @@ _ISOLATION_OPTION_ERROR = (
 _INVALID_COMMAND_EXIT_CODE_ERROR = (
     "Command handler exit codes must be integers from 0 through 255."
 )
+_SIGNAL_TRAP_CONTEXT_ERROR = (
+    "Signal traps are available only during CLI command execution."
+)
+_SIGNAL_TRAP_SIGNALS_ERROR = (
+    "Signal traps support SIGINT, SIGTERM, and SIGQUIT where available."
+)
+_QUIT_SIGNAL = getattr(signal, "SIGQUIT", None)
+_PROCESS_SIGNALS: tuple[signal.Signals, ...] = (
+    signal.SIGINT,
+    signal.SIGTERM,
+    *((_QUIT_SIGNAL,) if isinstance(_QUIT_SIGNAL, signal.Signals) else ()),
+)
 _MAX_EXCEPTION_DETAILS = 8192
 _APPLICATION_BOOTSTRAP_ERROR = "The application bootstrap could not be loaded."
 _APPLICATION_FACTORY_ERROR = (
@@ -125,6 +137,30 @@ _APPLICATION_FACTORY_RESULT_ERROR = (
 )
 _APPLICATION_FACTORY_LOCK = RLock()
 _APPLICATION_MODULE_PREFIX = "_titanspan_application_"
+
+
+def _is_supported_process_signal(value: object) -> TypeGuard[signal.Signals]:
+    """Return whether a value is one of the process signals Console handles.
+
+    Args:
+        value: Signal value supplied to the public trap registration method.
+
+    Returns:
+        Whether the value is a supported signal enum member.
+    """
+    return isinstance(value, signal.Signals) and value in _PROCESS_SIGNALS
+
+
+def _new_signal_traps() -> dict[
+    signal.Signals,
+    Callable[[signal.Signals], Awaitable[None] | None],
+]:
+    """Create an empty trap map with its signal and callback types.
+
+    Returns:
+        A fresh mapping for one CLI command execution.
+    """
+    return {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +183,10 @@ class _CommandSignalState:
     """
 
     exit_code: int | None = None
+    traps: dict[
+        signal.Signals,
+        Callable[[signal.Signals], Awaitable[None] | None],
+    ] = field(default_factory=_new_signal_traps)
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +203,11 @@ class _CommandExecution:
     isolated: bool
     isolation_exit_code: int
     signal_state: _CommandSignalState | None = None
+
+
+_ACTIVE_COMMAND_SIGNAL_STATE: ContextVar[_CommandSignalState | None] = (
+    ContextVar("titanspan_command_signal_state", default=None)
+)
 
 
 def _command_exception_status(
@@ -331,6 +376,40 @@ class Console:
             return handler
 
         return register
+
+    def trap(
+        self,
+        signals: signal.Signals | Sequence[signal.Signals],
+        callback: Callable[
+            [signal.Signals],
+            Awaitable[None] | None,
+        ],
+    ) -> None:
+        """Register a CLI signal callback for the active command.
+
+        Args:
+            signals: One supported signal or a sequence of supported signals.
+            callback: Sync or async callback receiving the signal value.
+
+        Raises:
+            ConsoleRuntimeError: If no CLI signal scope is active or a signal
+                is unsupported on this platform.
+        """
+        received_signals: tuple[object, ...] = (
+            (signals,)
+            if isinstance(signals, signal.Signals)
+            else tuple(signals)
+        )
+        if not received_signals:
+            raise ConsoleRuntimeError(_SIGNAL_TRAP_SIGNALS_ERROR)
+        for received_signal in received_signals:
+            if not _is_supported_process_signal(received_signal):
+                raise ConsoleRuntimeError(_SIGNAL_TRAP_SIGNALS_ERROR)
+        state = _ACTIVE_COMMAND_SIGNAL_STATE.get()
+        if state is None:
+            raise ConsoleRuntimeError(_SIGNAL_TRAP_CONTEXT_ERROR)
+        for received_signal in received_signals:
+            state.traps[received_signal] = callback
 
     def register_command(  # noqa: PLR0913
         self,
@@ -821,27 +900,36 @@ class Console:
             The receiver runs only around the synchronous CLI entry point.
             """
             with anyio.open_signal_receiver(
-                signal.SIGINT,
-                signal.SIGTERM,
+                *_PROCESS_SIGNALS,
             ) as received_signals:
                 receiver_ready.set()
                 async for received_signal in received_signals:
+                    callback = signal_state.traps.get(received_signal)
+                    if callback is not None:
+                        callback_result = callback(received_signal)
+                        if isawaitable(callback_result):
+                            await callback_result
+                        continue
                     signal_state.exit_code = (
                         _SIGNAL_EXIT_OFFSET + received_signal.value
                     )
                     signal_scope.cancel()
                     return
 
-        async with anyio.create_task_group() as task_group:
-            task_group.start_soon(receive_process_signal)
-            await receiver_ready.wait()
-            try:
-                with signal_scope:
-                    result = await self._execute(handler, values, execution)
-            except BaseException as error:
-                command_error = error
-            finally:
-                task_group.cancel_scope.cancel()
+        token = _ACTIVE_COMMAND_SIGNAL_STATE.set(signal_state)
+        try:
+            async with anyio.create_task_group() as task_group:
+                task_group.start_soon(receive_process_signal)
+                await receiver_ready.wait()
+                try:
+                    with signal_scope:
+                        result = await self._execute(handler, values, execution)
+                except BaseException as error:
+                    command_error = error
+                finally:
+                    task_group.cancel_scope.cancel()
+        finally:
+            _ACTIVE_COMMAND_SIGNAL_STATE.reset(token)
 
         if command_error is not None:
             raise command_error

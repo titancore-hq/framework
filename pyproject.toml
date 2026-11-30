@@ -27,10 +27,14 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "alembic>=1.14,<2",
     "dishka>=1.6,<2",
     "fastapi>=0.115,<1",
+    "pgvector>=0.3,<1",
+    "psycopg[binary]>=3.2,<4",
     "pydantic-settings>=2.7,<3",
     "python-dotenv>=1.0,<2",
+    "sqlalchemy>=2.0.36,<3",
 ]
 
 [project.urls]

@@ -8,18 +8,18 @@ available or promise delivery dates.
 
 ## Current foundation
 
-The package provides application paths and lifecycle, Pydantic Settings
-integration, Dishka provider composition, and a FastAPI application boundary.
-The official application skeleton demonstrates a working welcome and health
-endpoint, configuration, dependency injection, tests, and local development
-commands.
+The package provides application paths and lifecycle, Pydantic Settings,
+Dishka provider composition, a FastAPI application boundary, and a PostgreSQL
+integration using SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
+application skeleton demonstrates a working welcome and health endpoint,
+configuration, dependency injection, tests, and local development commands.
 
 ## Next development sequence
 
 1. Keep the framework and skeleton installation, runtime, and quality gates
    verified together.
 2. Identify the next concrete application need through skeleton development.
-3. Prefer a mature dependency as the implementation engine.
+3. Prefer a mature dependency as the implementation engine for new features.
 4. Add only the framework conventions required to compose that dependency.
 5. Test the behavior in isolation and through the skeleton where applicable.
 

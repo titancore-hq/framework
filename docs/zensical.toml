@@ -18,6 +18,7 @@ nav = [
   { "Framework foundation" = [
     "foundation/index.md",
     "config/index.md",
+    "database/index.md",
     "architecture/index.md",
     "testing/index.md",
   ] },

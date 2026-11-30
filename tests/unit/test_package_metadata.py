@@ -11,15 +11,19 @@ from packaging.requirements import Requirement
 
 pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
+    "alembic",
     "dishka",
     "fastapi",
+    "pgvector",
+    "psycopg",
     "pydantic-settings",
     "python-dotenv",
+    "sqlalchemy",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
 
 
-def test_runtime_dependencies_match_the_retained_foundation() -> None:
+def test_runtime_dependencies_match_the_framework_scope() -> None:
     """Install only libraries required by current application composition.
 
     The framework does not declare dependencies for removed or planned

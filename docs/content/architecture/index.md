@@ -14,10 +14,11 @@ application conventions and composition over established Python libraries.
 4. **Extend only where needed.** Add framework behavior for a demonstrated
    application requirement.
 
-The framework currently delegates dependency resolution to Dishka, typed
-settings to Pydantic Settings, and ASGI hosting and routing to FastAPI and
-Starlette. It does not implement its own dependency engine, routing system,
-configuration parser, or HTTP client.
+The framework delegates dependency resolution to Dishka, typed settings to
+Pydantic Settings, and ASGI hosting and routing to FastAPI and Starlette. Its
+PostgreSQL database integration delegates ORM behavior and SQL construction to
+SQLAlchemy, driver I/O to Psycopg 3, vector types and codecs to pgvector, and
+migration execution to Alembic.
 
 ## Retained packages
 
@@ -27,10 +28,13 @@ configuration parser, or HTTP client.
 | `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
 | `titanspan.config` | A typed base class that delegates to Pydantic Settings. |
 | `titanspan.dependencies` | Selected Dishka and FastAPI integration exports. |
+| `titanspan.database` | PostgreSQL sessions, fluent queries, models, and vector support. |
 
 FastAPI owns route registration, request handling, and ASGI behavior. Dishka
-owns dependency graphs, scopes, and provider resources. Application code uses
-those libraries through the `Application` composition boundary.
+owns dependency graphs, scopes, and provider resources. SQLAlchemy owns model
+mapping, query compilation, identity management, and transaction mechanics.
+Application code uses those libraries through the `Application` composition
+boundary. PostgreSQL with pgvector is the only supported database.
 
 ## Application composition
 

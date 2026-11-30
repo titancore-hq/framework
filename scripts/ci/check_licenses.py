@@ -22,6 +22,7 @@ PINNED_REQUIREMENT_LINE = re.compile(
 ALLOWED_LICENSES = {
     "Apache-2.0",
     "BSD-3-Clause",
+    "LGPL-3.0-only",
     "MIT",
     "PSF-2.0",
 }

@@ -8,19 +8,31 @@ its upstream license and attribution in its distribution.
 The license audit reads the exact runtime dependency set from `uv.lock` and
 fails when package metadata is missing or has an unreviewed license.
 
+Psycopg and its binary distribution are licensed under LGPL-3.0-only. Titanspan
+does not copy or modify their source code; see the upstream
+[Psycopg license](https://pypi.org/project/psycopg/3.3.9/) and
+[binary package license](https://pypi.org/project/psycopg-binary/3.3.9/).
+
 | Distribution | Locked version | License | Release record |
 | --- | --- | --- | --- |
+| Alembic | 1.20.1 | MIT | [PyPI](https://pypi.org/project/alembic/1.20.1/) |
 | annotated-doc | 0.0.7 | MIT | [PyPI](https://pypi.org/project/annotated-doc/0.0.7/) |
 | annotated-types | 0.8.0 | MIT | [PyPI](https://pypi.org/project/annotated-types/0.8.0/) |
 | AnyIO | 4.16.0 | MIT | [PyPI](https://pypi.org/project/anyio/4.16.0/) |
 | Dishka | 1.10.1 | Apache-2.0 | [PyPI](https://pypi.org/project/dishka/1.10.1/) |
 | FastAPI | 0.165.0 | MIT | [PyPI](https://pypi.org/project/fastapi/0.165.0/) |
 | idna | 3.20 | BSD-3-Clause | [PyPI](https://pypi.org/project/idna/3.20/) |
+| Mako | 1.4.3 | MIT | [PyPI](https://pypi.org/project/mako/1.4.3/) |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | [PyPI](https://pypi.org/project/MarkupSafe/3.0.4/) |
 | OpenTelemetry API | 1.45.2 | Apache-2.0 | [PyPI](https://pypi.org/project/opentelemetry-api/1.45.2/) |
+| pgvector | 0.5.1 | MIT | [PyPI](https://pypi.org/project/pgvector/0.5.1/) |
+| Psycopg | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg/3.3.9/) |
+| Psycopg binary | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg-binary/3.3.9/) |
 | Pydantic | 2.14.4 | MIT | [PyPI](https://pypi.org/project/pydantic/2.14.4/) |
 | pydantic-core | 2.50.5 | MIT | [PyPI](https://pypi.org/project/pydantic-core/2.50.5/) |
 | Pydantic Settings | 2.16.3 | MIT | [PyPI](https://pypi.org/project/pydantic-settings/2.16.3/) |
 | python-dotenv | 1.2.4 | BSD-3-Clause | [PyPI](https://pypi.org/project/python-dotenv/1.2.4/) |
+| SQLAlchemy | 2.1.9 | MIT | [PyPI](https://pypi.org/project/sqlalchemy/2.1.9/) |
 | Starlette | 1.10.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/starlette/1.10.0/) |
 | typing-extensions | 4.16.0 | PSF-2.0 | [PyPI](https://pypi.org/project/typing-extensions/4.16.0/) |
 | typing-inspection | 0.4.5 | MIT | [PyPI](https://pypi.org/project/typing-inspection/0.4.5/) |

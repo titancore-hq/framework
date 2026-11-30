@@ -23,6 +23,7 @@ router, or settings parser.
 | `titanspan.foundation` | Application root, filesystem paths, ASGI host, and lifecycle. |
 | `titanspan.config` | Pydantic Settings base class. |
 | `titanspan.dependencies` | Dishka and FastAPI integration exports. |
+| `titanspan.database` | PostgreSQL models, async sessions, fluent queries, and vector support. |
 
 `Application` accepts Dishka providers and optional Pydantic Settings.
 Dishka owns dependency graphs, scopes, and provider resources. FastAPI and
@@ -34,18 +35,25 @@ Application code may use FastAPI's public APIs and Dishka's supported
 FastAPI integration without a Titanspan-specific routing or injection
 engine.
 
+`titanspan.database` delegates object mapping, SQL compilation, driver I/O,
+vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and
+Alembic. Its `DatabaseProvider` supplies an application-scoped engine and
+request-scoped session through Dishka. The fluent query facade accepts mapped
+field names and bound values; it does not expose SQLAlchemy's query builder as
+the application-facing API. PostgreSQL with the pgvector extension is the
+only supported database.
+
 ## Dependency ownership
 
-The framework declares only dependencies required by its retained runtime.
+The framework declares dependencies required by its retained runtime.
 Development and testing dependencies remain in the development dependency
 group. A future integration must verify its library API and locked version,
 declare runtime dependencies accurately, and prove the integration through
 the official application skeleton.
 
-Preferred future engines include HTTPX for outgoing requests, SQLAlchemy and
-Alembic for persistence, AnyIO for concurrency, Taskiq for background work,
-LangGraph for stateful AI workflows, and Polars with Apache Arrow for data
-processing. These are preferences, not installed or implemented capabilities.
+Possible future integrations include HTTPX for outgoing requests, Taskiq for
+background work, LangGraph for stateful AI workflows, and Polars with Apache
+Arrow for data processing. These remain planned capabilities.
 
 ## Application lifecycle
 
@@ -57,7 +65,8 @@ The application can also be managed with an asynchronous context manager.
 
 ## Testing boundary
 
-Unit tests verify the small package API and repository tooling. Integration
-tests exercise real Dishka providers and FastAPI requests. The
+Unit tests verify the public package API and query translation. Integration
+tests exercise PostgreSQL, pgvector migrations, real Dishka providers, and
+FastAPI requests. The
 [application skeleton](https://github.com/titanspan/titanspan) is the primary
 consumer and must install against an exact verified framework revision.

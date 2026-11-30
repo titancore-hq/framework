@@ -1,0 +1,102 @@
+"""Verify database sessions compose with FastAPI and Dishka scopes.
+
+This test exercises the provider boundary without opening a PostgreSQL socket.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+from tests.database_models import Article, Author
+
+from titanspan import Application
+from titanspan.database import (
+    Database,
+    DatabaseProvider,
+    DatabaseSession,
+)
+from titanspan.dependencies import FromDishka, inject
+
+HTTP_OK = 200
+
+
+@pytest.mark.integration
+def test_database_provider_supplies_request_scoped_fluent_session() -> None:
+    """Resolve a request session through the application's real Dishka graph.
+
+    The route needs no SQL call, so this lifecycle check works without a
+    PostgreSQL server while still constructing the required async driver.
+    """
+    application = Application(
+        providers=(
+            DatabaseProvider("postgresql://user:secret@localhost/test"),
+        ),
+    )
+
+    @application.asgi.get("/database")
+    @inject
+    async def database_status(
+        session: FromDishka[DatabaseSession],
+    ) -> dict[str, bool]:
+        """Return whether the request dependency reached the route.
+
+        Args:
+            session: Request-scoped database facade resolved by Dishka.
+
+        Returns:
+            One marker indicating successful dependency resolution.
+        """
+        assert isinstance(session, DatabaseSession)
+        return {"available": True}
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/database")
+
+    assert response.status_code == HTTP_OK
+    assert response.json() == {"available": True}
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_postgresql_query_runs_through_dishka_request_scope(
+    postgres_database: Database,
+    postgres_url: str,
+) -> None:
+    """Resolve and execute a real PostgreSQL query in a FastAPI request.
+
+    The request-scoped session commits through Dishka's provider finalizer.
+    """
+    async with postgres_database.session() as session:
+        author = await session.create(Author, name="Dishka integration")
+        await session.create(
+            Article,
+            author_id=author.id,
+            title="Request scoped query",
+            embedding=[0.0, 1.0, 0.0],
+        )
+
+    application = Application(
+        providers=(DatabaseProvider(postgres_url),),
+    )
+
+    @application.asgi.get("/articles")
+    @inject
+    async def articles(
+        session: FromDishka[DatabaseSession],
+    ) -> dict[str, list[str]]:
+        """Return matching article titles from the injected session.
+
+        Args:
+            session: Request-scoped database facade resolved by Dishka.
+
+        Returns:
+            Titles matching the persisted test article.
+        """
+        found = await (
+            session.query(Article).where("title", "Request scoped query").get()
+        )
+        return {"titles": [article.title for article in found]}
+
+    with TestClient(application.asgi) as client:
+        response = client.get("/articles")
+
+    assert response.status_code == HTTP_OK
+    assert response.json() == {"titles": ["Request scoped query"]}

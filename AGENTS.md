@@ -11,12 +11,12 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
 
-The project is resetting to a small foundation. The current runtime exposes
-`Application`, Pydantic `Settings`, and selected Dishka integration APIs.
-`Application` resolves its root, creates a FastAPI host, and manages a Dishka
-container lifecycle. The framework does not include its former web,
-database, queue, AI, workflow, or data-processing feature modules. Treat
-planned capabilities as future work.
+The runtime exposes `Application`, Pydantic `Settings`, Dishka integration,
+and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
+pgvector, and Alembic. `Application` resolves its root, creates a FastAPI
+host, and manages a Dishka container lifecycle. Database resources integrate
+through an explicit Dishka provider. Queues, AI workflows, and data-processing
+modules remain future work.
 
 Project slogan: **Engineer beyond limits.**
 
@@ -37,6 +37,10 @@ compatibility shims, speculative APIs, or dependencies for future work.
 `Application` passes providers directly to Dishka. It does not own a second
 service registry or a dependency-resolution engine. Path helpers accept
 trusted application paths and do not validate untrusted input.
+
+Database support is limited to PostgreSQL with the Psycopg 3 driver and the
+pgvector extension. SQLAlchemy and Alembic own ORM and migration mechanics;
+Titanspan supplies a small fluent query adapter and Dishka lifecycle provider.
 
 ## Development
 

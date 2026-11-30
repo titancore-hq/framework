@@ -13,6 +13,10 @@ repository's locked environment for framework development.
 - Node.js 22.23.4 or later for documentation browser checks.
 - Docker Engine with Compose for container verification.
 
+The standard runtime includes the PostgreSQL driver, SQLAlchemy, pgvector,
+and Alembic. Applications that use database sessions need PostgreSQL. Models
+with vector columns also need the pgvector extension installed on that server.
+
 ## Set up the framework repository
 
 ```sh

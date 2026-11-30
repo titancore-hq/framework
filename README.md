@@ -11,16 +11,20 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It provides expressive conventions and application composition
 over established Python libraries.
 
-The project is in early development. The retained foundation provides
-application paths and lifecycle, Pydantic Settings integration, Dishka
-dependency injection, and a FastAPI application boundary. The official
-[application skeleton](https://github.com/titanspan/titanspan) uses this
+The project is in early development. The runtime provides application paths
+and lifecycle, Pydantic Settings, Dishka dependency injection, a FastAPI
+application boundary, and a PostgreSQL database integration built on
+SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
+[application skeleton](https://github.com/titanspan/titanspan) uses the
 foundation to serve a welcome page and health endpoint.
 
-Database, queues, authentication, AI workflows, and other feature modules
-are not part of the current framework. See [ROADMAP.md](ROADMAP.md) for the
-incremental development plan. The previous implementation is preserved on
-the `archive/pre-reset-2026-11-29` branch and `pre-reset-2026-11-29` tag.
+The database integration supports PostgreSQL and pgvector only. Its
+dependencies are installed with the standard package, while each application
+opts into database access with a Dishka provider. Queues, authentication, AI
+workflows, and data-processing modules remain future work. See
+[ROADMAP.md](ROADMAP.md) for the incremental development plan. The previous
+implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
+`pre-reset-2026-11-29` tag.
 
 ## Install from source
 
@@ -61,8 +65,9 @@ Docker, documentation browser tests, and pre-commit checks. See
 The design priority is to delegate infrastructure to mature libraries, adapt
 only at useful application boundaries, compose through the framework
 lifecycle, and extend only for demonstrated needs. The framework uses Dishka
-for dependency resolution, Pydantic Settings for configuration, and FastAPI
-with Starlette for HTTP applications.
+for dependency resolution, Pydantic Settings for configuration, FastAPI with
+Starlette for HTTP applications, and SQLAlchemy with Psycopg 3 and pgvector
+for PostgreSQL persistence. Alembic owns database migrations.
 
 ## Citation
 

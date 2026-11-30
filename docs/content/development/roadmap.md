@@ -10,8 +10,10 @@ preserved under the `archive/pre-reset-2026-11-29` branch and
 ## Current foundation
 
 The active framework provides application paths and lifecycle, Pydantic
-Settings integration, Dishka providers, and a FastAPI application boundary.
-The official skeleton exercises that foundation with a working HTTP app.
+Settings, Dishka providers, a FastAPI application boundary, and a PostgreSQL
+database integration using SQLAlchemy, Psycopg 3, pgvector, and Alembic. The
+official skeleton exercises the application foundation with a working HTTP
+app.
 
 ## Development sequence
 

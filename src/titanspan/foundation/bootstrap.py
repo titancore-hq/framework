@@ -3,6 +3,8 @@
 Optional infrastructure stays inactive until its settings select it.
 """
 
+from pathlib import Path
+
 from dishka.provider import BaseProvider
 from structlog.stdlib import BoundLogger
 
@@ -23,18 +25,25 @@ from titanspan.logging import application_logger
 def bootstrap(
     settings: ApplicationSettings | None = None,
     *,
+    base_path: str | Path | None = None,
     providers: tuple[BaseProvider | type[ServiceProvider], ...] = (),
 ) -> Application:
     """Compose standard providers with optional application additions.
 
     Args:
         settings: Validated settings. Load from the environment by default.
+        base_path: Trusted application root used to select its ``.env`` file.
         providers: Additional application or native providers.
 
     Returns:
         The composed application before startup.
     """
-    config = settings if settings is not None else ApplicationSettings()
+    root = Path.cwd() if base_path is None else Path(base_path)
+    config = (
+        settings
+        if settings is not None
+        else ApplicationSettings.from_environment(env_file=root / ".env")
+    )
     redis_url = str(config.cache.url) if config.cache.url is not None else None
     native: list[BaseProvider] = [
         AgentProvider(),
@@ -47,7 +56,11 @@ def bootstrap(
         native.append(DatabaseProvider(config.database.url))
     if redis_url is not None:
         native.append(CacheProvider(redis_url))
-    app = Application(settings=config, providers=(*native, *providers))
+    app = Application(
+        base_path=root,
+        settings=config,
+        providers=(*native, *providers),
+    )
     app.instance(BoundLogger, application_logger(json_logs=config.json_logs))
     app.singleton(PasswordHasher).singleton(EventDispatcher)
     if config.storage_root is not None:

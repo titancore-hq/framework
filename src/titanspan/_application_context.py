@@ -15,11 +15,13 @@ from uuid import uuid4
 from structlog.contextvars import bound_contextvars
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
     from dishka import AsyncContainer
 
     from titanspan.contracts.container import ServiceContainer
+    from titanspan.contracts.http import ResponseFactory
+    from titanspan.contracts.routing import UriUrlGenerator
 
 
 class ApplicationContextError(RuntimeError):
@@ -127,6 +129,8 @@ class ActiveApplicationContext:
     application: object
     container: ServiceContainer
     scope: ActiveScope
+    uri_url_generator: Callable[[], UriUrlGenerator] | None = None
+    response_factory: Callable[[], ResponseFactory] | None = None
 
 
 _ACTIVE_CONTEXT: ContextVar[ActiveApplicationContext | None] = ContextVar(
@@ -140,6 +144,9 @@ def bind_application_context(
     application: object,
     container: ServiceContainer,
     scope: ActiveScope,
+    *,
+    uri_url_generator: Callable[[], UriUrlGenerator] | None = None,
+    response_factory: Callable[[], ResponseFactory] | None = None,
 ) -> Generator[ActiveApplicationContext]:
     """Bind one application and scope until normal or exceptional exit.
 
@@ -147,6 +154,8 @@ def bind_application_context(
         application: Application that owns the selected Container.
         container: Canonical Dishka-backed application container.
         scope: Live execution scope owned by that container.
+        uri_url_generator: Optional application-owned URL generator resolver.
+        response_factory: Optional application-owned response factory resolver.
 
     Yields:
         The context visible to facades during this execution.
@@ -160,7 +169,13 @@ def bind_application_context(
     if scope.container is not container or scope.application is not application:
         message = "Application context scope must belong to its container."
         raise ApplicationContextError(message)
-    active = ActiveApplicationContext(application, container, scope)
+    active = ActiveApplicationContext(
+        application,
+        container,
+        scope,
+        uri_url_generator,
+        response_factory,
+    )
     token: Token[ActiveApplicationContext | None] = _ACTIVE_CONTEXT.set(active)
     try:
         yield active
@@ -178,12 +193,25 @@ def activate(scope: ActiveScope) -> Generator[ActiveApplicationContext]:
     Yields:
         The active application context.
     """
+    previous = active_application_context()
+    if (
+        previous is not None
+        and previous.application is scope.application
+        and previous.container is scope.container
+    ):
+        uri_url_generator = previous.uri_url_generator
+        response_factory = previous.response_factory
+    else:
+        uri_url_generator = None
+        response_factory = None
     with (
         bound_contextvars(execution_id=uuid4().hex),
         bind_application_context(
             scope.application,
             scope.container,
             scope,
+            uri_url_generator=uri_url_generator,
+            response_factory=response_factory,
         ) as active,
     ):
         yield active

@@ -1,3 +1,4 @@
+
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
@@ -28,22 +29,42 @@ classifiers = [
 dependencies = [
     "alembic>=1.15,<2",
     "anyio>=4,<5",
+    "argon2-cffi>=25.1,<26",
+    "babel>=2.18,<3",
+    "bcrypt>=5,<6",
     "blinker>=1.9,<2",
     "cashews>=7.6.0",
     "dishka>=1.6,<2",
     "fastapi>=0.115,<1",
     "fsspec>=2025",
     "httpx>=0.28,<1",
+    "langchain>=1,<2",
+    "langchain-core>=1,<2",
+    "langchain-mcp-adapters>=0.2,<1",
+    "langchain-openai>=1,<2",
+    "langchain-postgres>=0.0.16,<1",
+    "langchain-text-splitters>=1,<2",
+    "langgraph>=1,<2",
+    "langgraph-checkpoint-postgres>=3,<4",
+    "langgraph-checkpoint-redis>=0.2,<1",
     "more-itertools>=10,<12",
+    "num2words>=0.5.14,<1",
     "pgvector>=0.3,<0.4",
     "psycopg[binary]>=3.3,<4",
     "pwdlib[argon2]>=0.4.2",
+    "pydantic>=2.9,<3",
     "pydantic-settings>=2.7,<3",
     "pyjwt>=2.10,<3",
     "python-dotenv>=1.0,<2",
     "redis>=6,<8",
+    "rich>=14,<16",
     "sqlalchemy[asyncio]>=2.0,<3",
+    "starlette>=0.40,<2",
     "structlog>=25,<27",
+    "taskiq>=0.12,<0.13",
+    "taskiq-redis>=1,<2",
+    "tenacity>=9.1,<10",
+    "typer>=0.16,<1",
 ]
 
 [project.urls]
@@ -53,28 +74,13 @@ Documentation = "https://titanspan.github.io/framework/"
 Issues = "https://github.com/titanspan/framework/issues"
 Changelog = "https://github.com/titanspan/framework/blob/main/CHANGELOG.md"
 
-[project.optional-dependencies]
-ai = [
-    "langchain>=1,<2",
-    "langchain-mcp-adapters>=0.2,<1",
-    "langchain-openai>=1,<2",
-    "langchain-postgres>=0.0.16,<1",
-    "langchain-text-splitters>=1,<2",
-    "langgraph>=1,<2",
-    "langgraph-checkpoint-postgres>=3,<4",
-    "langgraph-checkpoint-redis>=0.2,<1",
-    "rich>=14,<16",
-    "taskiq>=0.12,<0.13",
-    "taskiq-redis>=1,<2",
-    "typer>=0.16,<1",
-]
-
 [dependency-groups]
 dev = [
     "defusedxml>=0.7.1,<1",
     "detect-secrets>=1.5,<2",
     "diff-cover>=9,<12",
     "httpx2>=2.16,<3",
+    "hypothesis>=6.130,<7",
     "import-linter>=2.17,<3",
     "packaging>=25,<27",
     "pip-audit>=2.9,<3",
@@ -90,12 +96,10 @@ dev = [
     "types-pyyaml>=6.0,<7",
     "yamllint>=1.37,<2",
 ]
-docs = [
-    "zensical==0.1.4",
-]
+docs = ["zensical==0.1.4"]
 
 [tool.uv]
-default-groups = ["dev"]
+default-groups = ["dev", "docs"]
 
 [tool.uv.build-backend]
 source-exclude = ["**/AGENTS.md"]
@@ -110,6 +114,7 @@ testpaths = ["tests/unit", "tests/integration", "tests/stress"]
 markers = [
     "architecture: verifies real cross-component framework composition",
     "benchmark: performance measurement without a shared-runner threshold",
+    "concurrency: cancellation, isolation, and task scheduling behavior",
     "integration: real framework or dependency boundary behavior",
     "security: validates a security or repository security policy",
     "stress: repeated or high-volume behavior checks",
@@ -172,8 +177,8 @@ select = [
     "W",
 ]
 ignore = [
-    "D200", # Multi-line docstrings are required, even when concise.
-    "D418", # Project policy requires docs on overload declarations too.
+    "D200", # Require multiline docstrings, even when concise.
+    "D418", # Require docstrings on overload declarations.
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -200,6 +205,8 @@ ban-relative-imports = "all"
 
 [tool.ruff.format]
 quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
 
 [tool.pyright]
 pythonVersion = "3.12"

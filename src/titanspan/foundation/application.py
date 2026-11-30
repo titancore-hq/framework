@@ -15,7 +15,8 @@ from dishka.provider import BaseProvider
 from fastapi import FastAPI
 
 from titanspan._application_context import activate
-from titanspan.config import Settings
+from titanspan.config import ConfigManager, ConfigServiceProvider, Settings
+from titanspan.config.application import ApplicationSettings
 from titanspan.container import Container
 from titanspan.container.injection import RequestScopeMiddleware
 from titanspan.foundation.exceptions import ApplicationLifecycleError
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
     from dishka import AsyncContainer
 
+    from titanspan.contracts.config import ConfigRepository
     from titanspan.foundation.service_provider import ServiceProvider
 
 
@@ -42,6 +44,7 @@ class Application(Container):
         *,
         providers: tuple[BaseProvider | type[ServiceProvider], ...] = (),
         settings: Settings | None = None,
+        config_repository: ConfigRepository | None = None,
     ) -> None:
         """Create the host and collect native and framework provider sources.
 
@@ -49,15 +52,30 @@ class Application(Container):
             base_path: Trusted root. Defaults to the working directory.
             providers: Native provider instances or provider classes.
             settings: Validated application settings exposed in the app scope.
+            config_repository: Optional canonical repository for this app.
         """
         root = Path.cwd() if base_path is None else Path(base_path)
         self._base_path = root.expanduser().resolve()
+        selected_settings = settings
+        if selected_settings is None and config_repository is None:
+            selected_settings = ApplicationSettings.from_environment(
+                env_file=self._base_path / ".env"
+            )
+        if config_repository is None:
+            config_manager = ConfigManager(
+                self._base_path,
+                settings=selected_settings,
+            )
+            repository = config_manager.load(use_cache=False)
+        else:
+            repository = config_repository
         native = [
             value for value in providers if isinstance(value, BaseProvider)
         ]
+        native.append(ConfigServiceProvider(repository))
         context: dict[object, object] = {}
-        if settings is not None:
-            settings_type = type(settings)
+        if selected_settings is not None:
+            settings_type = type(selected_settings)
             settings_provider = Provider()
             settings_provider.from_context(
                 provides=settings_type, scope=Scope.APP
@@ -65,7 +83,7 @@ class Application(Container):
             if settings_type is not Settings:
                 settings_provider.alias(settings_type, provides=Settings)
             native.append(settings_provider)
-            context[settings_type] = settings
+            context[settings_type] = selected_settings
         super().__init__(
             providers=(*native, FastapiProvider()),
             context=context,

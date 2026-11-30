@@ -143,7 +143,11 @@ async def test_native_collection_and_concurrency_helpers() -> None:
     assert items.reject(lambda item: item == 1).first() == values_to_collect[0]
     assert items.unique().sort().map(str).all() == ["1", "2", "3"]
     assert items.sort(key=lambda item: -item).all() == [3, 2, 2, 1]
-    assert items.group_by(lambda item: item % 2) == {1: [3, 1], 0: [2, 2]}
+    groups = items.group_by(lambda item: item % 2)
+    assert {key: group.all() for key, group in groups.items()} == {
+        1: [3, 1],
+        0: [2, 2],
+    }
     values: Collection[Mapping[str, str]] = collect([{"name": "Ada"}])
     assert values.pluck("name").all() == ["Ada"]
 

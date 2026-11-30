@@ -28,4 +28,7 @@ def test_package_root_contains_only_public_exports() -> None:
     The root initializer defines the framework's public entry point.
     """
     root = Path(titanspan.__file__).parent
-    assert {module.name for module in root.glob("*.py")} == {"__init__.py"}
+    assert {module.name for module in root.glob("*.py")} == {
+        "__init__.py",
+        "_application_context.py",
+    }

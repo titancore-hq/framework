@@ -28,6 +28,7 @@ nav = [
   ] },
   { Architecture = ["architecture/index.md", "foundation/index.md"] },
   { Components = [
+    "components/contracts.md",
     "components/container.md", "components/http.md", "components/validation.md",
     "components/database.md", "components/cache.md", "components/filesystem.md",
     "components/authentication.md", "components/hashing.md",

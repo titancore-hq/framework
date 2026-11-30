@@ -14,9 +14,10 @@ from dishka.integrations.fastapi import FastapiProvider
 from dishka.provider import BaseProvider
 from fastapi import FastAPI
 
+from titanspan._application_context import activate
 from titanspan.config import Settings
 from titanspan.container import Container
-from titanspan.container.injection import RequestScopeMiddleware, activate
+from titanspan.container.injection import RequestScopeMiddleware
 from titanspan.foundation.exceptions import ApplicationLifecycleError
 
 if TYPE_CHECKING:
@@ -72,7 +73,9 @@ class Application(Container):
 
         self._asgi = FastAPI(lifespan=self._lifespan)
         self._asgi.add_middleware(
-            RequestScopeMiddleware, root=lambda: self.native
+            RequestScopeMiddleware,
+            root=lambda: self.native,
+            container=self,
         )
         self._application_providers = tuple(
             value(self)

@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING, Self
 
 from dishka import AsyncContainer, Provider, Scope, make_async_container
 
-from titanspan.container.injection import ActiveScope, activate
+from titanspan._application_context import (
+    ActiveApplicationContext,
+    ActiveScope,
+    activate,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -46,7 +50,9 @@ class Container:
         self._context = context
         self._root: ActiveScope | None = None
         self._closed = False
-        self._binding: AbstractContextManager[None] | None = None
+        self._binding: (
+            AbstractContextManager[ActiveApplicationContext] | None
+        ) = None
 
     def _check_registration(self) -> None:
         """Reject changes to a started or closed graph.
@@ -204,7 +210,12 @@ class Container:
             context=self._context,
             lock_factory=Lock,
         )
-        self._root = ActiveScope(native, task_bound=False)
+        self._root = ActiveScope(
+            native,
+            container=self,
+            application=self,
+            task_bound=False,
+        )
 
     @asynccontextmanager
     async def scope(self) -> AsyncGenerator[ActiveScope]:
@@ -216,7 +227,12 @@ class Container:
         async with self.native(
             scope=Scope.REQUEST, lock_factory=Lock
         ) as native:
-            active = ActiveScope(native, task_bound=True)
+            active = ActiveScope(
+                native,
+                container=self,
+                application=self,
+                task_bound=True,
+            )
             try:
                 with activate(active):
                     yield active
@@ -237,8 +253,9 @@ class Container:
             This active container.
         """
         await self.startup()
-        self._binding = activate(self._application_scope())
-        self._binding.__enter__()
+        binding = activate(self._application_scope())
+        binding.__enter__()
+        self._binding = binding
         return self
 
     async def __aexit__(

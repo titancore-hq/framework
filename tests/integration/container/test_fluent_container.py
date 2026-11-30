@@ -12,6 +12,10 @@ from fastapi import WebSocket
 from fastapi.testclient import TestClient
 from httpx2 import ASGITransport, AsyncClient
 
+from titanspan._application_context import (
+    active_application_context,
+    current_scope,
+)
 from titanspan.container import (
     Container,
     Inject,
@@ -186,6 +190,11 @@ async def test_application_provider_and_http_scope() -> None:
         Returns:
             The scoped request identifier.
         """
+        context = active_application_context()
+        assert context is not None
+        assert context.application is app
+        assert context.container is app
+        assert context.scope is current_scope()
         await sleep(0)
         assert await App.make(RequestService) is service
         return {"identity": service.identity}
@@ -276,6 +285,7 @@ async def test_boot_failure_releases_native_graph() -> None:
     app = Application(providers=(Capture, NativeProvider()))
     with pytest.raises(ValueError, match="boot failed"):
         await app.startup()
+    assert active_application_context() is None
     assert instances[0].resource.closed
     with pytest.raises(RuntimeError, match="active"):
         await App.make(ManagedResource)

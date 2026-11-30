@@ -13,7 +13,7 @@ dist
 coverage.xml
 htmlcov
 node_modules
-docs/.astro
-docs/dist
+docs/site
+docs/.cache
 tests
 benchmarks

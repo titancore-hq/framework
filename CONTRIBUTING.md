@@ -7,7 +7,8 @@ consumer of framework APIs.
 ## Development setup
 
 Requirements: Python 3.12 or later, uv, GNU Make, Node.js 22.23.4 or later,
-npm, and Docker Engine with Compose for container checks.
+npm for documentation browser checks, and Docker Engine with Compose for
+container checks.
 
 ```sh
 uv sync --locked --all-groups
@@ -15,10 +16,10 @@ make help
 make check
 ```
 
-Run `make ci` for security audits, docs browser checks, package build and
-installation checks, Docker verification, and pre-commit. `make docs` serves
-the site locally. `make docs-build` and `make docs-test` verify the built site
-and browser behavior.
+Run `make ci` for security audits, the Zensical build and browser checks,
+package build and installation checks, Docker verification, and pre-commit.
+`make docs` serves the site locally. `make docs-build` and `make docs-test`
+verify the built site and browser behavior.
 
 ## Scope and architecture
 
@@ -44,9 +45,9 @@ security scans, package verification, documentation checks, and the
 fail-closed CI gate remain required. Do not lower a gate or weaken an
 assertion to make work pass.
 
-Follow the [engineering standards](docs/src/content/docs/development/standards.md),
-[writing standards](docs/src/content/docs/development/writing-standards.md),
-and [glossary](docs/src/content/docs/development/glossary.md). Preserve the
+Follow the [engineering standards](docs/content/development/standards.md),
+[writing standards](docs/content/development/writing-standards.md),
+and [glossary](docs/content/development/glossary.md). Preserve the
 MIT license and existing attribution.
 
 ## Issues and pull requests

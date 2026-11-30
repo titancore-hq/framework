@@ -163,11 +163,16 @@ build: ## Build and validate wheel and source distributions
 	uv run --locked python scripts/check_agent_configs.py --wheel \
 		"$(BUILD_OUTPUT_DIR)"/*.whl
 
-docs-build: ## Build and validate the Astro Starlight documentation site
-	npm ci --ignore-scripts --prefix docs --cache .cache/npm
-	npm --prefix docs run docs:build
+docs-build: ## Build and validate the Zensical documentation site
+	uv run --locked --no-sync python docs/scripts/check_navigation.py
+	uv run --locked --no-sync zensical build --strict \
+		--config-file docs/zensical.toml
+	uv run --locked --no-sync python \
+		docs/scripts/add_clean_url_aliases.py docs/site
 
-docs-test: docs-build ## Run Playwright documentation browser tests
+docs-test: docs-build ## Run documentation checks and browser tests
+	uv run --locked --no-sync pytest docs/tests/test_site_tools.py -q
+	npm ci --ignore-scripts --prefix docs --cache .cache/npm
 	npm --prefix docs run docs:test:e2e
 
 docker-check: ## Build and run the non-root package smoke image
@@ -212,5 +217,6 @@ hooks-check: ## Run configured hooks against tracked files
 serve: ## Run the Hello World ASGI example locally
 	uv run --locked uvicorn --app-dir examples/hello-world app:app --reload
 
-docs: ## Start the documentation development server
-	npm --prefix docs run docs:dev -- --host 127.0.0.1
+docs: ## Start the Zensical documentation development server
+	uv run --locked --no-sync zensical serve \
+		--config-file docs/zensical.toml --dev-addr 127.0.0.1:8000

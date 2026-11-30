@@ -4136,6 +4136,7 @@ dev = [
     { name = "yamllint" },
 ]
 docs = [
+    { name = "pytest" },
     { name = "zensical" },
 ]
 
@@ -4203,7 +4204,10 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0,<7" },
     { name = "yamllint", specifier = ">=1.37,<2" },
 ]
-docs = [{ name = "zensical", specifier = "==0.1.4" }]
+docs = [
+    { name = "pytest", specifier = ">=8.3,<10" },
+    { name = "zensical", specifier = "==0.1.4" },
+]
 
 [[package]]
 name = "tomli"

@@ -5,10 +5,18 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/actions/setup-python/action.yml"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/actions/setup-python/action.yml"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -29,6 +37,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Zensical
+        uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.12"
+      - name: Synchronize documentation dependencies
+        run: uv sync --locked --only-group docs --no-install-project
       - name: Install Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -40,7 +54,10 @@ jobs:
       - name: Audit documentation dependencies
         run: npm audit --prefix docs --audit-level=moderate
       - name: Build documentation
-        run: npm --prefix docs run docs:build
+        run: make docs-build
+      - name: Test documentation helpers
+        run: >-
+          uv run --locked --no-sync pytest docs/tests/test_site_tools.py -q
       - name: Install Playwright browser
         working-directory: docs
         run: npx playwright install --with-deps chromium
@@ -49,7 +66,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
-          path: docs/dist
+          path: docs/site
 
   deploy:
     name: deploy-pages

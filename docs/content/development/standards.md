@@ -40,8 +40,8 @@ assertion to make a check pass.
 
 Document only behavior supported by code and meaningful tests. Mark planned
 work as planned. Keep examples executable, use direct American English, and
-update `docs/navigation.mjs` when pages change. Preserve the site's theme,
-branding, and deployment configuration.
+update the navigation in `docs/zensical.toml` when pages change. Preserve the
+site theme, branding, and deployment configuration.
 
 ## Security and repository policy
 

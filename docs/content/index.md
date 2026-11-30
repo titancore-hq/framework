@@ -1,22 +1,21 @@
 ---
 title: Titanspan
-template: splash
-hero:
-  title: Titanspan
-  tagline: Engineer beyond limits.
-  actions:
-    - text: Get started
-      link: /framework/getting-started/installation/
-      variant: primary
-    - text: Explore the foundation
-      link: /framework/foundation/
-      variant: minimal
+hide:
+  - navigation
+  - toc
 ---
+
+# Titanspan
+
+**Engineer beyond limits.**
 
 Titanspan is an opinionated, async-first Python framework for agentic AI,
 stateful workflows, orchestration, and concurrent data processing. It aims
 to make applications expressive and consistent by composing proven Python
 libraries.
+
+[Get started](/framework/getting-started/installation/){ .md-button .md-button--primary }
+[Explore the foundation](/framework/foundation/){ .md-button }
 
 ## Current status
 

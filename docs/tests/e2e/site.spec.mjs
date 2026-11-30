@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const viewportWidths = [320, 375, 768, 1024, 1280, 1440, 1920, 2560];
+const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4322";
 const sampleRoutes = [
   "./",
   "./getting-started/installation",
@@ -23,7 +24,10 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("response", (response) => {
-    if (response.status() >= 400 && new URL(response.url()).origin === "http://127.0.0.1:4321") {
+    if (
+      response.status() >= 400 &&
+      new URL(response.url()).origin === `http://127.0.0.1:${testPort}`
+    ) {
       errors.push(`${response.status()} ${response.url()}`);
     }
   });
@@ -52,7 +56,10 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
         const response = await page.goto(route, { waitUntil: "domcontentloaded" });
         expect(response?.status()).toBe(200);
         await expect(page.locator("main h1")).toBeVisible();
-        await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+        const colorScheme = theme === "light" ? "default" : "slate";
+        await expect
+          .poll(() => page.evaluate(() => document.body.dataset.mdColorScheme))
+          .toBe(colorScheme);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
           `${width}px ${theme} ${route} should not overflow horizontally`,
@@ -70,62 +77,33 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   });
 
   await page.keyboard.press("Tab");
-  await expect(page.locator(":focus")).toHaveAttribute("class", /skip-link/);
+  await expect(page.locator(":focus")).toHaveAttribute("class", /md-skip/);
   await page.keyboard.press("Enter");
-  expect(new URL(page.url()).hash).toBe("#_top");
+  expect(new URL(page.url()).hash).toBe("#__skip");
 
-  const menuButton = page.getByRole("button", { name: /Menu/ });
+  const menuButton = page.locator('label[for="__drawer"]').first();
   await menuButton.click();
-  const sidebar = page.locator("#starlight__sidebar");
-  await expect.poll(() => sidebar.evaluate((element) => element.matches(":popover-open"))).toBe(true);
-  const foundationGroup = sidebar
-    .locator("summary")
-    .filter({ hasText: "Framework foundation" });
-  await expect(foundationGroup).toBeVisible();
-  const foundationDetails = foundationGroup.locator(
-    "xpath=ancestor::details[1]",
-  );
-  const foundationLink = sidebar.getByRole("link", {
-    name: "Application foundation",
-  });
-  if (await foundationDetails.evaluate((element) => element.open)) {
-    await foundationGroup.click();
-    await expect(foundationLink).toBeHidden();
-  }
-  await foundationGroup.focus();
-  await page.keyboard.press("Enter");
-  await expect(foundationLink).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect.poll(() => sidebar.evaluate((element) => element.matches(":popover-open"))).toBe(false);
-  await expect(menuButton).toBeFocused();
+  const sidebar = page.locator(".md-sidebar--primary");
+  await expect(sidebar.getByRole("link", { name: "Installation" })).toBeVisible();
+  await menuButton.click();
+  await expect(page.locator("#__drawer")).not.toBeChecked();
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("./foundation/", { waitUntil: "domcontentloaded" });
-  const desktopSidebar = page.locator("#starlight__sidebar");
+  const desktopSidebar = page.locator(".md-sidebar--primary");
+  const foundationLink = desktopSidebar.getByRole("link", {
+    name: "Application foundation",
+    exact: true,
+  });
+  await expect(foundationLink).toBeVisible();
   await expect(
-    desktopSidebar.getByRole("link", { name: "Application foundation" }),
-  ).toBeVisible();
-  const foundationSidebarLink = page
-    .locator("#starlight__sidebar")
-    .getByRole("link", { name: "Application foundation", exact: true });
-  await expect(foundationSidebarLink).toBeVisible();
-  const foundationGroupDesktop = desktopSidebar
-    .locator("summary")
-    .filter({ hasText: "Framework foundation" })
-    .locator("xpath=ancestor::details[1]");
-  await expect(
-    foundationGroupDesktop.getByRole("link", {
+    desktopSidebar.getByRole("link", {
       name: "Configuration",
       exact: true,
     }),
   ).toBeVisible();
-  const foundationNavigationLabel = desktopSidebar.getByRole("link", {
-    name: "Application foundation",
-    exact: true,
-  });
-  await expect(foundationNavigationLabel).toBeVisible();
   expect(
-    await foundationNavigationLabel.evaluate(
+    await foundationLink.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
@@ -133,7 +111,7 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   const searchButton = page.getByRole("button", { name: "Search" });
   await expect(searchButton).toBeEnabled();
   await searchButton.click();
-  const searchBox = page.locator('dialog input[type="text"]');
+  const searchBox = page.locator('.md-search input[type="text"]');
   await expect(searchBox).toBeVisible();
   await searchBox.fill("application lifecycle");
   await expect(
@@ -143,9 +121,11 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   await page.goto("./foundation/#lifecycle", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#lifecycle")).toHaveCount(1);
   expect(new URL(page.url()).pathname).toBe("/framework/foundation/");
-  await expect(page.getByRole("link", { name: "Edit page" })).toHaveAttribute(
+  await expect(
+    page.getByRole("link", { name: "Edit this page" }),
+  ).toHaveAttribute(
     "href",
-    "https://github.com/titanspan/framework/edit/main/docs/src/content/docs/foundation/index.md",
+    "https://github.com/titanspan/framework/edit/main/docs/content/foundation/index.md",
   );
 });
 
@@ -171,9 +151,8 @@ test("legacy clean and directory-index URLs resolve under the Pages base", async
 
 test("all rendered documentation links and anchors resolve", async ({ page }) => {
   test.setTimeout(180_000);
-  const routes = await collectRenderedRoutes(path.join(process.cwd(), "dist"));
+  const routes = await collectRenderedRoutes(path.join(process.cwd(), "site"));
   const internalTargets = new Map();
-  const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4321";
   const base = new URL(`http://127.0.0.1:${testPort}/framework/`);
 
   for (const route of routes) {
@@ -242,14 +221,22 @@ test("captures representative pages in light and dark modes", async ({ page }) =
 });
 
 async function setTheme(page, theme) {
-  await page.locator("starlight-theme-select select").first().selectOption(theme);
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+  const colorScheme = theme === "light" ? "default" : "slate";
+  await page
+    .locator(`input[data-md-color-scheme="${colorScheme}"]`)
+    .check({ force: true });
+  await expect
+    .poll(() => page.evaluate(() => document.body.dataset.mdColorScheme))
+    .toBe(colorScheme);
 }
 
 async function expectAssetsUseBasePath(page) {
-  await expect(page.locator('link[rel*="icon"]')).toHaveAttribute(
-    "href",
-    "/framework/titanspan-mark.png",
+  const iconHref = await page
+    .locator('link[rel*="icon"]')
+    .getAttribute("href");
+  expect(iconHref).not.toBeNull();
+  expect(new URL(iconHref, page.url()).pathname).toBe(
+    "/framework/assets/titanspan-mark.png",
   );
   const unbased = await page.evaluate(() => {
     const attrs = [

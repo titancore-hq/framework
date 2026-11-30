@@ -13,8 +13,8 @@ without narrating code line by line.
 
 Distinguish implemented and verified behavior from planned or unsupported
 work. Use accurate examples that run against the current package and locked
-dependencies. Update the Starlight sidebar in `docs/navigation.mjs` when
-adding or removing pages.
+dependencies. Update the navigation in `docs/zensical.toml` when adding or
+removing pages.
 
 Python docstrings follow PEP 257 and the Google-style convention. Each module,
 class, function, method, fixture, and test has a physically multiline

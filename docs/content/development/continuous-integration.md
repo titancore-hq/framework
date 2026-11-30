@@ -17,7 +17,7 @@ make ci
 `make check` covers Ruff linting and formatting, strict Pyright, Python
 standards, import boundaries, public API policy, repository configuration,
 unit and integration tests, and coverage. `make ci` adds dependency and
-license audits, secret scanning, package validation, documentation build and
+license audits, secret scanning, package validation, the Zensical build and
 browser checks, Docker, and pre-commit.
 
 The current workflow also verifies the package on supported Python versions,

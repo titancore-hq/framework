@@ -26,8 +26,8 @@ benchmark-results/
 htmlcov/
 site/
 node_modules/
-docs/.astro/
-docs/dist/
+docs/site/
+docs/.cache/
 docs/playwright-report/
 docs/test-results/
 docs/screenshots/

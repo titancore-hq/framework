@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4321";
+const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4322";
 const baseURL = `http://127.0.0.1:${testPort}/framework/`;
 
 export default defineConfig({
@@ -18,7 +18,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `npm run docs:preview -- --host 127.0.0.1 --port ${testPort} --ignore-lock`,
+    command:
+      `uv run --project .. --locked --no-sync zensical serve ` +
+      `--config-file zensical.toml --dev-addr 127.0.0.1:${testPort}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

@@ -10,7 +10,7 @@ repository's locked environment for framework development.
 - Python 3.12 or later.
 - [uv](https://docs.astral.sh/uv/) for Python environments and dependencies.
 - GNU Make for the canonical development commands.
-- Node.js 22.23.4 or later for the documentation site and browser checks.
+- Node.js 22.23.4 or later for documentation browser checks.
 - Docker Engine with Compose for container verification.
 
 ## Set up the framework repository

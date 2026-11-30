@@ -1,0 +1,72 @@
+[project]
+site_name = "Titanspan"
+site_description = "An async-first Python application framework for intelligent systems."
+site_url = "https://titanspan.github.io/framework/"
+repo_url = "https://github.com/titanspan/framework"
+edit_uri = "edit/main/docs/content/"
+docs_dir = "content"
+site_dir = "site"
+use_directory_urls = true
+not_in_nav = "404.md"
+extra_css = ["stylesheets/titanspan-brand.css"]
+nav = [
+  { "Getting started" = [
+    "getting-started/installation.md",
+    "getting-started/hello-world.md",
+  ] },
+  { "Framework foundation" = [
+    "foundation/index.md",
+    "config/index.md",
+    "architecture/index.md",
+    "testing/index.md",
+  ] },
+  { "Contributors" = [
+    "development/agent-workflow.md",
+    "development/continuous-integration.md",
+    "development/glossary.md",
+    "development/roadmap.md",
+    "development/standards.md",
+    "development/writing-standards.md",
+  ] },
+]
+
+[project.theme]
+variant = "modern"
+logo = "assets/logo.png"
+favicon = "assets/titanspan-mark.png"
+features = [
+  "navigation.expand",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.tracking",
+  "toc.follow",
+  "content.action.edit",
+]
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/titanspan/framework"
+
+[project.markdown_extensions]
+attr_list = {}
+admonition = {}
+toc = { permalink = true }
+
+[project.markdown_extensions.pymdownx.details]
+
+[project.markdown_extensions.pymdownx.superfences]

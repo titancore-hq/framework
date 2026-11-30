@@ -13,7 +13,7 @@
     "docs:test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight": "0.43.2",
     "@playwright/test": "1.65.1",
     "astro": "7.4.13"
   }

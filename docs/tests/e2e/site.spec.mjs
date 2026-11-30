@@ -55,8 +55,23 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
     await setTheme(page, theme);
     if (theme === "light") {
       await expect(
-        page.getByText("Engineer beyond limits.", { exact: true }),
+        page.getByRole("heading", {
+          name: /^Engineer beyond\s+limits\.$/,
+        }),
       ).toBeVisible();
+      const primaryNavigation = page.getByRole("navigation", {
+        name: "Primary navigation",
+      });
+      for (const [name, href] of [
+        ["Home", "/framework/"],
+        ["Getting started", "/framework/getting-started/installation/"],
+        ["Framework foundation", "/framework/foundation/"],
+        ["Contributors", "/framework/development/agent-workflow/"],
+      ]) {
+        await expect(
+          primaryNavigation.getByRole("link", { name, exact: true }),
+        ).toHaveAttribute("href", new URL(href, page.url()).href);
+      }
     }
     for (const width of viewportWidths) {
       await page.setViewportSize({ width, height: 1000 });
@@ -76,6 +91,31 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
       }
     }
   }
+});
+
+test("landing animation stays mounted after returning from documentation", async ({ page }) => {
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#hero canvas")).toHaveCount(1);
+
+  await page
+    .getByRole("navigation", { name: "Primary navigation" })
+    .getByRole("link", { name: "Getting started", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/framework\/getting-started\/installation\/$/);
+
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await expect(page.locator(".ts-home")).toBeAttached();
+  await expect(page.locator("#hero")).toHaveCount(1);
+  await expect(page.locator("#hero canvas")).toHaveCount(1);
+});
+
+test("landing animation initializes when reached from documentation", async ({ page }) => {
+  await page.goto("./getting-started/installation", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.locator(".md-header__button.md-logo").click();
+  await expect(page.locator(".ts-home")).toBeAttached();
+  await expect(page.locator("#hero canvas")).toHaveCount(1);
 });
 
 test("mobile navigation, nested sidebar, keyboard use, and search work", async ({ page }) => {
@@ -240,7 +280,15 @@ async function setTheme(page, theme) {
   if (currentScheme !== colorScheme) {
     const toggleName =
       colorScheme === "slate" ? "Switch to dark mode" : "Switch to light mode";
-    await page.getByTitle(toggleName).click();
+    const toggle = page.getByTitle(toggleName);
+    if (await toggle.isVisible()) {
+      await toggle.click();
+    } else {
+      const currentUrl = page.url();
+      await page.goto("./foundation/", { waitUntil: "domcontentloaded" });
+      await page.getByTitle(toggleName).click();
+      await page.goto(currentUrl, { waitUntil: "domcontentloaded" });
+    }
   }
   await expect
     .poll(() => page.evaluate(() => document.body.dataset.mdColorScheme))

@@ -9,6 +9,7 @@ site_dir = "site"
 use_directory_urls = true
 not_in_nav = "404.md"
 extra_css = ["stylesheets/titanspan-brand.css"]
+extra_javascript = ["javascripts/titanspan-home.js"]
 nav = [
   { "Getting started" = [
     "getting-started/installation.md",
@@ -34,6 +35,8 @@ nav = [
 variant = "modern"
 logo = "assets/logo.png"
 favicon = "assets/titanspan-mark.png"
+font.text = "Inter"
+font.code = "JetBrains Mono"
 features = [
   "navigation.expand",
   "navigation.footer",

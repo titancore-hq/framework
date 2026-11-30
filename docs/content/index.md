@@ -5,39 +5,37 @@ hide:
   - toc
 ---
 
-# Titanspan
+<div class="ts-home">
 
-**Engineer beyond limits.**
+<div class="mdx-hero" id="hero"></div>
 
-Titanspan is an opinionated, async-first Python framework for agentic AI,
-stateful workflows, orchestration, and concurrent data processing. It aims
-to make applications expressive and consistent by composing proven Python
-libraries.
+<nav class="md-tabs ts-site-tabs" aria-label="Primary navigation">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      <li class="md-tabs__item md-tabs__item--active">
+        <a class="md-tabs__link" href="/framework/" aria-current="page">Home</a>
+      </li>
+      <li class="md-tabs__item">
+        <a class="md-tabs__link" href="/framework/getting-started/installation/">Getting started</a>
+      </li>
+      <li class="md-tabs__item">
+        <a class="md-tabs__link" href="/framework/foundation/">Framework foundation</a>
+      </li>
+      <li class="md-tabs__item">
+        <a class="md-tabs__link" href="/framework/development/agent-workflow/">Contributors</a>
+      </li>
+    </ul>
+  </div>
+</nav>
 
-[Get started](/framework/getting-started/installation/){ .md-button .md-button--primary }
-[Explore the foundation](/framework/foundation/){ .md-button }
+<div class="mdx-teaser">
+  <div class="md-typeset md-grid">
+    <h1>Engineer<br />beyond limits.</h1>
+    <p>An expressive, async-first Python framework for generative AI, agentic applications, stateful workflows, and concurrent data processing.</p>
+    <p><small><em>Everything you need to build intelligent applications, together in one cohesive framework.</em></small></p>
+    <a href="/framework/foundation/" class="md-button md-button--primary">Learn more</a>
+    <a href="/framework/getting-started/installation/" class="md-button">Get started</a>
+  </div>
+</div>
 
-## Current status
-
-Titanspan is in early development. The active framework provides a minimal
-application lifecycle, path resolution, Pydantic Settings integration,
-Dishka dependency injection, and a FastAPI application boundary. The official
-application skeleton demonstrates this foundation in a working HTTP app.
-
-Database, queues, authentication, and other feature modules are not part of
-the current framework. Planned capabilities are not available APIs.
-
-## Start here
-
-- [Install the framework from source](/framework/getting-started/installation/).
-- [Run the Hello World example](/framework/getting-started/hello-world/).
-- [Read the application foundation guide](/framework/foundation/).
-- [Understand dependency ownership](/framework/architecture/).
-- [See current development status](/framework/development/roadmap/).
-
-## Development
-
-The project keeps its quality standards and development tooling. Start with
-`uv sync --locked`, then use `make check` for the standard gate and `make ci`
-for the extended checks. The MIT licensed repository is available on
-[GitHub](https://github.com/titanspan/framework).
+</div>

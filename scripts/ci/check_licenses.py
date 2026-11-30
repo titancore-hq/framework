@@ -186,7 +186,7 @@ def main() -> int:
             uv,
             "export",
             "--locked",
-            "--no-dev",
+            "--no-default-groups",
             "--no-emit-project",
             "--format",
             "requirements.txt",

@@ -7,7 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY src ./src
 
-RUN uv sync --locked --no-dev --no-editable \
+RUN uv sync --locked --no-default-groups --no-editable \
     && uv pip install --python .venv/bin/python httpx2==2.16.2
 
 FROM python:3.12-slim-bookworm AS runtime

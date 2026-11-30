@@ -128,7 +128,7 @@ def test_reports_missing_nested_section_pages(tmp_path: Path) -> None:
 
 
 def test_adds_aliases_for_nested_directory_pages(tmp_path: Path) -> None:
-    """Copy directory index pages to sibling HTML routes.
+    """Create sibling HTML routes with relative links preserved.
 
     These files keep extensionless and ``.html`` routes available on Pages.
     """
@@ -136,13 +136,19 @@ def test_adds_aliases_for_nested_directory_pages(tmp_path: Path) -> None:
 
     add_clean_url_aliases(tmp_path)
 
-    assert (tmp_path / "architecture.html").read_text(encoding="utf-8") == (
-        "architecture"
+    architecture = (tmp_path / "architecture.html").read_text(encoding="utf-8")
+    assert '<base href="./architecture/">' in architecture
+    assert '"base":"/framework/"' in architecture
+    assert "architecture" in architecture
+    scopes = (tmp_path / "container/scopes.html").read_text(encoding="utf-8")
+    assert '<base href="./scopes/">' in scopes
+    assert '"base":"/framework/"' in scopes
+    assert "scopes" in scopes
+    assert (tmp_path / "index.html").read_text(encoding="utf-8") == (
+        "<html><head></head><body>home</body></html>"
     )
-    assert (tmp_path / "container/scopes.html").read_text(
-        encoding="utf-8"
-    ) == "scopes"
-    assert (tmp_path / "index.html").read_text(encoding="utf-8") == "home"
+    not_found = (tmp_path / "404.html").read_text(encoding="utf-8")
+    assert '"base":"/framework/"' in not_found
 
 
 def test_rejects_conflicting_alias_files(tmp_path: Path) -> None:
@@ -152,7 +158,9 @@ def test_rejects_conflicting_alias_files(tmp_path: Path) -> None:
     """
     architecture = tmp_path / "architecture"
     architecture.mkdir()
-    (architecture / "index.html").write_text("page", encoding="utf-8")
+    (architecture / "index.html").write_text(
+        "<html><head></head><body>page</body></html>", encoding="utf-8"
+    )
     (tmp_path / "architecture.html").write_text("other", encoding="utf-8")
 
     with pytest.raises(FileExistsError, match=r"architecture\.html"):
@@ -179,9 +187,25 @@ def _write_site_pages(root: Path) -> None:
         root: Temporary site directory.
     """
     site_pages = (
-        ("index.html", "home"),
-        ("architecture/index.html", "architecture"),
-        ("container/scopes/index.html", "scopes"),
+        ("index.html", "<html><head></head><body>home</body></html>"),
+        (
+            "404.html",
+            '<html><head><script id="__config" '
+            'type="application/json">{"base":"/framework"}'
+            "</script></head><body>not found</body></html>",
+        ),
+        (
+            "architecture/index.html",
+            '<html><head><script id="__config" '
+            'type="application/json">{"base":".."}'
+            "</script></head><body>architecture</body></html>",
+        ),
+        (
+            "container/scopes/index.html",
+            '<html><head><script id="__config" '
+            'type="application/json">{"base":".."}'
+            "</script></head><body>scopes</body></html>",
+        ),
     )
     for relative, contents in site_pages:
         target = root / relative

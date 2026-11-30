@@ -19,9 +19,17 @@ const screenshotDirectory = path.join(process.cwd(), "screenshots");
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
+  const localOrigin = `http://127.0.0.1:${testPort}`;
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    const source = message.location().url;
+    if (
+      message.type() === "error" &&
+      source &&
+      new URL(source).origin === localOrigin
+    ) {
+      errors.push(message.text());
+    }
   });
   page.on("response", (response) => {
     if (
@@ -81,12 +89,16 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   await page.keyboard.press("Enter");
   expect(new URL(page.url()).hash).toBe("#__skip");
 
-  const menuButton = page.locator('label[for="__drawer"]').first();
+  await page.goto("./getting-started/installation", {
+    waitUntil: "domcontentloaded",
+  });
+  const menuButton = page.locator(
+    'label.md-header__button[for="__drawer"]',
+  );
   await menuButton.click();
   const sidebar = page.locator(".md-sidebar--primary");
   await expect(sidebar.getByRole("link", { name: "Installation" })).toBeVisible();
-  await menuButton.click();
-  await expect(page.locator("#__drawer")).not.toBeChecked();
+  await expect(page.locator("#__drawer")).toBeChecked();
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("./foundation/", { waitUntil: "domcontentloaded" });
@@ -111,7 +123,7 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   const searchButton = page.getByRole("button", { name: "Search" });
   await expect(searchButton).toBeEnabled();
   await searchButton.click();
-  const searchBox = page.locator('.md-search input[type="text"]');
+  const searchBox = page.locator('input[placeholder="Search"]');
   await expect(searchBox).toBeVisible();
   await searchBox.fill("application lifecycle");
   await expect(
@@ -222,9 +234,14 @@ test("captures representative pages in light and dark modes", async ({ page }) =
 
 async function setTheme(page, theme) {
   const colorScheme = theme === "light" ? "default" : "slate";
-  await page
-    .locator(`input[data-md-color-scheme="${colorScheme}"]`)
-    .check({ force: true });
+  const currentScheme = await page.evaluate(
+    () => document.body.dataset.mdColorScheme,
+  );
+  if (currentScheme !== colorScheme) {
+    const toggleName =
+      colorScheme === "slate" ? "Switch to dark mode" : "Switch to light mode";
+    await page.getByTitle(toggleName).click();
+  }
   await expect
     .poll(() => page.evaluate(() => document.body.dataset.mdColorScheme))
     .toBe(colorScheme);

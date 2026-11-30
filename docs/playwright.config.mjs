@@ -18,9 +18,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command:
-      `uv run --project .. --locked --no-sync zensical serve ` +
-      `--config-file zensical.toml --dev-addr 127.0.0.1:${testPort}`,
+    command: "node scripts/serve_site.mjs",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

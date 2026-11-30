@@ -4,7 +4,6 @@ The memory store must be scoped to the application's native container.
 """
 
 import json
-import logging
 from asyncio import sleep
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -16,6 +15,7 @@ from titanspan.collections import Collection, collect
 from titanspan.concurrency import Concurrent
 from titanspan.facades import Cache, Config, Event, Log, Storage
 from titanspan.foundation import ApplicationSettings, bootstrap
+from titanspan.logging import LogManager, MemoryLogDriver
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -44,7 +44,7 @@ async def test_configuration_and_memory_cache_are_application_owned() -> None:
 
 async def test_standard_bootstrap_composes_events_storage_and_logging(
     tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Use application settings to configure the local service boundaries.
@@ -65,38 +65,72 @@ async def test_standard_bootstrap_composes_events_storage_and_logging(
         """
         events.append(event)
 
-    with caplog.at_level(logging.DEBUG, logger="titanspan"):
-        async with bootstrap() as app:
-            assert Config.get("app.name") == "Configured"
-            assert Config.get("missing.field", default="fallback") == "fallback"
-            assert Config.get("app.name.missing", default=1) == 1
-            Event.listen(str, listener)
-            await Event.dispatch("ready")
-            assert events == ["ready"]
-            disk = await Storage.disk()
-            await disk.put("documents/report.txt", b"local")
-            assert await disk.exists("documents/report.txt")
-            assert await disk.get("documents/report.txt") == b"local"
-            for invalid in ("../outside.txt", str(other), "."):
-                with pytest.raises(ValueError, match="Storage paths"):
-                    await disk.get(invalid)
-            (tmp_path / "disk" / "escape").symlink_to(other)
-            with pytest.raises(ValueError, match="inside the disk"):
-                await disk.get("escape")
-            await disk.delete("documents/report.txt")
-            assert not await disk.exists("documents/report.txt")
-            with pytest.raises(ValueError, match="local"):
-                await Storage.disk("remote")
-            Log.info("application started")
-            async with app.scope():
-                Log.debug("execution debug")
-                Log.warning("execution warning")
-                Log.error("execution error")
-            Log.info("application resumed")
+    async with bootstrap() as app:
+        assert Config.get("app.name") == "Configured"
+        assert Config.get("missing.field", default="fallback") == "fallback"
+        assert Config.get("app.name.missing", default=1) == 1
+        Event.listen(str, listener)
+        await Event.dispatch("ready")
+        assert events == ["ready"]
+        disk = await Storage.disk()
+        await disk.put("documents/report.txt", b"local")
+        assert await disk.exists("documents/report.txt")
+        assert await disk.get("documents/report.txt") == b"local"
+        for invalid in ("../outside.txt", str(other), "."):
+            with pytest.raises(ValueError, match="Storage paths"):
+                await disk.get(invalid)
+        (tmp_path / "disk" / "escape").symlink_to(other)
+        with pytest.raises(ValueError, match="inside the disk"):
+            await disk.get("escape")
+        await disk.delete("documents/report.txt")
+        assert not await disk.exists("documents/report.txt")
+        with pytest.raises(ValueError, match="local"):
+            await Storage.disk("remote")
+        Log.info("application started")
+        async with app.scope():
+            Log.debug("execution debug")
+            Log.warning("execution warning")
+            Log.error("execution error")
+        Log.info("application resumed")
 
-    messages = [json.loads(record.message) for record in caplog.records]
-    assert messages[0]["execution_id"] == messages[-1]["execution_id"]
-    assert messages[0]["execution_id"] != messages[1]["execution_id"]
+    messages = [
+        json.loads(line) for line in capsys.readouterr().err.splitlines()
+    ]
+    assert (
+        messages[0]["context"]["execution_id"]
+        == messages[-1]["context"]["execution_id"]
+    )
+    assert (
+        messages[0]["context"]["execution_id"]
+        != messages[1]["context"]["execution_id"]
+    )
+
+
+async def test_logging_facade_uses_redacted_writer_and_closes_resources() -> (
+    None
+):
+    """Route native Structlog calls through the app-owned safe writer.
+
+    The logging manager closes its resolved channel during app shutdown.
+    """
+    settings = ApplicationSettings(
+        logging={"channels": {"default": {"driver": "memory"}}}
+    )
+    app = bootstrap(settings)
+
+    async with app:
+        manager = await app.make(LogManager)
+        driver = manager.channel().channel.driver
+        assert isinstance(driver, MemoryLogDriver)
+
+        fields = {"access_token": "private-value"}
+        Log.native().info("credential checked", **fields)
+
+        record = driver.records[0]
+        assert record.message == "credential checked"
+        assert "private-value" not in repr(record.context)
+
+    assert driver.closed
 
 
 async def test_cache_remember_and_expiration() -> None:

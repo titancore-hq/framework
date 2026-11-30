@@ -6,7 +6,6 @@ Optional infrastructure stays inactive until its settings select it.
 from pathlib import Path
 
 from dishka.provider import BaseProvider
-from structlog.stdlib import BoundLogger
 
 from titanspan.agents import AgentProvider
 from titanspan.cache.service_provider import CacheProvider
@@ -19,7 +18,7 @@ from titanspan.foundation.application import Application
 from titanspan.foundation.service_provider import ServiceProvider
 from titanspan.hashing import HashingServiceProvider
 from titanspan.http.client import HttpClientProvider
-from titanspan.logging import application_logger
+from titanspan.logging import LoggingServiceProvider
 from titanspan.validation import ValidationServiceProvider
 
 
@@ -27,7 +26,9 @@ def bootstrap(
     settings: ApplicationSettings | None = None,
     *,
     base_path: str | Path | None = None,
-    providers: tuple[BaseProvider | type[ServiceProvider], ...] = (),
+    providers: tuple[
+        BaseProvider | ServiceProvider | type[ServiceProvider], ...
+    ] = (),
 ) -> Application:
     """Compose standard providers with optional application additions.
 
@@ -62,9 +63,8 @@ def bootstrap(
     app = Application(
         base_path=root,
         settings=config,
-        providers=(*native, *providers),
+        providers=(*native, LoggingServiceProvider, *providers),
     )
-    app.instance(BoundLogger, application_logger(json_logs=config.json_logs))
     app.singleton(EventDispatcher)
     if config.storage_root is not None:
         app.instance(LocalDisk, LocalDisk(config.storage_root))

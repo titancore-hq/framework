@@ -195,6 +195,7 @@ class ApplicationSettings(Settings):
     cache: CacheConfig = Field(default_factory=CacheConfig)
     ai: AIConfig = Field(default_factory=AIConfig)
     hashing: HashingConfig = Field(default_factory=HashingConfig)
+    logging: dict[str, object] = Field(default_factory=dict)
     validation: ValidationConfig = Field(default_factory=ValidationConfig)
     json_logs: bool = False
     storage_root: Path | None = None

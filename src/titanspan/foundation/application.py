@@ -19,6 +19,7 @@ from titanspan.config import ConfigManager, ConfigServiceProvider, Settings
 from titanspan.config.application import ApplicationSettings
 from titanspan.container import Container
 from titanspan.container.injection import RequestScopeMiddleware
+from titanspan.contracts.foundation import ApplicationPaths
 from titanspan.foundation.exceptions import ApplicationLifecycleError
 from titanspan.validation import install_validation_handlers
 
@@ -43,7 +44,9 @@ class Application(Container):
         self,
         base_path: str | Path | None = None,
         *,
-        providers: tuple[BaseProvider | type[ServiceProvider], ...] = (),
+        providers: tuple[
+            BaseProvider | ServiceProvider | type[ServiceProvider], ...
+        ] = (),
         settings: Settings | None = None,
         config_repository: ConfigRepository | None = None,
     ) -> None:
@@ -75,6 +78,7 @@ class Application(Container):
         ]
         native.append(ConfigServiceProvider(repository))
         context: dict[object, object] = {}
+        context[ApplicationPaths] = self
         if selected_settings is not None:
             settings_type = type(selected_settings)
             settings_provider = Provider()
@@ -98,10 +102,11 @@ class Application(Container):
             container=self,
         )
         self._application_providers = tuple(
-            value(self)
+            value(self) if isinstance(value, type) else value.bind(self)
             for value in providers
             if not isinstance(value, BaseProvider)
         )
+        self._started_application_providers: list[ServiceProvider] = []
 
     @property
     def asgi(self) -> FastAPI:
@@ -154,6 +159,7 @@ class Application(Container):
             self._asgi.state.dishka_container = self.native
             with activate(self._application_scope()):
                 for provider in self._application_providers:
+                    self._started_application_providers.append(provider)
                     await provider.boot()
         except BaseException as exc:
             await self._close(exc)
@@ -165,6 +171,39 @@ class Application(Container):
         Repeated shutdown calls are safe.
         """
         await self.close()
+
+    async def _close(self, exception: BaseException | None) -> None:
+        """Shut down bound providers before Dishka releases app services.
+
+        Args:
+            exception: Active application failure passed to native cleanup.
+        """
+        if self._closed:
+            return
+
+        failures: list[BaseException] = []
+        if self._root is not None:
+            scope = self._application_scope()
+            with activate(scope):
+                for provider in reversed(self._started_application_providers):
+                    try:
+                        await provider.shutdown()
+                    except BaseException as shutdown_error:
+                        failures.append(shutdown_error)
+
+        try:
+            await super()._close(exception)
+        except BaseException as close_error:
+            failures.append(close_error)
+
+        if failures:
+            if exception is not None:
+                failures.insert(0, exception)
+            message = "Application shutdown failed."
+            raise BaseExceptionGroup(
+                message,
+                failures,
+            )
 
     @asynccontextmanager
     async def _lifespan(self, _asgi: FastAPI) -> AsyncGenerator[None]:

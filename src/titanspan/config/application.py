@@ -59,6 +59,18 @@ class AIConfig(BaseModel):
     model: str | None = None
 
 
+class ValidationConfig(BaseModel):
+    """Set Pydantic coercion and object extraction defaults.
+
+    Per-call validation options can override these application values.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    strict: bool = False
+    from_attributes: bool = False
+
+
 class HashingArgon2Config(BaseModel):
     """Validate Argon2id generation parameters during settings loading.
 
@@ -183,6 +195,7 @@ class ApplicationSettings(Settings):
     cache: CacheConfig = Field(default_factory=CacheConfig)
     ai: AIConfig = Field(default_factory=AIConfig)
     hashing: HashingConfig = Field(default_factory=HashingConfig)
+    validation: ValidationConfig = Field(default_factory=ValidationConfig)
     json_logs: bool = False
     storage_root: Path | None = None
 
@@ -198,4 +211,5 @@ __all__ = [
     "HashingConfig",
     "HashingExecutionConfig",
     "HashingVerificationConfig",
+    "ValidationConfig",
 ]

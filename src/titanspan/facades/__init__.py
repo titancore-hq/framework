@@ -15,6 +15,7 @@ from titanspan.facades.http import Http
 from titanspan.facades.log import Log
 from titanspan.facades.memory import Memory
 from titanspan.facades.storage import Storage
+from titanspan.facades.validation import Validation
 
 __all__ = [
     "DB",
@@ -29,4 +30,5 @@ __all__ = [
     "Log",
     "Memory",
     "Storage",
+    "Validation",
 ]

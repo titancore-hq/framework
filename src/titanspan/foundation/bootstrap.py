@@ -20,6 +20,7 @@ from titanspan.foundation.service_provider import ServiceProvider
 from titanspan.hashing import HashingServiceProvider
 from titanspan.http.client import HttpClientProvider
 from titanspan.logging import application_logger
+from titanspan.validation import ValidationServiceProvider
 
 
 def bootstrap(
@@ -48,6 +49,7 @@ def bootstrap(
     native: list[BaseProvider] = [
         AgentProvider(),
         HashingServiceProvider(),
+        ValidationServiceProvider(),
         CacheStoresProvider(
             redis_url, config.cache.memory_size, config.cache.prefix
         ),

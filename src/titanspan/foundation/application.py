@@ -20,6 +20,7 @@ from titanspan.config.application import ApplicationSettings
 from titanspan.container import Container
 from titanspan.container.injection import RequestScopeMiddleware
 from titanspan.foundation.exceptions import ApplicationLifecycleError
+from titanspan.validation import install_validation_handlers
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -90,6 +91,7 @@ class Application(Container):
         )
 
         self._asgi = FastAPI(lifespan=self._lifespan)
+        install_validation_handlers(self._asgi)
         self._asgi.add_middleware(
             RequestScopeMiddleware,
             root=lambda: self.native,

@@ -57,7 +57,7 @@ yaml-check: ## Validate YAML syntax, indentation, and repository style
 	uv run --locked yamllint --strict .
 
 types: ## Run strict Pyright over source, tests, and examples
-	uv run --locked --extra ai pyright
+	uv run --locked pyright
 
 architecture-check: ## Enforce the retained package dependency boundary
 	uv run --locked lint-imports
@@ -135,7 +135,7 @@ audit: ## Audit every locked runtime and development dependency
 		--requirement .cache/ci/audit-requirements.txt
 
 license-check: ## Audit locked runtime dependency license metadata
-	uv run --locked --extra ai python -m scripts.ci.check_licenses
+	uv run --locked python -m scripts.ci.check_licenses
 
 secrets-check: ## Scan tracked files against the reviewed secret baseline
 	uv run --locked pre-commit run detect-secrets --all-files

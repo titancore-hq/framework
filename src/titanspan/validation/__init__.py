@@ -17,6 +17,7 @@ from titanspan.validation.configuration import ValidationConfiguration
 from titanspan.validation.exceptions import (
     AsyncValidationRequiredError,
     ValidationConfigurationError,
+    ValidationError,
     ValidationException,
 )
 from titanspan.validation.fastapi import install_validation_handlers
@@ -30,6 +31,7 @@ __all__ = [
     "AsyncValidationRuleCheck",
     "ValidationConfiguration",
     "ValidationConfigurationError",
+    "ValidationError",
     "ValidationErrorBody",
     "ValidationException",
     "ValidationIssue",

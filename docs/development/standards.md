@@ -58,6 +58,7 @@ and put providers in `service_provider.py`. Export public names from the
 component initializer. Keep facades in `titanspan.facades` and inject a
 facade through Dishka. Use a native service when a facade adds no value.
 
-Run `make ai-smoke` to verify the optional AI profile with Docker.
+Run `make ai-smoke` to verify AI integrations against disposable Docker
+services.
 The coverage gate includes this profile. The standard compatibility
 matrix exercises the core package.

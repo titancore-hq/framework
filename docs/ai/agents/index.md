@@ -2,9 +2,8 @@
 title: Agents
 ---
 
-Use the optional `titanspan[ai]` profile to run agents. Declare agents
-as application-owned classes. LangChain builds the graph, selects tools,
-and runs the agent through LangGraph.
+Declare agents as application-owned classes. LangChain builds the graph,
+selects tools, and runs the agent through LangGraph.
 
 ```python
 from titanspan.agents import Agent

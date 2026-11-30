@@ -12,8 +12,7 @@ _EMPTY_ISSUES_ERROR = "A validation failure requires at least one issue."
 _GENERIC_ATTRIBUTE = "value"
 
 
-# Preserve the established component exception name in the public API.
-class ValidationException(ValueError):  # noqa: N818
+class ValidationError(ValueError):
     """Report schema or application-rule failures with safe field details.
 
     Attributes:
@@ -50,6 +49,10 @@ class ValidationException(ValueError):  # noqa: N818
     field_errors: Mapping[str, tuple[str, ...]]
 
 
+# Keep the established public name as an alias for existing application code.
+ValidationException = ValidationError
+
+
 class ValidationConfigurationError(ValueError):
     """Report invalid Validation settings without retaining their values.
 
@@ -67,5 +70,6 @@ class AsyncValidationRequiredError(RuntimeError):
 __all__ = [
     "AsyncValidationRequiredError",
     "ValidationConfigurationError",
+    "ValidationError",
     "ValidationException",
 ]

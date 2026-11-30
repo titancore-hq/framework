@@ -32,6 +32,12 @@ from titanspan.validation import (
     AsyncValidationRule as ComponentAsyncValidationRule,
 )
 from titanspan.validation import (
+    ValidationError as ComponentValidationError,
+)
+from titanspan.validation import (
+    ValidationException as ComponentValidationException,
+)
+from titanspan.validation import (
     ValidationIssue as ComponentValidationIssue,
 )
 from titanspan.validation import (
@@ -62,4 +68,5 @@ def test_contract_and_component_exports_preserve_canonical_objects() -> None:
     assert ValidationRule is ComponentValidationRule
     assert ValidationService is DomainValidationService
     assert ValidationService is ComponentValidationService
+    assert ComponentValidationException is ComponentValidationError
     assert Validation.service_contract is ValidationService

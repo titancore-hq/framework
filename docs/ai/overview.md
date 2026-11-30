@@ -2,8 +2,8 @@
 title: AI models and embeddings
 ---
 
-Install with `uv sync --locked --extra ai` in the framework checkout.
-In an application, declare the `titanspan[ai]` dependency.
+The standard package includes its LangChain model and embedding dependencies.
+Model resources remain lazy until an application requests them.
 
 Register `ModelProvider` from `titanspan.ai` with two model factories.
 Use settings to select native models and identifiers.

@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
     from langchain_core.tools import BaseTool
 
-    # LangGraph publishes inline graph types without a module stub marker.
+    # Pyright cannot resolve LangGraph inline types from package stub metadata.
     from langgraph.graph import state  # pyright: ignore[reportMissingTypeStubs]
     from langgraph.types import Command
 

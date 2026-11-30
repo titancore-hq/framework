@@ -30,4 +30,4 @@ export TITANSPAN_SMOKE_CHECKPOINTS="redis://$(compose port checkpoints 6379)"
 export TITANSPAN_SMOKE_QUEUE="redis://$(compose port queue 6379)"
 export TITANSPAN_SMOKE_COMPOSE_PROJECT="$project"
 
-uv run --locked --extra ai pytest tests/ai -m integration -q "$@"
+uv run --locked pytest tests/ai -m integration -q "$@"

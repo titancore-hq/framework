@@ -26,6 +26,7 @@ benchmark-results/
 htmlcov/
 site/
 node_modules/
+app/
 docs/site/
 docs/.cache/
 docs/playwright-report/

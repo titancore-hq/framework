@@ -17,7 +17,7 @@ from titanspan.events import EventDispatcher
 from titanspan.filesystem import LocalDisk
 from titanspan.foundation.application import Application
 from titanspan.foundation.service_provider import ServiceProvider
-from titanspan.hashing import PasswordHasher
+from titanspan.hashing import HashingServiceProvider
 from titanspan.http.client import HttpClientProvider
 from titanspan.logging import application_logger
 
@@ -47,6 +47,7 @@ def bootstrap(
     redis_url = str(config.cache.url) if config.cache.url is not None else None
     native: list[BaseProvider] = [
         AgentProvider(),
+        HashingServiceProvider(),
         CacheStoresProvider(
             redis_url, config.cache.memory_size, config.cache.prefix
         ),
@@ -62,7 +63,7 @@ def bootstrap(
         providers=(*native, *providers),
     )
     app.instance(BoundLogger, application_logger(json_logs=config.json_logs))
-    app.singleton(PasswordHasher).singleton(EventDispatcher)
+    app.singleton(EventDispatcher)
     if config.storage_root is not None:
         app.instance(LocalDisk, LocalDisk(config.storage_root))
     return app

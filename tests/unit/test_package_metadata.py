@@ -13,30 +13,49 @@ pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
     "alembic",
     "anyio",
+    "argon2-cffi",
+    "babel",
+    "bcrypt",
     "blinker",
-    "fsspec",
     "cashews",
-    "more-itertools",
-    "pwdlib",
-    "pyjwt",
-    "structlog",
     "dishka",
     "fastapi",
+    "fsspec",
     "httpx",
+    "langchain",
+    "langchain-core",
+    "langchain-mcp-adapters",
+    "langchain-openai",
+    "langchain-postgres",
+    "langchain-text-splitters",
+    "langgraph",
+    "langgraph-checkpoint-postgres",
+    "langgraph-checkpoint-redis",
+    "more-itertools",
+    "num2words",
     "pgvector",
     "psycopg",
+    "pydantic",
     "pydantic-settings",
+    "pyjwt",
     "python-dotenv",
     "redis",
+    "rich",
     "sqlalchemy",
+    "starlette",
+    "structlog",
+    "taskiq",
+    "taskiq-redis",
+    "tenacity",
+    "typer",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
 
 
 def test_runtime_dependencies_match_the_retained_foundation() -> None:
-    """Install only libraries required by current application composition.
+    """Declare every direct dependency used by framework components.
 
-    Keep the AI integration dependencies in an explicit optional extra.
+    Keep developer and documentation tools outside runtime requirements.
     """
     project_path = Path(__file__).resolve().parents[2] / "pyproject.toml"
     metadata = tomllib.loads(project_path.read_text(encoding="utf-8"))
@@ -51,12 +70,9 @@ def test_runtime_dependencies_match_the_retained_foundation() -> None:
 
     assert runtime_names == RUNTIME_DEPENDENCIES
     assert development_names >= QUALITY_TOOLS
-    extras = project["optional-dependencies"]
-    assert set(extras) == {"ai"}
-    assert {Requirement(value).name for value in extras["ai"]} >= {
-        "langchain",
-        "langgraph",
-        "langgraph-checkpoint-postgres",
-        "langgraph-checkpoint-redis",
-    }
-    assert not project.get("scripts")
+    assert "pwdlib" not in runtime_names
+    assert "zensical" not in runtime_names
+    assert {
+        Requirement(value).name
+        for value in metadata["dependency-groups"]["docs"]
+    } == {"zensical"}

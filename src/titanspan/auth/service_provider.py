@@ -13,7 +13,7 @@ from titanspan.auth.service import (
     SubjectLookup,
 )
 from titanspan.container import Provider, Scope, provide
-from titanspan.hashing import PasswordHasher
+from titanspan.contracts.hashing import Hasher
 
 
 class RequestIdentity:
@@ -52,7 +52,7 @@ class AuthProvider(Provider):
         self._subjects = subjects
 
     @provide(scope=Scope.APP)
-    async def authentication(self, hasher: PasswordHasher) -> Authentication:
+    async def authentication(self, hasher: Hasher) -> Authentication:
         """Create the native-backed authentication service lazily.
 
         Generate the dummy hash once per application.
@@ -62,7 +62,7 @@ class AuthProvider(Provider):
             self._accounts,
             self._subjects,
             hasher,
-            await hasher.make(token_urlsafe(32)),
+            await hasher.make_async(token_urlsafe(32)),
         )
 
     @provide(scope=Scope.REQUEST)

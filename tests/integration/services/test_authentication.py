@@ -76,8 +76,8 @@ async def test_bearer_identity_lives_in_one_request() -> None:
 
     async with app:
         password = token_urlsafe(16)
-        hashed = await Hash.make(password)
-        assert await Hash.check(password, hashed)
+        hashed = await Hash.make_async(password)
+        assert await Hash.check_async(password, hashed)
         assert not Hash.needs_rehash(hashed)
         records["alice"] = LoginRecord(Principal("alice"), hashed)
         token = await Auth.attempt(

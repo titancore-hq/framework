@@ -140,7 +140,7 @@ async def test_protected_native_ai_endpoint_uses_standard_services() -> None:
         async with app.scope(), DB.transaction():
             await Account.create(
                 username="alice",
-                password_hash=await Hash.make(password),
+                password_hash=await Hash.make_async(password),
             )
         async with AsyncClient(
             transport=ASGITransport(app=app.asgi),

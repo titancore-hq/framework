@@ -1,4 +1,4 @@
-"""Authenticate application accounts with pwdlib and expiring PyJWT tokens.
+"""Authenticate application accounts with the configured hasher and PyJWT.
 
 The application supplies the account and subject lookup policies.
 """
@@ -11,7 +11,7 @@ import jwt
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from titanspan.hashing import PasswordHasher
+from titanspan.contracts.hashing import Hasher
 
 _ALGORITHM = "HS256"
 
@@ -75,7 +75,7 @@ class Authentication:
         settings: AuthSettings,
         accounts: AccountLookup,
         subjects: SubjectLookup,
-        hasher: PasswordHasher,
+        hasher: Hasher,
         dummy_hash: str,
     ) -> None:
         """Retain the application settings and lookup callbacks.
@@ -97,7 +97,7 @@ class Authentication:
         hashed = (
             record.password_hash if record is not None else self._dummy_hash
         )
-        valid = await self._hasher.check(
+        valid = await self._hasher.check_async(
             credentials.password.get_secret_value(),
             hashed,
         )

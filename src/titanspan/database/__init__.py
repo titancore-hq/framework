@@ -4,7 +4,10 @@ SQLAlchemy, Psycopg 3, pgvector-python, and Alembic provide the underlying
 database mechanisms.
 """
 
-from pgvector.sqlalchemy import VECTOR
+# pgvector-python exposes runtime SQLAlchemy types without Pyright stubs.
+from pgvector.sqlalchemy import (  # pyright: ignore[reportMissingTypeStubs]
+    VECTOR,
+)
 
 from titanspan.database.model import Model
 from titanspan.database.providers import DatabaseProvider

@@ -66,7 +66,14 @@ def test_application_public_methods_use_snake_case() -> None:
         if not name.startswith("_") and callable(value)
     }
 
-    assert public_methods == {"path", "shutdown", "startup"}
+    assert public_methods == {
+        "bootstrap",
+        "has_been_bootstrapped",
+        "load_environment_from",
+        "path",
+        "shutdown",
+        "startup",
+    }
     assert all(PUBLIC_NAME.fullmatch(name) for name in public_methods)
     assert isinstance(Application, type)
     assert isinstance(Settings, type)

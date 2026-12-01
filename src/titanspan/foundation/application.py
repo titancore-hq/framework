@@ -14,7 +14,11 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI
 
+from titanspan.foundation.bootstrap import (
+    LoadEnvironmentVariables,
+)
 from titanspan.foundation.exceptions import ApplicationLifecycleError
+from titanspan.support import Env
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -47,27 +51,39 @@ class Application:
                 application scope.
         """
         root = Path.cwd() if base_path is None else Path(base_path)
+
         self._base_path = root.expanduser().resolve()
+        self._environment_file = ".env"
+        self._env = Env()
+
+        self._bootstrapped = False
         self._started = False
         self._closed = False
 
         selected_providers = list(providers)
         context: dict[object, object] = {}
+
         if settings is not None:
             settings_type = type(settings)
+
             settings_provider = Provider()
             settings_provider.from_context(
                 provides=settings_type,
                 scope=Scope.APP,
             )
+
             selected_providers.append(settings_provider)
             context[settings_type] = settings
+
         selected_providers.append(FastapiProvider())
+
         self._container = make_async_container(
             *selected_providers,
             context=context,
         )
+
         self._asgi = FastAPI(lifespan=self._lifespan)
+
         setup_dishka(self._container, self._asgi)
 
     @property
@@ -89,6 +105,24 @@ class Application:
         return self._base_path
 
     @property
+    def env(self) -> Env:
+        """Return the application environment repository.
+
+        Returns:
+            The mutable environment repository populated during bootstrap.
+        """
+        return self._env
+
+    @property
+    def environment_file_path(self) -> Path:
+        """Return the full path to the environment file.
+
+        Returns:
+            The configured environment file beneath the application root.
+        """
+        return self.path(self._environment_file)
+
+    @property
     def services(self) -> AsyncContainer:
         """Return the started Dishka container.
 
@@ -101,7 +135,9 @@ class Application:
         """
         if not self._started or self._closed:
             message = "Application services are available after startup."
+
             raise ApplicationLifecycleError(message)
+
         return self._container
 
     def path(self, *parts: str) -> Path:
@@ -115,8 +151,58 @@ class Application:
         """
         return self._base_path.joinpath(*parts)
 
+    def load_environment_from(self, file: str) -> Self:
+        """Select the environment file loaded during bootstrap.
+
+        Args:
+            file: Trusted filename relative to the application root.
+
+        Returns:
+            This application for fluent configuration.
+
+        Raises:
+            ApplicationLifecycleError: If bootstrap or shutdown has begun.
+        """
+        if self._bootstrapped or self._closed:
+            message = (
+                "The environment file cannot be changed after "
+                "bootstrap or shutdown."
+            )
+
+            raise ApplicationLifecycleError(message)
+
+        self._environment_file = file
+
+        return self
+
+    def has_been_bootstrapped(self) -> bool:
+        """Determine if the application has been bootstrapped.
+
+        Returns:
+            Whether environment loading has completed.
+        """
+        return self._bootstrapped
+
+    def bootstrap(self) -> None:
+        """Load environment values once before service startup.
+
+        Raises:
+            ApplicationLifecycleError: If the application is already closed.
+        """
+        if self._closed:
+            message = "A closed application cannot be bootstrapped."
+
+            raise ApplicationLifecycleError(message)
+
+        if self.has_been_bootstrapped():
+            return
+
+        LoadEnvironmentVariables().bootstrap(self)
+
+        self._bootstrapped = True
+
     async def startup(self) -> None:
-        """Start the application-owned Dishka container.
+        """Bootstrap the application and make its services available.
 
         Raises:
             ApplicationLifecycleError: If startup already completed or the
@@ -124,7 +210,10 @@ class Application:
         """
         if self._closed or self._started:
             message = "Application startup is only available once."
+
             raise ApplicationLifecycleError(message)
+
+        self.bootstrap()
 
         await self._container.__aenter__()
         self._started = True
@@ -144,6 +233,7 @@ class Application:
             This started application.
         """
         await self.startup()
+
         return self
 
     async def __aexit__(
@@ -160,11 +250,15 @@ class Application:
             traceback: Traceback associated with the body exception.
         """
         del exc_type, traceback
+
         await self._close(exc)
 
     @asynccontextmanager
-    async def _lifespan(self, _asgi: FastAPI) -> AsyncGenerator[None, None]:
-        """Pair ASGI startup and shutdown with the Dishka container.
+    async def _lifespan(
+        self,
+        _asgi: FastAPI,
+    ) -> AsyncGenerator[None, None]:
+        """Pair ASGI startup and shutdown with the application container.
 
         Args:
             _asgi: FastAPI host that owns this lifespan callback.
@@ -173,21 +267,24 @@ class Application:
             Control to the ASGI host while services are available.
         """
         await self.startup()
+
         try:
             yield
         finally:
             await self.shutdown()
 
     async def _close(self, exception: BaseException | None) -> None:
-        """Close Dishka and make the application lifecycle terminal.
+        """Close the container and terminate the application lifecycle.
 
         Args:
             exception: Exception from the application context, if any.
         """
         if self._closed:
             return
+
         self._started = False
         self._closed = True
+
         await self._container.close(exception)
 
 

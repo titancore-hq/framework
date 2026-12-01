@@ -1,0 +1,46 @@
+"""Load process and dotenv values into an application repository.
+
+This declaration defines a documented Titanspan boundary.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import TYPE_CHECKING
+
+from dotenv import dotenv_values
+
+from titanspan.support import Env
+
+if TYPE_CHECKING:
+    from titanspan.contracts import Application
+
+
+class LoadEnvironmentVariables:
+    """Load the application environment variables.
+
+    This declaration defines a documented Titanspan boundary.
+    """
+
+    def bootstrap(
+        self,
+        app: Application,
+    ) -> None:
+        """Load environment variables into the repository.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        values = {
+            key: value
+            for key, value in dotenv_values(app.environment_file_path).items()
+            if value is not None
+        }
+
+        values.update(os.environ)
+
+        app.env.set(
+            {key: Env.normalise(value) for key, value in values.items()}
+        )
+
+
+__all__ = ["LoadEnvironmentVariables"]

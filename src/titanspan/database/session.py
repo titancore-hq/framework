@@ -10,7 +10,11 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from alembic.config import Config
-from pgvector.psycopg import register_vector_async
+
+# pgvector-python exposes its async adapter without Pyright stubs.
+from pgvector.psycopg import (  # pyright: ignore[reportMissingTypeStubs]
+    register_vector_async,  # pyright: ignore[reportUnknownVariableType]
+)
 from sqlalchemy import event, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import (

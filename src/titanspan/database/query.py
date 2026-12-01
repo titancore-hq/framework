@@ -9,7 +9,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from pgvector.sqlalchemy import VECTOR
+# pgvector-python exposes runtime SQLAlchemy types without Pyright stubs.
+from pgvector.sqlalchemy import (  # pyright: ignore[reportMissingTypeStubs]
+    VECTOR,
+)
 from sqlalchemy import and_, delete, func, inspect, literal, or_, select, update
 from sqlalchemy.orm import Load
 

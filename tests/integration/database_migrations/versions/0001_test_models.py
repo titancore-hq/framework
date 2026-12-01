@@ -5,7 +5,11 @@ This migration verifies Alembic, PostgreSQL, Psycopg, and pgvector together.
 
 import sqlalchemy as sa
 from alembic import op
-from pgvector.sqlalchemy import VECTOR
+
+# pgvector-python exposes runtime SQLAlchemy types without Pyright stubs.
+from pgvector.sqlalchemy import (  # pyright: ignore[reportMissingTypeStubs]
+    VECTOR,
+)
 
 revision = "0001_test_models"
 down_revision = None
@@ -30,7 +34,11 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("author_id", sa.Integer(), nullable=False),
         sa.Column("title", sa.String(), nullable=False),
-        sa.Column("embedding", VECTOR(3), nullable=False),
+        sa.Column(  # pyright: ignore[reportUnknownArgumentType]
+            "embedding",
+            VECTOR(3),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["author_id"], ["authors.id"]),
     )
 

@@ -9,6 +9,8 @@ import inspect
 from functools import wraps
 from typing import TYPE_CHECKING, cast
 
+from starlette.concurrency import run_in_threadpool
+
 from titanspan.routing.exceptions import (
     INVALID_ACTION_ERROR,
     INVALID_CONTROLLER_ACTION_ERROR,
@@ -63,8 +65,11 @@ def resolve_action(
         The wrapper preserves the selected method's FastAPI signature.
         """
         instance = resolver(controller)
-        bound = getattr(instance, method_name)
-        result = bound(*args, **kwargs)
+        bound = cast("Callable[..., object]", getattr(instance, method_name))
+        if inspect.iscoroutinefunction(bound):
+            result: object = bound(*args, **kwargs)
+        else:
+            result = await run_in_threadpool(bound, *args, **kwargs)
 
         if inspect.isawaitable(result):
             return await cast("Awaitable[object]", result)
@@ -72,7 +77,10 @@ def resolve_action(
         return result
 
     signature = inspect.signature(target)
-    parameters = tuple(signature.parameters.values())[1:]
+    parameters = tuple(signature.parameters.values())
+    descriptor = inspect.getattr_static(controller, method_name)
+    if isinstance(controller, type) and inspect.isfunction(descriptor):
+        parameters = parameters[1:]
     invoke.__dict__["__signature__"] = signature.replace(
         parameters=parameters,
     )

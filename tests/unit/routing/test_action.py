@@ -42,6 +42,14 @@ class _Controller:
         """
         return {"message": f"Hello, {name}!"}
 
+    @staticmethod
+    def greet_static(name: str) -> dict[str, str]:
+        """Greet a caller without consuming a receiver argument.
+
+        The request parameter stays visible in the compiled signature.
+        """
+        return {"message": f"Hello, {name}!"}
+
 
 def _handler() -> dict[str, str]:
     """Return a deterministic direct endpoint payload.
@@ -136,3 +144,16 @@ def test_resolve_action_awaits_async_controller_method() -> None:
     result = asyncio.run(_invoke(endpoint, "Grace"))
 
     assert result == {"message": "Hello, Grace!"}
+
+
+def test_static_controller_action_preserves_its_first_parameter() -> None:
+    """Keep all declared request arguments on a static controller action.
+
+    Static methods have no receiver to remove.
+    """
+    endpoint = resolve_action(
+        (_Controller, "greet_static"),
+        _resolve_controller,
+    )
+    assert tuple(signature(endpoint).parameters) == ("name",)
+    assert asyncio.run(_invoke(endpoint, "Ada")) == {"message": "Hello, Ada!"}

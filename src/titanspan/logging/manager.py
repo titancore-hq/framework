@@ -11,21 +11,12 @@ from pathlib import Path
 from typing import Self, cast
 
 from titanspan.contracts.logging import LogManager as LogManagerContract
+from titanspan.logging.levels import LEVELS
 from titanspan.logging.logger import Logger
 
 _DEFAULT_CONFIGURATION: dict[str, object] = {
     "default": "console",
     "channels": {"console": {"driver": "console"}},
-}
-_LEVELS = {
-    "emergency": _logging.CRITICAL,
-    "alert": _logging.CRITICAL,
-    "critical": _logging.CRITICAL,
-    "error": _logging.ERROR,
-    "warning": _logging.WARNING,
-    "notice": _logging.INFO,
-    "info": _logging.INFO,
-    "debug": _logging.DEBUG,
 }
 
 
@@ -269,7 +260,7 @@ class LogManager(LogManagerContract):
 
         This declaration defines a documented Titanspan boundary.
         """
-        if name in _LEVELS or name == "exception":
+        if name in LEVELS or name == "exception":
             return cast("Callable[..., None]", getattr(self.channel(), name))
         message = f"{type(self).__name__!s} has no attribute {name!r}."
         raise AttributeError(message)
@@ -397,7 +388,7 @@ class LogManager(LogManagerContract):
         if isinstance(level, int):
             return level
         if isinstance(level, str):
-            return _LEVELS.get(level.lower(), _logging.DEBUG)
+            return LEVELS.get(level.lower(), _logging.DEBUG)
         message = "Log channel levels must be strings or integers."
         raise TypeError(message)
 

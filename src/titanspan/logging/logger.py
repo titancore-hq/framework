@@ -9,20 +9,10 @@ import logging as _logging
 from typing import TYPE_CHECKING, Self
 
 from titanspan.contracts.logging import Logger as LoggerContract
+from titanspan.logging.levels import LEVELS
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-_LEVELS = {
-    "emergency": _logging.CRITICAL,
-    "alert": _logging.CRITICAL,
-    "critical": _logging.CRITICAL,
-    "error": _logging.ERROR,
-    "warning": _logging.WARNING,
-    "notice": _logging.INFO,
-    "info": _logging.INFO,
-    "debug": _logging.DEBUG,
-}
 
 
 class Logger(LoggerContract):
@@ -241,7 +231,7 @@ class Logger(LoggerContract):
             text = f"{text} {{{rendered}}}"
 
         number = (
-            _LEVELS.get(level.lower(), _logging.INFO)
+            LEVELS.get(level.lower(), _logging.INFO)
             if isinstance(level, str)
             else level
         )

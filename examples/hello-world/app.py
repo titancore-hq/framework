@@ -10,7 +10,8 @@ from titanspan import Application
 from titanspan.dependencies import FromDishka, inject
 from titanspan.foundation.http import Kernel
 
-application = Application(providers=(ExampleProvider(),))
+application = Application()
+application.register(ExampleProvider())
 kernel = Kernel(application)
 app = kernel.asgi
 

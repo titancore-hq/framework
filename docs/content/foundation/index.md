@@ -43,13 +43,15 @@ class AppProvider(Provider):
         return GreetingService()
 
 
-application = Application(providers=(AppProvider(),))
+application = Application()
+application.register(AppProvider())
 kernel = Kernel(application)
 ```
 
-The `providers` argument accepts providers. The HTTP kernel adds the FastAPI
-integration and pairs the container lifecycle with ASGI startup and shutdown.
-Request injection uses the supported FastAPI integration:
+The application registers providers before the kernel adds its FastAPI
+integration. The kernel bootstraps the application and pairs its container
+lifecycle with ASGI startup and shutdown. Request injection uses the supported
+FastAPI integration:
 
 ```python
 from titanspan.dependencies import FromDishka, inject
@@ -67,13 +69,13 @@ HTTP stack.
 
 ## Lifecycle
 
-The HTTP kernel pairs FastAPI's lifespan with the application container. An
-application can also be managed directly with `async with application`.
-Access `application.services` only after startup. Dishka finalizes resources
-declared by providers when the application shuts down.
+The HTTP kernel pairs FastAPI's lifespan with the application container. For a
+direct application context, call `bootstrap_with(...)` before `async with
+application`. Access `application.services` only after startup. Dishka
+finalizes resources declared by providers when the application shuts down.
 
-The default environment and configuration sequence is supplied by the
-foundation bootstrap package. Applications can replace it before startup:
+The HTTP kernel supplies the default environment and configuration sequence.
+Applications can replace it before the kernel is accessed:
 
 ```python
 from titanspan import Application
@@ -86,6 +88,15 @@ application.bootstrap_with((LoadConfiguration,))
 Each bootstrapper creates and binds the repositories it owns through the
 application's public container API. Access them with `application["env"]` and
 `application["config"]`.
+
+Register Laravel-shaped lifecycle callbacks with `booting`, `booted`, and
+`terminating`:
+
+```python
+application.booting(lambda app: app.register(AppProvider()))
+application.booted(lambda app: app["config"].set("app.ready", True))
+application.terminating(lambda app: app["config"].set("app.closed", True))
+```
 
 The current foundation does not include application discovery, implicit
 global state, a custom service registry, or component auto-registration.

@@ -26,8 +26,9 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
     The route needs no SQL call, so this lifecycle check works without a
     PostgreSQL server while still constructing the required async driver.
     """
-    application = Application(
-        providers=(DatabaseProvider("postgresql://testuser@localhost/test"),),
+    application = Application()
+    application.register(
+        DatabaseProvider("postgresql://testuser@localhost/test")
     )
     kernel = Kernel(application)
 
@@ -73,9 +74,8 @@ async def test_postgresql_query_runs_through_dishka_request_scope(
             embedding=[0.0, 1.0, 0.0],
         )
 
-    application = Application(
-        providers=(DatabaseProvider(postgres_url),),
-    )
+    application = Application()
+    application.register(DatabaseProvider(postgres_url))
     kernel = Kernel(application)
 
     @kernel.asgi.get("/articles")

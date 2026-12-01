@@ -38,11 +38,11 @@ boundary. PostgreSQL with pgvector is the only supported database.
 
 ## Application composition
 
-An application creates a `titanspan.Application`, passes providers, and
-instantiates `titanspan.foundation.http.Kernel` for its FastAPI app.
-Application bootstrap loads dotenv values and YAML configuration before the
-HTTP kernel's lifespan starts and shuts down the application container. Tests
-cover base-directory resolution,
+An application creates a `titanspan.Application`, registers providers, and
+instantiates `titanspan.foundation.http.Kernel` for its FastAPI app. The HTTP
+kernel supplies the bootstrap sequence, which loads dotenv values and YAML
+configuration before its lifespan starts and shuts down the application
+container. Tests cover base-directory resolution,
 configuration loading, provider resolution, request injection, and resource
 cleanup.
 

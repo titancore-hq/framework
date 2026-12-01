@@ -101,9 +101,8 @@ from titanspan.dependencies import FromDishka, inject
 from titanspan.foundation.http import Kernel
 
 database_url = "postgresql+psycopg://localhost/app"
-application = Application(
-    providers=(DatabaseProvider(database_url),),
-)
+application = Application()
+application.register(DatabaseProvider(database_url))
 kernel = Kernel(application)
 
 

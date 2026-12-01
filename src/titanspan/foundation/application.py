@@ -6,22 +6,19 @@ HTTP host construction belongs to the application skeleton's HTTP kernel.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, cast
 
 from titanspan.config import Repository as ConfigRepository
 from titanspan.container import Container
 from titanspan.contracts import Application as ApplicationContract
-from titanspan.foundation.bootstrap import (
-    BootstrapperDefinition,
-    default_bootstrappers,
-)
 from titanspan.foundation.exceptions import ApplicationLifecycleError
 from titanspan.support import Env
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
+    from types import TracebackType
 
-    from titanspan.foundation.bootstrap import BootstrapperDefinition
+    from titanspan.contracts.bootstrapper import Bootstrapper
 
 
 class Application(Container, ApplicationContract):
@@ -33,30 +30,24 @@ class Application(Container, ApplicationContract):
     def __init__(
         self,
         base_path: str | Path | None = None,
-        *,
-        providers: tuple[object, ...] = (),
-        bootstrappers: Iterable[BootstrapperDefinition] | None = None,
     ) -> None:
         """Create application composition and its lifecycle state.
 
         Args:
             base_path: Trusted application root. The current working
                 directory is used when omitted.
-            providers: Providers used to build the application graph.
-            bootstrappers: Optional bootstrapper classes or instances. The
-                framework defaults are used when omitted.
         """
         root = Path.cwd() if base_path is None else Path(base_path)
 
         self._base_path = root.expanduser().resolve()
         self._environment_file = ".env"
-        self._bootstrappers = tuple(
-            default_bootstrappers() if bootstrappers is None else bootstrappers
-        )
         self._bootstrapped = False
+        self._booted = False
+        self._booting_callbacks: list[Callable[[Self], object]] = []
+        self._booted_callbacks: list[Callable[[Self], object]] = []
+        self._terminating_callbacks: list[Callable[[Self], object]] = []
 
         super().__init__(
-            providers=providers,
             context={Env: None, ConfigRepository: None},
         )
 
@@ -140,21 +131,9 @@ class Application(Container, ApplicationContract):
         """
         return self._bootstrapped
 
-    def bootstrap(self) -> None:
-        """Load environment and configuration values before startup.
-
-        Raises:
-            ApplicationLifecycleError: If the application is already closed.
-        """
-        if self._closed:
-            message = "A closed application cannot be bootstrapped."
-            raise ApplicationLifecycleError(message)
-
-        self.bootstrap_with(self._bootstrappers)
-
     def bootstrap_with(
         self,
-        bootstrappers: Iterable[BootstrapperDefinition],
+        bootstrappers: Iterable[object],
     ) -> None:
         """Run an externally supplied bootstrapper sequence once.
 
@@ -178,24 +157,114 @@ class Application(Container, ApplicationContract):
                 if isinstance(bootstrapper, type)
                 else bootstrapper
             )
-            instance.bootstrap(self)
+            bootstrapper_instance = cast(
+                "Bootstrapper[Application]",
+                instance,
+            )
+            bootstrapper_instance.bootstrap(self)
+
+    def booting(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback before application startup.
+
+        Args:
+            callback: Synchronous callback receiving this application.
+
+        Returns:
+            This application for fluent composition.
+        """
+        self._booting_callbacks.append(callback)
+        return self
+
+    def booted(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback after application startup.
+
+        Args:
+            callback: Synchronous callback receiving this application.
+
+        Returns:
+            This application for fluent composition.
+        """
+        self._booted_callbacks.append(callback)
+        if self._booted:
+            callback(self)
+        return self
+
+    def terminating(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback before application shutdown.
+
+        Args:
+            callback: Synchronous callback receiving this application.
+
+        Returns:
+            This application for fluent composition.
+        """
+        self._terminating_callbacks.append(callback)
+        return self
+
+    def is_booted(self) -> bool:
+        """Determine whether application startup completed.
+
+        Returns:
+            Whether the application has completed its startup callbacks.
+        """
+        return self._booted
 
     async def startup(self) -> None:
-        """Bootstrap the application and make its services available.
+        """Start the application and make its services available.
 
         Raises:
             ApplicationLifecycleError: If startup already completed or the
                 application has been shut down.
         """
-        self.bootstrap()
+        if self._closed or self._started:
+            message = "Application startup is only available once."
+            raise ApplicationLifecycleError(message)
+
+        for callback in self._booting_callbacks:
+            callback(self)
+
         await super().startup()
+        self._booted = True
+        for callback in self._booted_callbacks:
+            callback(self)
 
     async def shutdown(self) -> None:
         """Close the application-owned container once.
 
         Repeated shutdown calls remain safe and terminal.
         """
-        await super().shutdown()
+        if self._closed:
+            return
+
+        try:
+            for callback in self._terminating_callbacks:
+                callback(self)
+        finally:
+            await super().shutdown()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Run termination hooks when an application context exits.
+
+        Args:
+            exc_type: Exception class raised in the context, if any.
+            exc: Exception raised in the context, if any.
+            traceback: Traceback associated with the body exception.
+        """
+        del exc_type, traceback
+        if not self._closed:
+            try:
+                for callback in self._terminating_callbacks:
+                    callback(self)
+            finally:
+                await self._close(exc)
+            return
+
+        await self._close(exc)
 
 
 __all__ = ["Application"]

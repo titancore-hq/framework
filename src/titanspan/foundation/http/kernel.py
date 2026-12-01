@@ -17,6 +17,8 @@ from dishka.integrations.fastapi import (
 )
 from fastapi import FastAPI
 
+from titanspan.foundation.bootstrap import default_bootstrappers
+
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
 
@@ -40,13 +42,8 @@ class Kernel:
         self._application = application
         self._asgi = FastAPI(lifespan=self._lifespan)
         self._configured = False
-        # The kernel is the only integration boundary allowed to add its
-        # private provider to the application container.
-        add_provider = cast(
-            "Callable[[object], None]",
-            attrgetter("_add_provider")(application),
-        )
-        add_provider(_FastapiProvider())
+        # The kernel registers its framework provider before startup.
+        application.register(_FastapiProvider())
 
     @property
     def asgi(self) -> FastAPI:
@@ -65,7 +62,8 @@ class Kernel:
         if self._configured:
             return
 
-        self._application.bootstrap()
+        if not self._application.has_been_bootstrapped():
+            self._application.bootstrap_with(default_bootstrappers())
         native_container = cast(
             "Callable[[], AsyncContainer]",
             attrgetter("_native_container")(self._application),

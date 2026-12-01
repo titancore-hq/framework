@@ -24,6 +24,7 @@ else:
 from titanspan import Application
 from titanspan.dependencies import FromDishka, inject
 from titanspan.foundation import ApplicationLifecycleError
+from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.http import Kernel
 
 if TYPE_CHECKING:
@@ -43,9 +44,10 @@ def main() -> int:
     Raises:
         RuntimeError: If HTTP, injection, or lifecycle behavior fails.
     """
-    application = Application(providers=(SmokeProvider(),))
+    application = Application()
+    application.register(SmokeProvider())
     kernel = Kernel(application)
-    application.bootstrap()
+    application.bootstrap_with(default_bootstrappers())
     config = cast("Repository", application["config"])
     config.set("app.name", "Installed Titanspan")
 

@@ -6,18 +6,21 @@ concrete implementation and native resolver types.
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class ApplicationHost(Protocol):
     """Describe lifecycle and integration hooks for one HTTP host.
 
-    The hooks are intentionally private implementation boundaries rather than
-    user-facing service registration methods.
+    Resolver access remains private while provider registration and lifecycle
+    bootstrapping use the public application API.
     """
 
-    def _add_provider(self, provider: object) -> None:
-        """Add one framework provider before application startup.
+    def register(self, provider: object) -> object:
+        """Register one framework provider before application startup.
 
         Args:
             provider: Provider owned by an integration boundary.
@@ -32,10 +35,22 @@ class ApplicationHost(Protocol):
         """
         ...
 
-    def bootstrap(self) -> None:
+    def has_been_bootstrapped(self) -> bool:
+        """Determine whether application bootstrap completed.
+
+        Returns:
+            Whether the application has already run its bootstrap sequence.
+        """
+        ...
+
+    def bootstrap_with(
+        self,
+        bootstrappers: Iterable[object],
+    ) -> None:
         """Prepare application repositories before HTTP integration.
 
-        Bootstrap runs before the native resolver is handed to FastAPI.
+        Args:
+            bootstrappers: Explicit bootstrap sequence supplied by the kernel.
         """
         ...
 

@@ -18,9 +18,10 @@ The application exposes that file as the `app` configuration group:
 
 ```python
 from titanspan import Application
+from titanspan.foundation.bootstrap import default_bootstrappers
 
 application = Application()
-application.bootstrap()
+application.bootstrap_with(default_bootstrappers())
 
 assert application["config"]("app.name") == "Titanspan application"
 assert application["config"].boolean("app.debug") is False

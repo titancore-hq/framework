@@ -43,6 +43,13 @@ class Container(Protocol):
         """
         ...
 
+    def register(self, provider: object) -> Self:
+        """Register one native provider before container startup.
+
+        Provider construction remains delegated to the configured resolver.
+        """
+        ...
+
     @property
     def services(self) -> Self:
         """Return the active public services facade.

@@ -4,46 +4,12 @@ These tests cover dependency resolution and resource
 cleanup through the installed dependency engine.
 """
 
-from collections.abc import Iterator
-
 import pytest
+from tests.integration.foundation.managed_resource import ManagedResource
+from tests.integration.foundation.resource_provider import ResourceProvider
 
 from titanspan import Application
-from titanspan.dependencies import Provider, Scope, provide
 from titanspan.foundation import ApplicationLifecycleError
-
-
-class ManagedResource:
-    """Represent a dependency whose lifetime Dishka owns.
-
-    Its final state demonstrates container-managed cleanup.
-    """
-
-    def __init__(self) -> None:
-        """Start the resource in an open state.
-
-        Dishka closes it when the application shuts down.
-        """
-        self.closed = False
-
-
-class ResourceProvider(Provider):
-    """Provide one application-scoped resource for lifecycle checks.
-
-    The provider uses Dishka's real resource lifecycle support.
-    """
-
-    @provide(scope=Scope.APP)
-    def resource(self) -> Iterator[ManagedResource]:
-        """Yield a resource and record Dishka's finalization.
-
-        The ``finally`` block observes the delegated cleanup callback.
-        """
-        resource = ManagedResource()
-        try:
-            yield resource
-        finally:
-            resource.closed = True
 
 
 @pytest.mark.integration
@@ -53,7 +19,8 @@ async def test_application_closes_dishka_resources() -> None:
 
     The resource remains open during use and closes at application exit.
     """
-    application = Application(providers=(ResourceProvider(),))
+    application = Application()
+    application.register(ResourceProvider())
 
     async with application:
         resource = await application.services.get(ManagedResource)

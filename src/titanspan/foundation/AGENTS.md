@@ -3,10 +3,9 @@
 Follow the repository's canonical [`AGENTS.md`](../../../AGENTS.md) and the
 runtime package guidance in [`src/titanspan/AGENTS.md`](../AGENTS.md).
 
-Foundation resolves the application root, composes providers and application
-repositories, and owns the application lifecycle. The separate HTTP kernel
-owns the FastAPI host. Pass
-`dishka.Provider` objects directly to Dishka. Do not add a second dependency
+Foundation resolves the application root, exposes provider registration, and
+owns the application lifecycle. The separate HTTP kernel owns the FastAPI
+host and supplies the bootstrap sequence. Do not add a second dependency
 registry, implicit global application, feature registration, or filesystem
 path validation.
 

@@ -26,12 +26,12 @@ repository and bootstrap boundary around that dependency.
 | `titanspan.dependencies` | Dishka and FastAPI integration exports. |
 | `titanspan.database` | PostgreSQL models, async sessions, fluent queries, and vector support. |
 
-`Application` accepts Dishka providers and exposes a native context for
-bootstrapper-created environment and configuration repositories. Dishka owns
-dependency graphs, scopes, and provider resources. FastAPI and Starlette own
-routing, request and response handling, and ASGI protocol behavior. The
-foundation HTTP kernel pairs FastAPI's lifespan with the application
-container.
+`Application` exposes Laravel-shaped registration and array access while
+delegating providers, graphs, scopes, and resources to Dishka. Bootstrapters
+register environment and configuration repositories through that public API.
+FastAPI and Starlette own routing, request and response handling, and ASGI
+protocol behavior. The foundation HTTP kernel pairs FastAPI's lifespan with
+the application container.
 
 The application skeleton instantiates the kernel and exposes its `asgi`
 property as the host integration boundary. Application code may use FastAPI's
@@ -61,12 +61,13 @@ Arrow for data processing. These remain planned capabilities.
 
 ## Application lifecycle
 
-Application construction resolves a trusted base path and creates the
-application container from supplied providers. The application skeleton
-instantiates the HTTP kernel. Bootstrap loads dotenv and YAML values. ASGI
-lifespan startup enters the container. Shutdown closes it so the resolver can
-finalize owned resources. The application can also be managed with an
-asynchronous context manager.
+Application construction resolves a trusted base path and creates an empty
+application container. The application skeleton registers providers and
+instantiates the HTTP kernel. The kernel supplies the bootstrap sequence,
+which loads dotenv and YAML values. ASGI lifespan startup enters the
+container. Shutdown closes it so the resolver can finalize owned resources.
+The application can also be managed with an asynchronous context manager
+after an explicit `bootstrap_with` call.
 
 ## Testing boundary
 

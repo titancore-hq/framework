@@ -21,6 +21,7 @@ def test_container_contract_declares_laravel_registration_operations() -> None:
         "bind",
         "singleton",
         "instance",
+        "register",
         "rebind",
         "bound",
         "resolved",

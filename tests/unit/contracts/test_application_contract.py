@@ -59,6 +59,18 @@ class FakeApplication:
         self._registrations[abstract] = value
         return self
 
+    def register(self, provider: object) -> "FakeApplication":
+        """Accept one native provider through the fake application API.
+
+        Args:
+            provider: Provider accepted by the fake application.
+
+        Returns:
+            This fake application for fluent composition.
+        """
+        del provider
+        return self
+
     def alias(self, abstract: object, alias: object) -> "FakeApplication":
         """Register one fake alias for an existing registration.
 
@@ -110,18 +122,56 @@ class FakeApplication:
         """
         return False
 
-    def bootstrap(self) -> None:
-        """Provide the synchronous bootstrap operation.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-
     def bootstrap_with(self, bootstrappers: object) -> None:
         """Provide the externally supplied bootstrapper operation.
 
         This declaration defines a documented Titanspan boundary.
         """
         del bootstrappers
+
+    def booting(self, callback: object) -> "FakeApplication":
+        """Provide the startup callback registration operation.
+
+        Args:
+            callback: Callback accepted by the fake application.
+
+        Returns:
+            This fake application for fluent composition.
+        """
+        del callback
+        return self
+
+    def booted(self, callback: object) -> "FakeApplication":
+        """Provide the post-startup callback registration operation.
+
+        Args:
+            callback: Callback accepted by the fake application.
+
+        Returns:
+            This fake application for fluent composition.
+        """
+        del callback
+        return self
+
+    def terminating(self, callback: object) -> "FakeApplication":
+        """Provide the shutdown callback registration operation.
+
+        Args:
+            callback: Callback accepted by the fake application.
+
+        Returns:
+            This fake application for fluent composition.
+        """
+        del callback
+        return self
+
+    def is_booted(self) -> bool:
+        """Report that the fake application is not started.
+
+        Returns:
+            Always false for this structural test double.
+        """
+        return False
 
     async def startup(self) -> None:
         """Provide the asynchronous startup operation.
@@ -173,14 +223,18 @@ def test_application_protocol_exposes_expected_public_names() -> None:
     assert names == {
         "base_path",
         "instance",
+        "register",
         "alias",
         "environment_file_path",
         "services",
         "path",
         "load_environment_from",
         "has_been_bootstrapped",
-        "bootstrap",
         "bootstrap_with",
+        "booting",
+        "booted",
+        "terminating",
+        "is_booted",
         "startup",
         "shutdown",
     }

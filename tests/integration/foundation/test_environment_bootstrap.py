@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from titanspan import Application
+from titanspan.foundation.bootstrap import default_bootstrappers
 
 if TYPE_CHECKING:
     from titanspan.support import Env
@@ -35,6 +36,7 @@ async def test_application_bootstrap_loads_environment_before_services(
     application = Application(base_path=tmp_path).load_environment_from(
         ".env.integration"
     )
+    application.bootstrap_with(default_bootstrappers())
 
     async with application:
         assert application.has_been_bootstrapped()

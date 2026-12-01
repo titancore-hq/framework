@@ -84,6 +84,20 @@ class Container(ContainerContract):
         """
         self.instance(abstract, value)
 
+    def register(self, provider: object) -> Self:
+        """Register one native provider before container startup.
+
+        Args:
+            provider: Native provider whose dependencies join this graph.
+
+        Returns:
+            This container for fluent application composition.
+        """
+        self._ensure_mutable()
+        self._providers.append(cast("_Provider", provider))
+        self._rebuild_native()
+        return self
+
     @property
     def services(self) -> Self:
         """Return this active public services facade.
@@ -441,16 +455,6 @@ class Container(ContainerContract):
         """
         del exc_type, traceback
         await self._close(exc)
-
-    def _add_provider(self, provider: object) -> None:
-        """Add an internal provider before application startup.
-
-        Args:
-            provider: Provider required by an integration boundary.
-        """
-        self._ensure_mutable()
-        self._providers.append(cast("_Provider", provider))
-        self._rebuild_native()
 
     def _native_container(self) -> _AsyncContainer:
         """Return the native resolver for framework integration code.

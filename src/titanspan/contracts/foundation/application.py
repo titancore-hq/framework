@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
     from pathlib import Path
     from types import TracebackType
 
@@ -40,6 +40,13 @@ class Application(Protocol):
 
     def instance(self, abstract: object, value: object) -> Self:
         """Register an application instance through the public container.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def register(self, provider: object) -> Self:
+        """Register a native provider through the application container.
 
         This declaration defines a documented Titanspan boundary.
         """
@@ -89,18 +96,39 @@ class Application(Protocol):
         """
         ...
 
-    def bootstrap(self) -> None:
-        """Bootstrap the application.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        ...
-
     def bootstrap_with(
         self,
         bootstrappers: Iterable[Bootstrapper[Application]],
     ) -> None:
         """Run the supplied bootstrapper sequence.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def booting(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback before application startup.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def booted(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback after application startup.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def terminating(self, callback: Callable[[Self], object]) -> Self:
+        """Register a callback before application shutdown.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def is_booted(self) -> bool:
+        """Determine whether application startup completed.
 
         This declaration defines a documented Titanspan boundary.
         """

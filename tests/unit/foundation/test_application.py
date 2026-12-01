@@ -11,6 +11,7 @@ from titanspan import Application
 from titanspan.config import Repository
 from titanspan.contracts import Application as ApplicationContract
 from titanspan.foundation import ApplicationLifecycleError
+from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.support import Env
 
 pytestmark = pytest.mark.unit
@@ -47,7 +48,7 @@ def test_application_runs_external_bootstrappers_in_order() -> None:
     The application should not require a hard-coded loader list to compose.
     """
     calls: list[tuple[str, bool]] = []
-    application = Application(bootstrappers=())
+    application = Application()
 
     application.bootstrap_with(
         (
@@ -77,7 +78,7 @@ def test_application_repositories_are_bound_during_bootstrap(
     with pytest.raises(ApplicationLifecycleError):
         _ = application["config"]
 
-    application.bootstrap()
+    application.bootstrap_with(default_bootstrappers())
 
     assert isinstance(application["env"], Env)
     assert isinstance(application["config"], Repository)
@@ -107,10 +108,51 @@ def test_environment_file_cannot_change_after_bootstrap(
     This declaration defines a documented Titanspan boundary.
     """
     application = Application(base_path=tmp_path)
-    application.bootstrap()
+    application.bootstrap_with(default_bootstrappers())
 
     with pytest.raises(ApplicationLifecycleError):
         application.load_environment_from("other.env")
+
+
+@pytest.mark.anyio
+async def test_lifecycle_hooks_run_around_startup_and_shutdown() -> None:
+    """Run Laravel-shaped callbacks at the application lifecycle edges.
+
+    Booting callbacks run before startup, booted callbacks run after startup,
+    and terminating callbacks run before the container closes.
+    """
+    events: list[tuple[str, bool]] = []
+    application = Application()
+    application.booting(lambda app: events.append(("booting", app.is_booted())))
+    application.booted(lambda app: events.append(("booted", app.is_booted())))
+    application.terminating(
+        lambda app: events.append(("terminating", app.is_booted()))
+    )
+
+    await application.startup()
+    await application.shutdown()
+
+    assert events == [
+        ("booting", False),
+        ("booted", True),
+        ("terminating", True),
+    ]
+
+
+@pytest.mark.anyio
+async def test_booted_hook_runs_immediately_after_startup() -> None:
+    """Invoke late booted registrations immediately after application boot.
+
+    Laravel-style ``booted`` listeners run at registration time after boot.
+    """
+    application = Application()
+    await application.startup()
+    events: list[bool] = []
+
+    application.booted(lambda app: events.append(app.is_booted()))
+
+    assert events == [True]
+    await application.shutdown()
 
 
 @pytest.mark.anyio

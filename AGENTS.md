@@ -36,9 +36,10 @@ data-processing engines. Use public dependency APIs. Keep runtime modules
 small, typed, and independently understandable. Do not add placeholders,
 compatibility shims, speculative APIs, or dependencies for future work.
 
-`Application` passes providers directly to Dishka. It does not own a second
-service registry or a dependency-resolution engine. Path helpers accept
-trusted application paths and do not validate untrusted input.
+`Application` exposes Laravel-shaped registration methods over the delegated
+resolver. It does not own a second service registry or a dependency-resolution
+engine. Path helpers accept trusted application paths and do not validate
+untrusted input.
 
 Database support is limited to PostgreSQL with the Psycopg 3 driver and the
 pgvector extension. SQLAlchemy and Alembic own ORM and migration mechanics;

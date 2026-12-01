@@ -37,7 +37,8 @@ class AppProvider(Provider):
         return GreetingService()
 
 
-application = Application(providers=(AppProvider(),))
+application = Application()
+application.register(AppProvider())
 kernel = Kernel(application)
 app = kernel.asgi
 

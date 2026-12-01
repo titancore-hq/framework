@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 from titanspan import Application
 from titanspan.contracts.http import Request as RequestContract
 from titanspan.filesystem import FilesystemServiceProvider
 from titanspan.foundation.http import FromContainer, Kernel, inject
-from titanspan.http import Request, Response, UploadedFile
+from titanspan.http import JsonResponse, Request, Response, UploadedFile
 from titanspan.routing import Router
 
 if TYPE_CHECKING:
@@ -42,7 +43,7 @@ def test_framework_requests_share_native_body_parsing(tmp_path: Path) -> None:
         payload: dict[str, object],
         request: FromContainer[Request],
         same: FromContainer[RequestContract],
-    ) -> Response:
+    ) -> JsonResponse:
         """Read the body after the host parsed the endpoint payload.
 
         Args:
@@ -78,7 +79,7 @@ def test_direct_kernel_routes_and_bad_input(tmp_path: Path) -> None:
 
     @kernel.asgi.post("/input")
     @inject
-    async def input_route(request: FromContainer[Request]) -> Response:
+    async def input_route(request: FromContainer[Request]) -> JsonResponse:
         """Read combined input through the framework.
 
         Args:
@@ -112,7 +113,7 @@ def test_upload_storage_and_response_lifetime(tmp_path: Path) -> None:
     uploads: list[UploadedFile] = []
 
     @inject
-    async def store(request: FromContainer[Request]) -> Response:
+    async def store(request: FromContainer[Request]) -> JsonResponse:
         """Store an upload through the application filesystem.
 
         Args:
@@ -224,3 +225,78 @@ def test_file_stream_empty_and_redirect_responses(tmp_path: Path) -> None:
             client.get("/redirect", follow_redirects=False).status_code
             == HTTP_REDIRECT
         )
+
+
+def test_included_native_router_shares_parsed_request(tmp_path: Path) -> None:
+    """Inject the parsed framework request on an included native router.
+
+    Host body parsing and the framework adapter use the same request object.
+    """
+    kernel = Kernel(Application(tmp_path))
+    native_router = APIRouter()
+
+    @native_router.post("/native")
+    @inject
+    async def inspect_native(
+        payload: dict[str, str], request: FromContainer[Request]
+    ) -> JsonResponse:
+        """Return input shared with the host parser.
+
+        Args:
+            payload: Host-validated JSON body.
+            request: Framework request wrapper.
+
+        Returns:
+            The same parsed JSON payload.
+        """
+        assert await request.json() == payload
+        return Response.json(await request.all())
+
+    kernel.asgi.include_router(native_router)
+    with TestClient(kernel.asgi) as native_client:
+        response = cast("Client", native_client).post(
+            "/native", json={"value": "shared"}
+        )
+    assert response.json() == {"value": "shared"}
+
+
+def test_controller_constructor_receives_request(tmp_path: Path) -> None:
+    """Resolve controller constructor dependencies in the request scope.
+
+    Separate requests receive separate controller and request instances.
+    """
+    app = Application(tmp_path)
+    kernel = Kernel(app)
+    router = cast("Router", app.make(Router))
+
+    class RequestController:
+        """Keep the request injected by the native request resolver.
+
+        The controller is constructed for each HTTP request.
+        """
+
+        def __init__(self, request: Request) -> None:
+            """Store the request for this controller invocation.
+
+            Args:
+                request: Request-scoped framework adapter.
+            """
+            self.request = request
+            controllers.append(self)
+
+        def show(self) -> JsonResponse:
+            """Read this request's query values.
+
+            Returns:
+                JSON response containing its query parameter.
+            """
+            return Response.json({"value": self.request.query("value")})
+
+    controllers: list[RequestController] = []
+    router.get("/controller", (RequestController, "show"))
+    with TestClient(kernel.asgi) as native_client:
+        client = cast("Client", native_client)
+        assert client.get("/controller?value=one").json() == {"value": "one"}
+        assert client.get("/controller?value=two").json() == {"value": "two"}
+    assert controllers[0] is not controllers[1]
+    assert controllers[0].request is not controllers[1].request

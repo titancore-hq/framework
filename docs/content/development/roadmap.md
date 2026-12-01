@@ -17,7 +17,9 @@ a working HTTP app. Hashing supports Argon2id and bcrypt. Filesystem disks
 support local storage and S3-compatible endpoints, including R2.
 Authentication supports JWT bearer tokens on API routes. Authorization
 uses application-defined abilities and model policies. HTTP adapters expose
-requests, uploads, and response factories over the ASGI host.
+requests, uploads, and response factories over the ASGI host. Pipelines
+compose sequential stages; native asyncio, threads, and processes run
+independent jobs.
 
 ## Development sequence
 

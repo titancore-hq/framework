@@ -62,9 +62,9 @@ async def test_gate_and_auth_facades(tmp_path: Path) -> None:
             assert await Auth.id() == "1"
             assert await Auth.check()
         assert await Auth.user() is None
-    with pytest.raises(RuntimeError, match="not configured"):
+    with pytest.raises(RuntimeError, match="no active application"):
         await Auth.guard()
-    with pytest.raises(RuntimeError, match="not configured"):
+    with pytest.raises(RuntimeError, match="no active application"):
         await Gate.manager()
 
 

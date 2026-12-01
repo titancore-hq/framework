@@ -35,7 +35,7 @@ async def test_hashing_provider_and_facade(tmp_path: Path) -> None:
         encoded = await Hash.make("secret")
         assert await Hash.check("secret", encoded)
         assert not await Hash.needs_rehash(encoded)
-    with pytest.raises(RuntimeError, match="not configured"):
+    with pytest.raises(RuntimeError, match="no active application"):
         await Hash.manager()
 
 

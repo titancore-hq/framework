@@ -253,9 +253,10 @@ def test_container_delegates_native_creation(
     )
     marker = object()
 
-    Container(context={str: marker})
+    container = Container(context={str: marker})
 
-    assert captured == {"providers": (), "context": {str: marker}}
+    assert captured["context"] == {str: marker, Container: container}
+    assert len(cast("tuple[Provider, ...]", captured["providers"])) == 1
 
 
 @pytest.mark.anyio

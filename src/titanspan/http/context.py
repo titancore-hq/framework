@@ -3,12 +3,10 @@
 Context variables preserve the parser cache across framework injection.
 """
 
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator
 from contextvars import ContextVar
-from functools import wraps
 
 from starlette.requests import Request as BaseRequest
-from starlette.responses import Response as BaseResponse
 
 _current: ContextVar[BaseRequest | None] = ContextVar(
     "titanspan_http_request", default=None
@@ -31,35 +29,20 @@ def current_request() -> BaseRequest:
     return request
 
 
-def bind_request(
-    handler: Callable[[BaseRequest], Coroutine[object, object, BaseResponse]],
-) -> Callable[[BaseRequest], Coroutine[object, object, BaseResponse]]:
-    """Bind the route's parser context around its handler.
+async def request_context(request: BaseRequest) -> AsyncIterator[None]:
+    """Select the host request through a native HTTP dependency.
 
     Args:
-        handler: Native route handler or middleware chain.
+        request: Request whose parser cache is owned by FastAPI.
 
-    Returns:
-        Context-preserving HTTP handler.
+    Yields:
+        Control to dependency resolution, the endpoint, and its response.
     """
-
-    @wraps(handler)
-    async def dispatch(request: BaseRequest) -> BaseResponse:
-        """Select the active request while executing the handler.
-
-        Args:
-            request: Native route request.
-
-        Returns:
-            The route response.
-        """
-        token = _current.set(request)
-        try:
-            return await handler(request)
-        finally:
-            _current.reset(token)
-
-    return dispatch
+    token = _current.set(request)
+    try:
+        yield
+    finally:
+        _current.reset(token)
 
 
 __all__: list[str] = []

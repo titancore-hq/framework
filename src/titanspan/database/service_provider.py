@@ -5,9 +5,12 @@ The application scope owns the engine and the request scope owns sessions.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator  # noqa: TC003
+from collections.abc import AsyncGenerator, AsyncIterator  # noqa: TC003
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+# The delegated factory resolver evaluates this parameter annotation.
+from titanspan.config import Repository  # noqa: TC001
 from titanspan.container import Provider, Scope, provide
 from titanspan.contracts.database import (
     Database as DatabaseContract,
@@ -31,7 +34,9 @@ class DatabaseServiceProvider(Provider):
     dependencies are part of Titanspan's standard installation.
     """
 
-    def __init__(self, url: str | URL, *, echo: bool = False) -> None:
+    def __init__(
+        self, url: str | URL | None = None, *, echo: bool = False
+    ) -> None:
         """Create the application database resource.
 
         Args:
@@ -39,24 +44,48 @@ class DatabaseServiceProvider(Provider):
             echo: Whether SQLAlchemy logs executed SQL statements.
         """
         super().__init__()
-        self._database = Database(url, echo=echo)
+        self._url = url
+        self._echo = echo
+        self.provide_service(
+            self.provide_configured_database
+            if url is None
+            else self.provide_database,
+            scope=Scope.APP,
+        )
         self.alias_service(Database, DatabaseContract)
         self.alias_service(DatabaseSession, DatabaseSessionContract)
 
-    @provide(scope=Scope.APP)
-    async def database(self) -> AsyncIterator[Database]:
+    async def provide_database(self) -> AsyncIterator[Database]:
         """Yield the database engine and dispose it at app shutdown.
 
         Yields:
             Application-scoped database resource.
         """
-        try:
-            yield self._database
-        finally:
-            await self._database.dispose()
+        if self._url is None:
+            message = "An explicit PostgreSQL URL is required."
+            raise ValueError(message)
+        async with _database_resource(self._url, self._echo) as database:
+            yield database
+
+    async def provide_configured_database(
+        self, config: Repository
+    ) -> AsyncIterator[Database]:
+        """Create the resource from application database configuration.
+
+        Args:
+            config: Application-owned configuration.
+
+        Yields:
+            PostgreSQL resource selected by database.url.
+        """
+        async with _database_resource(
+            config.string("database.url"),
+            config.boolean("database.echo", False),
+        ) as database:
+            yield database
 
     @provide(scope=Scope.REQUEST)
-    async def session(
+    async def provide_session(
         self,
         database: Database,
     ) -> AsyncIterator[DatabaseSession]:
@@ -70,6 +99,26 @@ class DatabaseServiceProvider(Provider):
         """
         async with database.session() as session:
             yield session
+
+
+@asynccontextmanager
+async def _database_resource(
+    url: str | URL, echo: bool
+) -> AsyncGenerator[Database]:
+    """Pair engine construction with disposal in its owning scope.
+
+    Args:
+        url: PostgreSQL connection URL.
+        echo: Whether to emit SQL logging.
+
+    Yields:
+        The configured database resource.
+    """
+    database = Database(url, echo=echo)
+    try:
+        yield database
+    finally:
+        await database.dispose()
 
 
 __all__ = ["DatabaseServiceProvider"]

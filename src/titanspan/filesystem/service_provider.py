@@ -33,7 +33,7 @@ class FilesystemServiceProvider(Provider):
         self.alias_service(FilesystemManager, FilesystemManagerContract)
 
     @provide(scope=Scope.APP)
-    async def manager(
+    async def provide_manager(
         self, config: Repository
     ) -> AsyncIterator[FilesystemManager]:
         """Build the configured manager.

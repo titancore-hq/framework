@@ -8,6 +8,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
+from titanspan.contracts.foundation import (
+    ExceptionHandler as ExceptionHandlerContract,
+)
+from titanspan.contracts.logging import Logger as LoggerContract
+from titanspan.contracts.logging import LogManager as LogManagerContract
 from titanspan.facades import Log
 from titanspan.foundation.exception_handler import ExceptionHandler
 from titanspan.logging import Logger, LogManager
@@ -40,10 +45,13 @@ class LoadLogging:
 
         app.instance(LogManager, manager)
         app.alias(LogManager, "log")
+        app.alias(LogManager, LogManagerContract)
         app.instance(Logger, logger)
         app.alias(Logger, "logger")
+        app.alias(Logger, LoggerContract)
         app.instance(ExceptionHandler, handler)
         app.alias(ExceptionHandler, "exception_handler")
+        app.alias(ExceptionHandler, ExceptionHandlerContract)
         app.terminating(lambda _application: Log.clear_manager(manager))
         Log.set_manager(manager)
 

@@ -28,11 +28,7 @@ class Gate:
         Returns:
             Configured authentication or authorization service.
         """
-        app = App.scoped_application() or App.current_application()
-        if app is None:
-            message = "Gate service is not configured."
-            raise RuntimeError(message)
-        return await app.get(GateContract)
+        return await App.get(GateContract)
 
     @classmethod
     async def define(cls, ability: str, callback: Ability) -> GateContract:

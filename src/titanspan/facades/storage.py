@@ -20,11 +20,7 @@ class Storage:
         Returns:
             Application-owned manager.
         """
-        app = App.scoped_application() or App.current_application()
-        if app is None:
-            message = "Storage service is not configured."
-            raise RuntimeError(message)
-        return await app.get(FilesystemManager)
+        return await App.get(FilesystemManager)
 
     @classmethod
     async def disk(cls, name: str | None = None) -> Filesystem:

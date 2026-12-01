@@ -6,6 +6,7 @@ CPU-intensive operations run in worker threads.
 from asyncio import to_thread
 from collections.abc import Mapping
 
+from titanspan.config import Repository
 from titanspan.contracts.hashing.manager import (
     HashManager as HashManagerContract,
 )
@@ -26,8 +27,8 @@ class HashManager(HashManagerContract):
         Args:
             configuration: Hashing settings from application configuration.
         """
-        self._configuration = dict(configuration or {})
-        self._default = str(self._configuration.get("driver", "argon2id"))
+        self._configuration = Repository(configuration)
+        self._default = self._configuration.string("driver", "argon2id")
         self._drivers: dict[str, Hasher] = {}
 
     def driver(self, name: str | None = None) -> Hasher:
@@ -43,7 +44,11 @@ class HashManager(HashManagerContract):
         if selected not in self._drivers:
             self._drivers[selected] = Hasher(
                 selected,
-                rounds=int(str(self._configuration.get("rounds", 12))),
+                rounds=(
+                    self._configuration.integer("rounds", 12)
+                    if selected == "bcrypt"
+                    else 12
+                ),
             )
         return self._drivers[selected]
 

@@ -54,6 +54,8 @@ class Application(Container, ApplicationContract):
         super().__init__(
             context={Env: None, ConfigRepository: None},
         )
+        self.alias(type(self), ApplicationContract)
+        self.alias(type(self), "app")
         App.set_application(self)
 
     @property

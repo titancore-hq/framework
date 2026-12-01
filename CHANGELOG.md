@@ -5,6 +5,12 @@ public release.
 
 ## Unreleased
 
+- Integrate immutable pipelines with application container resolution and a
+  facade. Add native asyncio concurrency and thread/process parallel execution.
+- Repair container registration recovery, request scope injection, facade
+  ownership, typed configuration, and resource cleanup.
+
+
 - Standardize contract aliases and exports, explicitly implement database
   contracts, and consolidate fluent callback validation and proxy ownership.
 

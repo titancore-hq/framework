@@ -110,7 +110,7 @@ Here `app` is the application whose trusted paths select the download.
 Streams accept synchronous or asynchronous iterables of text or bytes.
 Starlette owns file ranges, streaming iteration, and disconnect handling.
 
-Framework routes and routes declared directly on `kernel.asgi` share
+Framework routes, included native routers, and direct `kernel.asgi` routes share
 FastAPI's actual request body cache. Host-validated endpoint body arguments
 can be combined with framework request input. Application input validation
 continues to use the host's supported type declarations and Pydantic models.

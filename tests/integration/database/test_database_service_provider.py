@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from tests.fixtures.database_models import Article, Author
 
 from titanspan import Application
+from titanspan.config import Repository
 from titanspan.database import (
     Database,
     DatabaseServiceProvider,
@@ -104,3 +105,28 @@ async def test_postgresql_query_runs_through_container_request_scope(
 
     assert response.status_code == HTTP_OK
     assert response.json() == {"titles": ["Request scoped query"]}
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_database_provider_reads_application_configuration(
+    postgres_database: Database,
+    postgres_url: str,
+) -> None:
+    """Execute SQL with the URL supplied through application configuration.
+
+    The provider owns the engine even without constructor arguments.
+    """
+    async with postgres_database.session() as session:
+        author = await session.create(Author, name="Configured provider")
+    application = Application()
+    application.instance(
+        Repository, Repository({"database": {"url": postgres_url}})
+    )
+    application.register(DatabaseServiceProvider())
+    async with application:
+        database = await application.get(Database)
+        async with database.session() as session:
+            persisted = await session.find(Author, author.id)
+            assert persisted is not None
+            assert persisted.name == "Configured provider"

@@ -28,7 +28,7 @@ class HashingServiceProvider(Provider):
         self.alias_service(HashManager, HashManagerContract)
 
     @provide(scope=Scope.APP)
-    def manager(self, config: Repository) -> HashManager:
+    def provide_manager(self, config: Repository) -> HashManager:
         """Build the configured manager.
 
         Args:

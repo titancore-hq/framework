@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Self, cast
 
+from titanspan.config import Repository
 from titanspan.contracts.logging import LogManager as LogManagerContract
 from titanspan.logging.context import LogContext
 from titanspan.logging.levels import LEVELS
@@ -42,7 +43,7 @@ class LogManager(LogManagerContract):
         values = dict(_DEFAULT_CONFIGURATION)
         values.update(configuration or {})
         self._configuration = values
-        self._default = str(values.get("default", "console"))
+        self._default = Repository(values).string("default", "console")
         self._channels = self._channel_configuration(values.get("channels"))
         self._factories: dict[
             str,
@@ -233,10 +234,20 @@ class LogManager(LogManagerContract):
         """
         if self._closed:
             return
-        self.flush()
+        failures: list[Exception] = []
         for handler in self._handlers():
-            handler.close()
+            try:
+                handler.flush()
+            except Exception as error:
+                failures.append(error)
+            try:
+                handler.close()
+            except Exception as error:
+                failures.append(error)
         self._closed = True
+        if failures:
+            msg = "Logging cleanup failed."
+            raise ExceptionGroup(msg, failures)
 
     def __getattr__(self, name: str) -> Callable[..., None]:
         """Forward standard level methods to the default channel.
@@ -260,7 +271,7 @@ class LogManager(LogManagerContract):
             name: Name used to select or register the requested item.
             configuration: Settings for the channel or manager being configured.
         """
-        driver = str(configuration.get("driver", "console"))
+        driver = Repository(configuration).string("driver", "console")
         native = self._native_logger(name, self._level(configuration))
         if driver == "stack":
             channels = configuration.get("channels", ())

@@ -36,3 +36,7 @@ upgrading from an earlier development version, existing entries under
 prefixes containing those characters become cold misses. The previous keys
 keep their existing expirations.
 Entries stored without an expiration remain under their old keys.
+
+Register `CacheServiceProvider()` to read `cache.url` and `cache.prefix` from
+the application configuration. The defaults are `redis://localhost:6379/0`
+and `titanspan:cache`. Explicit constructor arguments remain supported.

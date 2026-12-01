@@ -28,6 +28,9 @@ bootstrap, and route-declaration boundaries around those dependencies.
 | `titanspan.authorization` | Application abilities, model policies, and authorization middleware. |
 | `titanspan.hashing` | Password hashing over argon2-cffi and bcrypt. |
 | `titanspan.filesystem` | Local and S3-compatible disks over fsspec and s3fs. |
+| `titanspan.pipeline` | Immutable sequential stages with container resolution. |
+| `titanspan.concurrency` | Native asyncio TaskGroup and blocking I/O threads. |
+| `titanspan.parallel` | Application-owned native thread and process pools. |
 | `titanspan.cache` | Redis-backed application cache and lifecycle provider. |
 | `titanspan.logging` | framework-shaped channels, facade, and exception reporting. |
 | `titanspan.routing` | framework-shaped route declarations and FastAPI compilation. |

@@ -20,11 +20,7 @@ class Hash:
         Returns:
             Application-owned manager.
         """
-        app = App.scoped_application() or App.current_application()
-        if app is None:
-            message = "Hash service is not configured."
-            raise RuntimeError(message)
-        return await app.get(HashManager)
+        return await App.get(HashManager)
 
     @classmethod
     async def driver(cls, name: str | None = None) -> Hasher:

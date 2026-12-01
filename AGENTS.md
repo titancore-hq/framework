@@ -67,6 +67,12 @@ corresponding Base-prefixed class name. The kernel registers the HTTP
 request provider automatically. Keep body parsing and response transport
 with FastAPI and Starlette.
 
+Pipelines execute sequential stages and resolve class stages through the
+existing container. Concurrency delegates to asyncio TaskGroup and native
+threads; parallel execution delegates to native thread or spawned process
+pools. Process workers own their resources. Do not add a scheduler or a
+second resource registry.
+
 ## framework-shaped boundaries
 
 - Keep the public API framework-shaped and small. `Application` accepts only
@@ -86,12 +92,12 @@ with FastAPI and Starlette.
   single `exceptions.py` file.
 - Name application service-provider modules `service_provider.py` and their
   concrete classes `<Module>ServiceProvider`. Reserve `provider.py` for the
-  generic container provider adapter.
+  generic container provider adapter. Name service factories `provide_<role>`.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titanspan.facades` and remain thin proxies. `App`,
   `Auth`, `Gate`,
-  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, and `DB` are
+  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, and `Parallel` are
   the retained facades. Add facades for implemented modules only.
 - Keep database responsibilities split by class: `database.py` owns the
   engine and migrations, `session.py` owns model writes and query entry

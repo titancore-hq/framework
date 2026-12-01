@@ -31,7 +31,10 @@ class Hasher(HasherContract):
         if driver not in {"argon2id", "bcrypt"}:
             message = f"Unknown hashing driver: {driver}"
             raise ValueError(message)
-        if not MIN_BCRYPT_ROUNDS <= rounds <= MAX_BCRYPT_ROUNDS:
+        if (
+            driver == "bcrypt"
+            and not MIN_BCRYPT_ROUNDS <= rounds <= MAX_BCRYPT_ROUNDS
+        ):
             message = "bcrypt rounds must be between 4 and 31."
             raise ValueError(message)
         self._driver = driver

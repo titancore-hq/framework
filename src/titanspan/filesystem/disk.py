@@ -12,6 +12,7 @@ import fsspec  # type: ignore[reportMissingTypeStubs]
 
 if TYPE_CHECKING:
     from titanspan.contracts.filesystem.backend import FilesystemBackend
+    from titanspan.contracts.filesystem.s3_backend import S3Backend
 
 from titanspan.contracts.filesystem.filesystem import (
     Filesystem as FilesystemContract,
@@ -231,7 +232,8 @@ class Disk(FilesystemContract):
         if self._local:
             message = "Temporary URLs require an S3-compatible disk."
             raise ValueError(message)
-        return await self._run(self._filesystem.url, target, expires=expires)
+        backend = cast("S3Backend", self._filesystem)
+        return await self._run(backend.url, target, expires=expires)
 
     async def close(self) -> None:
         """Release connections owned by this disk.
@@ -242,10 +244,11 @@ class Disk(FilesystemContract):
             return
         self._closed = True
         if not self._local and self._used:
+            backend = cast("S3Backend", self._filesystem)
             await to_thread(
-                self._filesystem.close_session,
-                self._filesystem.loop,
-                self._filesystem.s3,
+                backend.close_session,
+                backend.loop,
+                backend.s3,
             )
 
     async def _run[**P, T](

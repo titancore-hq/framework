@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import ClassVar, cast
 
+from titanspan.container.exceptions import ApplicationLifecycleError
 from titanspan.facades.app import App
 from titanspan.facades.mapping_repository import MappingRepositoryFacade
 from titanspan.support import Env as Environment
@@ -45,9 +46,13 @@ class Env(MappingRepositoryFacade):
         Returns:
             The repository used for subsequent facade operations.
         """
-        application = App.scoped_application()
+        application = App.scoped_application() or App.current_application()
         if application is not None:
-            return cast("Environment", application.make(Environment))
+            repository = application.make(Environment)
+            if repository is None:
+                message = "The application environment repository is not ready."
+                raise ApplicationLifecycleError(message)
+            return cast("Environment", repository)
         if cls._repository is None:
             cls._repository = Environment()
         return cls._repository

@@ -31,7 +31,7 @@ class AuthServiceProvider(Provider):
         self.alias_service(JWTGuard, "auth")
 
     @provide(scope=Scope.APP)
-    def guard(
+    def provide_guard(
         self, config: Repository, users: UserProvider, hashing: HashManager
     ) -> JWTGuard:
         """Build the configured JWT guard.

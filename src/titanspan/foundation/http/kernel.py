@@ -7,29 +7,30 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from inspect import getattr_static
 from typing import TYPE_CHECKING, cast
 
-from dishka.exceptions import NoFactoryError as _NoFactoryError
 from dishka.integrations.fastapi import (
     FastapiProvider as _FastapiProvider,
 )
 from dishka.integrations.fastapi import setup_dishka as _setup_dishka
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from titanspan.auth.exceptions import AuthenticationError
 from titanspan.authorization.exceptions import AuthorizationError
+from titanspan.container import Provider, Scope
 from titanspan.facades import App
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.exception_handler import ExceptionHandler
+from titanspan.http.context import request_context
 from titanspan.http.exceptions import RequestParsingError
-from titanspan.http.route import HttpRoute
 from titanspan.http.service_provider import HttpServiceProvider
 from titanspan.routing import RoutingServiceProvider, install_routes
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator
 
     from dishka import AsyncContainer as _AsyncContainer
     from starlette.middleware.base import RequestResponseEndpoint
@@ -55,9 +56,10 @@ class Kernel:
         self._request_scope: ContextVar[_AsyncContainer] = ContextVar(
             "titanspan_http_request_scope",
         )
-        self._asgi = FastAPI(lifespan=self._lifespan)
+        self._asgi = FastAPI(
+            lifespan=self._lifespan, dependencies=[Depends(request_context)]
+        )
         self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
-        self._asgi.router.route_class = HttpRoute
         self._configured = False
         self._route_provider = RoutingServiceProvider(application.base_path)
         # The kernel registers its framework provider before startup.
@@ -86,6 +88,23 @@ class Kernel:
             self._application.bootstrap_with(default_bootstrappers())
 
         router = self._route_provider.load_api_routes()
+        controllers = Provider()
+        selected: set[type] = set()
+        for route in router.routes:
+            action = route.action
+            if not isinstance(action, tuple):
+                continue
+            controller, method = cast("tuple[type, str]", action)
+            descriptor = getattr_static(controller, method, None)
+            if isinstance(descriptor, (staticmethod, classmethod)):
+                continue
+            if controller not in selected and not self._application.bound(
+                controller
+            ):
+                controllers.provide_service(controller, scope=Scope.REQUEST)
+                selected.add(controller)
+        if selected:
+            self._application.register(controllers)
         install_routes(
             self._asgi,
             router,
@@ -127,12 +146,7 @@ class Kernel:
 
         Unregistered controller classes retain constructor injection.
         """
-        try:
-            return await self._request_scope.get().get(controller)
-        except _NoFactoryError as error:
-            if error.path:
-                raise
-        return self._application.call(cast("Callable[..., object]", controller))
+        return await self._request_scope.get().get(controller)
 
     async def _input_error(
         self, _request: object, exception: Exception

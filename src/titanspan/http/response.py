@@ -3,20 +3,24 @@
 FastAPI retains JSON value conversion and ASGI response handling.
 """
 
-from collections.abc import AsyncIterable, Iterable, Mapping
-from pathlib import Path
-from typing import Self
+from __future__ import annotations
 
-from fastapi.encoders import jsonable_encoder
-from starlette.responses import JSONResponse as BaseJSONResponse
+from typing import TYPE_CHECKING, Self
+
 from starlette.responses import RedirectResponse as BaseRedirectResponse
 from starlette.responses import Response as BaseResponse
 
 from titanspan.http.file_response import FileResponse
+from titanspan.http.json_response import JsonResponse
+from titanspan.http.response_headers import ResponseHeaders
 from titanspan.http.streaming_response import StreamingResponse
 
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterable, Iterable, Mapping
+    from pathlib import Path
 
-class Response(BaseResponse):
+
+class Response(ResponseHeaders, BaseResponse):
     """Expose small response factories and fluent header updates.
 
     Instances remain native ASGI-compatible responses.
@@ -41,13 +45,12 @@ class Response(BaseResponse):
             content, status_code=status, headers=headers, media_type=media_type
         )
 
-    @classmethod
+    @staticmethod
     def json(
-        cls,
         data: object,
         status: int = 200,
         headers: Mapping[str, str] | None = None,
-    ) -> Self:
+    ) -> JsonResponse:
         """Convert supported values and render JSON through the host.
 
         Args:
@@ -58,10 +61,7 @@ class Response(BaseResponse):
         Returns:
             JSON response.
         """
-        native = BaseJSONResponse(
-            jsonable_encoder(data), status_code=status, headers=headers
-        )
-        return cls(bytes(native.body), status, native.headers)
+        return JsonResponse(data, status, headers)
 
     @classmethod
     def no_content(
@@ -135,31 +135,6 @@ class Response(BaseResponse):
             Delegated streaming response.
         """
         return StreamingResponse(content, status, headers, media_type)
-
-    def header(self, name: str, value: str) -> Self:
-        """Set a response header.
-
-        Args:
-            name: Header name.
-            value: Header value.
-
-        Returns:
-            This response.
-        """
-        self.headers[name] = value
-        return self
-
-    def with_headers(self, headers: Mapping[str, str]) -> Self:
-        """Set several response headers.
-
-        Args:
-            headers: Headers to merge into the response.
-
-        Returns:
-            This response.
-        """
-        self.headers.update(headers)
-        return self
 
 
 __all__ = ["Response"]

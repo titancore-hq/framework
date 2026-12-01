@@ -3,7 +3,6 @@
 Only the owning filesystem module uses these dependency operations.
 """
 
-from asyncio import AbstractEventLoop
 from typing import Protocol
 
 
@@ -12,9 +11,6 @@ class FilesystemBackend(Protocol):
 
     Native implementations own connection pools and file transport.
     """
-
-    loop: AbstractEventLoop
-    s3: object
 
     def pipe_file(self, path: str, value: bytes) -> None:
         """Write a complete file.
@@ -60,20 +56,6 @@ class FilesystemBackend(Protocol):
 
     def find(self, path: str) -> list[str]:
         """List files recursively.
-
-        Implementations delegate this operation to their backend.
-        """
-        ...
-
-    def url(self, path: str, expires: int = 3600) -> str:
-        """Sign a temporary object URL.
-
-        Implementations delegate this operation to their backend.
-        """
-        ...
-
-    def close_session(self, loop: AbstractEventLoop, s3: object) -> None:
-        """Close the S3 connection pool.
 
         Implementations delegate this operation to their backend.
         """

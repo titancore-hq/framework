@@ -1,0 +1,83 @@
+"""Verify failed registrations leave the delegated graph usable.
+
+Public errors retain their native cause without exposing native API types.
+"""
+
+import pytest
+
+from titanspan.container import Container, Provider, Scope
+from titanspan.container.exceptions import (
+    ServiceRegistrationError,
+    ServiceResolutionError,
+)
+from titanspan.contracts.container import Container as ContainerContract
+
+pytestmark = pytest.mark.unit
+VALUE = 2
+
+
+def test_failed_registration_preserves_instances_and_aliases() -> None:
+    """Recover from a missing dependency and a rejected alias.
+
+    Previously registered values remain available after both failures.
+    """
+    container = Container()
+    marker = object()
+    container.instance(str, marker)
+    container.alias(str, "marker")
+
+    def missing(value: int) -> bytes:
+        """Declare a dependency absent from the graph.
+
+        Args:
+            value: Missing dependency.
+
+        Returns:
+            Encoded value.
+        """
+        return bytes(value)
+
+    with pytest.raises(ServiceRegistrationError):
+        container.bind(bytes, missing)
+    with pytest.raises(ServiceRegistrationError):
+        container.alias(str, str)
+    assert not container.bound(bytes)
+    assert container.make("marker") is marker
+    assert container.resolved("marker")
+    assert container.make(ContainerContract) is container
+    container.instance(int, VALUE)
+    container.bind(bytes, missing)
+    assert container.make(bytes) == b"\x00\x00"
+    with pytest.raises(ServiceRegistrationError):
+        container.forget_instance(int)
+    assert container.make(int) == VALUE
+    assert container.make(bytes) == b"\x00\x00"
+
+
+def test_provider_aliases_share_resolution_state() -> None:
+    """Track resolution through aliases supplied by providers.
+
+    Alias factories remain owned by the delegated resolver.
+    """
+    provider = Provider()
+    provider.provide_service(object, scope=Scope.APP)
+    provider.alias_service(object, "object")
+    container = Container(providers=(provider,))
+    assert not container.resolved("object")
+    assert container.make("object") is container.make(object)
+    assert container.resolved("object")
+    with pytest.raises(ServiceResolutionError) as failure:
+        container.make("missing")
+    assert failure.value.__cause__ is not None
+
+
+@pytest.mark.anyio
+async def test_async_resolution_uses_framework_errors() -> None:
+    """Translate missing asynchronous registrations consistently.
+
+    The original resolver failure remains available for diagnostics.
+    """
+    async with Container() as container:
+        with pytest.raises(ServiceResolutionError) as failure:
+            await container.get("missing")
+        assert failure.value.__cause__ is not None

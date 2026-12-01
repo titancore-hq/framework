@@ -45,7 +45,7 @@ async def test_storage_provider_and_facade(tmp_path: Path) -> None:
         assert await Storage.delete("moved")
     with pytest.raises(RuntimeError, match="closed"):
         await disk.get("file")
-    with pytest.raises(RuntimeError, match="not configured"):
+    with pytest.raises(RuntimeError, match="no active application"):
         await Storage.manager()
 
 

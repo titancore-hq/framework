@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, cast
 from yaml import safe_load
 
 from titanspan.config import Repository
+from titanspan.contracts.config import ConfigRepository
 from titanspan.facades import Config
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class LoadConfiguration:
 
         app.instance(Repository, config)
         app.alias(Repository, "config")
+        app.alias(Repository, ConfigRepository)
         Config.set_repository(config)
         if hasattr(app, "terminating"):
             app.terminating(

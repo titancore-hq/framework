@@ -146,3 +146,7 @@ the PostgreSQL extension with `CREATE EXTENSION IF NOT EXISTS vector`. The
 migration config contains the connection credentials; never log it.
 
 For the implementation boundary, see [Architecture](../architecture/).
+
+Register `DatabaseServiceProvider()` to read the required `database.url`
+and optional `database.echo` from application configuration. Explicit
+constructor URLs remain supported.

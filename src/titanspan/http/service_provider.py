@@ -30,7 +30,7 @@ class HttpServiceProvider(Provider):
         self.alias_service(Request, RequestContract)
 
     @provide(scope=Scope.REQUEST)
-    async def request(self) -> AsyncIterator[Request]:
+    async def provide_request(self) -> AsyncIterator[Request]:
         """Adapt the route request while preserving its parsing cache.
 
         Yields:

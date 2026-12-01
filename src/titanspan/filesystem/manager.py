@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
+from titanspan.config import Repository
 from titanspan.contracts.filesystem.manager import (
     FilesystemManager as FilesystemManagerContract,
 )
@@ -30,9 +31,9 @@ class FilesystemManager(FilesystemManagerContract):
             base_path: Application root for local disk directories.
             configuration: Default disk and named disk settings.
         """
-        self._base_path = Path(base_path)
-        self._configuration = dict(configuration or {})
-        self._default = str(self._configuration.get("default", "local"))
+        self._base_path = Path(base_path).resolve()
+        self._configuration = Repository(configuration)
+        self._default = self._configuration.string("default", "local")
         self._disks: dict[str, Disk] = {}
         self._closed = False
 
@@ -62,22 +63,24 @@ class FilesystemManager(FilesystemManagerContract):
             message = "Disk configuration must be a mapping."
             raise TypeError(message)
         values = cast("Mapping[str, object]", settings)
-        driver = str(values.get("driver", "local"))
-        root = str(values.get("root", "storage/app"))
+        settings_repository = Repository(values)
+        driver = settings_repository.string("driver", "local")
+        root = settings_repository.string("root", "storage/app")
         if driver == "local":
             root = str(self._base_path / root)
         elif driver == "s3":
+            bucket = settings_repository.string("bucket", "")
+            if not bucket.strip("/"):
+                message = "S3 disks require a bucket."
+                raise ValueError(message)
             root = "/".join(
                 part.strip("/")
                 for part in (
-                    str(values.get("bucket", "")),
-                    str(values.get("root", "")),
+                    bucket,
+                    settings_repository.string("root", ""),
                 )
                 if part
             )
-            if not root:
-                message = "S3 disks require a bucket."
-                raise ValueError(message)
         options = values.get("options", {})
         if not isinstance(options, Mapping):
             message = "Disk options must be a mapping."
@@ -96,8 +99,15 @@ class FilesystemManager(FilesystemManagerContract):
         Unused configurations never create backend resources.
         """
         self._closed = True
+        failures: list[Exception] = []
         for disk in self._disks.values():
-            await disk.close()
+            try:
+                await disk.close()
+            except Exception as error:
+                failures.append(error)
+        if failures:
+            msg = "Filesystem cleanup failed."
+            raise ExceptionGroup(msg, failures)
 
 
 __all__ = ["FilesystemManager"]

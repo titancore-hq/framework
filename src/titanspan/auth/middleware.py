@@ -40,9 +40,13 @@ class Authenticate:
                 status_code=401,
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        previous = getattr(request.state, "user", None)
         with guard.using(user):
             request.state.user = user
-            return await call_next(request)
+            try:
+                return await call_next(request)
+            finally:
+                request.state.user = previous
 
 
 def _bearer_token(request: Request) -> str:

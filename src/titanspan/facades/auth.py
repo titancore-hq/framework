@@ -30,11 +30,7 @@ class Auth:
         Returns:
             Configured authentication or authorization service.
         """
-        app = App.scoped_application() or App.current_application()
-        if app is None:
-            message = "Auth service is not configured."
-            raise RuntimeError(message)
-        return await app.get(GuardContract)
+        return await App.get(GuardContract)
 
     @classmethod
     async def attempt(cls, credentials: Mapping[str, object]) -> str | None:

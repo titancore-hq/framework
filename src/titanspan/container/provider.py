@@ -33,6 +33,9 @@ class Provider:
         Provider methods are adapted after subclass construction.
         """
         self._service_aliases: list[tuple[type, object]] = []
+        self._service_factories: list[
+            tuple[type | Callable[..., object], Scope]
+        ] = []
 
     def alias_service(self, service: type, key: object) -> None:
         """Expose a provided service through another container key.
@@ -40,6 +43,17 @@ class Provider:
         The alias resolves to the same resource and lifetime.
         """
         self._service_aliases.append((service, key))
+
+    def provide_service(
+        self, service: type | Callable[..., object], *, scope: Scope
+    ) -> None:
+        """Declare a class factory using the delegated constructor resolver.
+
+        Args:
+            service: Class or factory whose signature declares its dependencies.
+            scope: Lifetime owning the constructed service.
+        """
+        self._service_factories.append((service, scope))
 
     def _build_native(self) -> _ResolverProvider:
         """Adapt this declaration to a native resolver provider.
@@ -54,6 +68,8 @@ class Provider:
                     cast("Callable[..., object]", method),
                     scope=_RESOLVER_SCOPES[scope],
                 )
+        for service, scope in self._service_factories:
+            native.provide(service, scope=_RESOLVER_SCOPES[scope])
         for service, key in self._service_aliases:
             native.alias(service, provides=key)
         return native

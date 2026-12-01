@@ -66,7 +66,7 @@ def test_invalid_cost_and_unicode_hashes() -> None:
     Invalid hashes never count as a valid match.
     """
     with pytest.raises(ValueError, match="between 4 and 31"):
-        Hasher(rounds=3)
+        Hasher("bcrypt", rounds=3)
     hasher = Hasher()
     assert not hasher.check("password", "☃")
     assert hasher.needs_rehash("☃")

@@ -15,7 +15,8 @@ official application skeleton demonstrates a working welcome and health
 endpoint, configuration, dependency injection, tests, and local development
 commands. The framework also provides Redis caching, password hashing,
 local and S3-compatible storage, JWT authentication, authorization gates,
-and HTTP request and response adapters.
+and HTTP request and response adapters. Pipelines compose sequential stages.
+Native asyncio, thread, and process adapters execute independent work.
 
 ## Next development sequence
 
@@ -26,6 +27,6 @@ and HTTP request and response adapters.
 4. Add only the framework conventions required to compose that dependency.
 5. Test the behavior in isolation and through the skeleton where applicable.
 
-Agentic workflows, distributed tasks, concurrency utilities, and data
+Agentic workflows, distributed tasks, and data
 processing are project interests. They remain planned until the maintainer
 selects a specific use case and dependency integration.

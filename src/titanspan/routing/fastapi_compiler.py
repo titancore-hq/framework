@@ -10,8 +10,6 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
-from titanspan.http.context import bind_request
-from titanspan.http.route import HttpRoute
 from titanspan.routing.action import resolve_action
 from titanspan.routing.exceptions import (
     INCOMPLETE_ROUTE_ERROR,
@@ -83,9 +81,9 @@ def _route_type(middleware: tuple[RouteMiddleware, ...]) -> type[APIRoute]:
     Included routers can rebuild their ASGI callables from this handler.
     """
     if not middleware:
-        return HttpRoute
+        return APIRoute
 
-    class MiddlewareRoute(HttpRoute):
+    class MiddlewareRoute(APIRoute):
         """Supply the middleware chain when FastAPI builds its handler.
 
         The same chain applies to included and standalone routers.
@@ -94,13 +92,12 @@ def _route_type(middleware: tuple[RouteMiddleware, ...]) -> type[APIRoute]:
         def get_route_handler(
             self,
         ) -> Callable[[Request], Coroutine[object, object, Response]]:
-            """Wrap the native handler while preserving its request contract.
+            """Compose middleware around the delegated route handler.
 
-            FastAPI still owns dependency resolution and response encoding.
+            Returns:
+                Native handler wrapped by the declared middleware.
             """
-            return bind_request(
-                wrap_handler(super().get_route_handler(), middleware)
-            )
+            return wrap_handler(super().get_route_handler(), middleware)
 
     return MiddlewareRoute
 

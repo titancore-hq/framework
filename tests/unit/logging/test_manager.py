@@ -217,3 +217,68 @@ def test_manager_rejects_cycles_and_unknown_dynamic_methods(
         manager.channel()
     with pytest.raises(AttributeError, match="missing"):
         _ = manager.missing
+
+
+def test_cleanup_attempts_flush_and_close_for_all_handlers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Report flush and close failures after attempting every handler.
+
+    A failed handler must not prevent other channels from releasing files.
+    """
+    manager = LogManager(tmp_path)
+    first = logging.Handler()
+    second = logging.Handler()
+    calls: list[tuple[str, logging.Handler]] = []
+
+    def flush(handler: logging.Handler) -> None:
+        """Record flushing and fail on the first handler.
+
+        Args:
+            handler: Handler being flushed.
+        """
+        calls.append(("flush", handler))
+        if handler is first:
+            message = "flush failed"
+            raise OSError(message)
+
+    def close(handler: logging.Handler) -> None:
+        """Record closing and fail on the first handler.
+
+        Args:
+            handler: Handler being closed.
+        """
+        calls.append(("close", handler))
+        if handler is first:
+            message = "close failed"
+            raise OSError(message)
+
+    monkeypatch.setattr(manager, "_handlers", lambda: [first, second])
+    monkeypatch.setattr(logging.Handler, "flush", flush)
+    monkeypatch.setattr(logging.Handler, "close", close)
+    with pytest.raises(ExceptionGroup, match="Logging cleanup") as failure:
+        manager.close()
+    assert [type(error) for error in failure.value.exceptions] == [
+        OSError,
+        OSError,
+    ]
+    assert calls == [
+        ("flush", first),
+        ("close", first),
+        ("flush", second),
+        ("close", second),
+    ]
+    manager.close()
+
+
+def test_configuration_rejects_null_names(tmp_path: Path) -> None:
+    """Reject null channel names and driver names without string coercion.
+
+    Configuration errors identify the expected string setting directly.
+    """
+    with pytest.raises(TypeError, match="default"):
+        LogManager(tmp_path, {"default": None})
+    manager = LogManager(tmp_path, {"channels": {"console": {"driver": None}}})
+    with pytest.raises(TypeError, match="driver"):
+        manager.channel()
+    manager.close()

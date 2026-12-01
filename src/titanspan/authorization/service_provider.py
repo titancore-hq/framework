@@ -25,7 +25,7 @@ class AuthorizationServiceProvider(Provider):
         self.alias_service(Gate, "gate")
 
     @provide(scope=Scope.APP)
-    def gate(self, guard: Guard) -> Gate:
+    def provide_gate(self, guard: Guard) -> Gate:
         """Build a gate that follows the request account.
 
         Args:

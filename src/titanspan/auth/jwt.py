@@ -12,6 +12,7 @@ import jwt
 from jwt.exceptions import InvalidTokenError
 
 from titanspan.auth.exceptions import AuthenticationError
+from titanspan.config import Repository
 
 MIN_SECRET_BYTES = 32
 
@@ -28,22 +29,23 @@ class JWT:
         Args:
             configuration: Signing key, algorithm, issuer, audience, and TTL.
         """
-        self._algorithm = str(configuration.get("algorithm", "HS256"))
+        settings = Repository(configuration)
+        self._algorithm = settings.string("algorithm", "HS256")
         if self._algorithm not in {"HS256", "RS256", "ES256"}:
             message = "Unsupported JWT algorithm."
             raise ValueError(message)
-        self._key = str(configuration.get("secret", ""))
+        self._key = settings.string("secret", "")
         self._public_key = (
             self._key
             if self._algorithm == "HS256"
-            else str(configuration.get("public_key", ""))
+            else settings.string("public_key", "")
         )
         if self._algorithm != "HS256" and not self._public_key:
             message = "Asymmetric JWT algorithms require a public key."
             raise ValueError(message)
-        self._issuer = str(configuration.get("issuer", "titanspan"))
-        self._audience = str(configuration.get("audience", "api"))
-        self._ttl = int(str(configuration.get("ttl", 3600)))
+        self._issuer = settings.string("issuer", "titanspan")
+        self._audience = settings.string("audience", "api")
+        self._ttl = settings.integer("ttl", 3600)
         if (
             not self._key
             or not self._issuer

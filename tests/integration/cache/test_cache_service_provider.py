@@ -11,6 +11,7 @@ import pytest
 
 from titanspan import Application
 from titanspan.cache import CacheServiceProvider, Repository
+from titanspan.config import Repository as ConfigRepository
 from titanspan.contracts.cache import CacheRepository
 from titanspan.facades import Cache
 
@@ -47,3 +48,24 @@ async def test_cache_provider_binds_repository_and_facade(
 
     with pytest.raises(RuntimeError, match="Cache service is not configured"):
         await Cache.repository()
+
+
+async def test_cache_provider_reads_application_configuration(
+    redis_url: str,
+) -> None:
+    """Use configured connection and namespace without constructor options.
+
+    Real Redis operations verify the selected configuration boundary.
+    """
+    application = Application()
+    application.instance(
+        ConfigRepository,
+        ConfigRepository(
+            {"cache": {"url": redis_url, "prefix": f"configured:{uuid4().hex}"}}
+        ),
+    )
+    application.register(CacheServiceProvider())
+    async with application:
+        repository = await application.get(Repository)
+        await repository.put("configured", "yes")
+        assert await repository.pull("configured") == "yes"

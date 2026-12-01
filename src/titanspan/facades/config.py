@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import ClassVar, cast
 
 from titanspan.config import Repository
+from titanspan.container.exceptions import ApplicationLifecycleError
 from titanspan.facades.app import App
 from titanspan.facades.mapping_repository import MappingRepositoryFacade
 
@@ -45,9 +46,15 @@ class Config(MappingRepositoryFacade):
         Returns:
             The repository used for subsequent facade operations.
         """
-        application = App.scoped_application()
+        application = App.scoped_application() or App.current_application()
         if application is not None:
-            return cast("Repository", application.make(Repository))
+            repository = application.make(Repository)
+            if repository is None:
+                message = (
+                    "The application configuration repository is not ready."
+                )
+                raise ApplicationLifecycleError(message)
+            return cast("Repository", repository)
         if cls._repository is None:
             cls._repository = Repository()
         return cls._repository

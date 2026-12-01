@@ -10,7 +10,7 @@ from zipfile import ZipFile
 import pytest
 from scripts import check_agent_configs
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 pytestmark = pytest.mark.unit
 

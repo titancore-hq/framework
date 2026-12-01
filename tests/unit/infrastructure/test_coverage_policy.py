@@ -16,7 +16,7 @@ from scripts.check_coverage import (
 EXPECTED_COVERAGE_METRIC_COUNT = 2
 
 pytestmark = pytest.mark.unit
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.mark.security

@@ -343,7 +343,7 @@ def test_checked_in_workflow_inventory_is_valid() -> None:
     This integration test ensures that the structural checker accepts the
     project's actual matrix, timeouts, and final gate configuration.
     """
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
 
     assert validate_repository(root) == []
 

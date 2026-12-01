@@ -21,6 +21,7 @@ does not copy or modify their source code; see the upstream
 | AnyIO | 4.16.0 | MIT | [PyPI](https://pypi.org/project/anyio/4.16.0/) |
 | Dishka | 1.10.1 | Apache-2.0 | [PyPI](https://pypi.org/project/dishka/1.10.1/) |
 | FastAPI | 0.165.0 | MIT | [PyPI](https://pypi.org/project/fastapi/0.165.0/) |
+| greenlet | 3.5.6 | MIT AND PSF-2.0 | [PyPI](https://pypi.org/project/greenlet/3.5.6/) |
 | idna | 3.20 | BSD-3-Clause | [PyPI](https://pypi.org/project/idna/3.20/) |
 | Mako | 1.4.3 | MIT | [PyPI](https://pypi.org/project/mako/1.4.3/) |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | [PyPI](https://pypi.org/project/MarkupSafe/3.0.4/) |

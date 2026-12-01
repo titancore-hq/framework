@@ -44,6 +44,7 @@ def test_license_inventory_accepts_current_runtime_dependency_licenses() -> (
         [
             {"Name": "Dishka", "License": "Apache-2.0"},
             {"Name": "FastAPI", "License": "MIT"},
+            {"Name": "greenlet", "License": "MIT AND PSF-2.0"},
             {"Name": "Pydantic Settings", "License": "MIT"},
             {"Name": "Starlette", "License": "BSD-3-Clause"},
             {"Name": "typing-extensions", "License": "PSF-2.0"},
@@ -55,6 +56,7 @@ def test_license_inventory_accepts_current_runtime_dependency_licenses() -> (
         expected_packages={
             "dishka",
             "fastapi",
+            "greenlet",
             "pydantic-settings",
             "starlette",
             "typing-extensions",
@@ -64,6 +66,7 @@ def test_license_inventory_accepts_current_runtime_dependency_licenses() -> (
     assert rows == [
         ("dishka", "Apache-2.0"),
         ("fastapi", "MIT"),
+        ("greenlet", "MIT AND PSF-2.0"),
         ("pydantic-settings", "MIT"),
         ("starlette", "BSD-3-Clause"),
         ("typing-extensions", "PSF-2.0"),

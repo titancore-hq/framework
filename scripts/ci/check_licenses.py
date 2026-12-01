@@ -24,6 +24,7 @@ ALLOWED_LICENSES = {
     "BSD-3-Clause",
     "LGPL-3.0-only",
     "MIT",
+    "MIT AND PSF-2.0",
     "PSF-2.0",
 }
 

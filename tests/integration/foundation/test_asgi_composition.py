@@ -1,9 +1,10 @@
 """Verify the delegated FastAPI and Dishka application boundary.
 
-The application settings and service provider are resolved through the same
-container that serves real ASGI requests.
+The application configuration and service provider are resolved through the
+same container that serves real ASGI requests.
 """
 
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -12,100 +13,68 @@ from fastapi.testclient import TestClient
 if TYPE_CHECKING:
     from httpx2 import Client
 
+from tests.integration.foundation.example_provider import ExampleProvider
+from tests.integration.foundation.greeting import Greeting
+
 from titanspan import Application
-from titanspan.config import Settings
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.config import Repository as ConfigRepository
+from titanspan.dependencies import FromDishka, inject
 from titanspan.foundation import ApplicationLifecycleError
+from titanspan.foundation.http import Kernel
 
 pytestmark = [pytest.mark.architecture, pytest.mark.integration]
 HTTP_OK = 200
 
 
-class ExampleSettings(Settings):
-    """Define application-owned settings for the integration test.
-
-    The concrete type is the key Dishka uses to resolve these values.
-    """
-
-    application_name: str
-
-
-class Greeting:
-    """Represent one application-scoped greeting service.
-
-    Its value comes from the settings instance used at bootstrap.
-    """
-
-    def __init__(self, name: str) -> None:
-        """Store the configured application name.
-
-        Args:
-            name: Application name used in the response.
-        """
-        self.name = name
-
-
-class ExampleProvider(Provider):
-    """Provide the greeting service through Dishka.
-
-    This exercises the dependency engine through a real provider.
-    """
-
-    @provide(scope=Scope.APP)
-    def greeting(self, settings: ExampleSettings) -> Greeting:
-        """Build the greeting from the registered settings instance.
-
-        Args:
-            settings: Settings instance passed into application composition.
-
-        Returns:
-            The application-scoped greeting service.
-        """
-        return Greeting(settings.application_name)
-
-
-def create_application() -> Application:
-    """Build an ASGI application with settings and a real provider.
+def create_application(tmp_path: Path) -> tuple[Application, Kernel]:
+    """Build an ASGI application with config and a real provider.
 
     Returns:
-        The unstarted application whose route uses Dishka injection.
+        The unstarted application and its HTTP kernel.
     """
-    application = Application(
-        providers=(ExampleProvider(),),
-        settings=ExampleSettings(application_name="Example service"),
+    config_path = tmp_path / "config"
+    config_path.mkdir()
+    (config_path / "app.yaml").write_text(
+        "name: Example service\n",
+        encoding="utf-8",
     )
+    application = Application(
+        base_path=tmp_path,
+        providers=(ExampleProvider(),),
+    )
+    kernel = Kernel(application)
 
-    @application.asgi.get("/welcome")
+    @kernel.asgi.get("/welcome")
     @inject
     async def welcome(
         greeting: FromDishka[Greeting],
-        settings: FromDishka[ExampleSettings],
+        config: FromDishka[ConfigRepository],
     ) -> dict[str, str]:
         """Return services resolved for one real HTTP request.
 
         Args:
             greeting: Greeting service resolved by Dishka.
-            settings: Application settings resolved by Dishka.
+            config: Application configuration resolved by Dishka.
 
         Returns:
             The configured application name and service greeting.
         """
         return {
-            "application": settings.application_name,
+            "application": config.string("app.name"),
             "message": greeting.name,
         }
 
-    return application
+    return application, kernel
 
 
-def test_asgi_requests_resolve_settings_and_providers() -> None:
-    """Serve an HTTP request with shared settings and provider services.
+def test_asgi_requests_resolve_config_and_providers(tmp_path: Path) -> None:
+    """Serve an HTTP request with shared config and provider services.
 
     The route proves both dependencies use the same application context.
     """
-    application = create_application()
+    application, kernel = create_application(tmp_path)
 
-    with TestClient(application.asgi) as client:
+    with TestClient(kernel.asgi) as client:
         # Starlette's TestClient inherits HTTPX2's typed Client request API.
         response = cast("Client", client).get("/welcome")
 

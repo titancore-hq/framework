@@ -1,7 +1,7 @@
 # Third-party notices
 
-Titanspan delegates dependency resolution, settings validation, and ASGI
-hosting to the libraries listed below. These packages are installed as
+Titanspan delegates dependency resolution, YAML parsing, and ASGI hosting to
+the libraries listed below. These packages are installed as
 dependencies; Titanspan does not copy their source code. Each release retains
 its upstream license and attribution in its distribution.
 
@@ -31,8 +31,8 @@ does not copy or modify their source code; see the upstream
 | Psycopg binary | 3.3.9 | LGPL-3.0-only | [PyPI](https://pypi.org/project/psycopg-binary/3.3.9/) |
 | Pydantic | 2.14.4 | MIT | [PyPI](https://pypi.org/project/pydantic/2.14.4/) |
 | pydantic-core | 2.50.5 | MIT | [PyPI](https://pypi.org/project/pydantic-core/2.50.5/) |
-| Pydantic Settings | 2.16.3 | MIT | [PyPI](https://pypi.org/project/pydantic-settings/2.16.3/) |
 | python-dotenv | 1.2.4 | BSD-3-Clause | [PyPI](https://pypi.org/project/python-dotenv/1.2.4/) |
+| PyYAML | 6.0.4 | MIT License | [PyPI](https://pypi.org/project/PyYAML/6.0.4/) |
 | SQLAlchemy | 2.1.9 | MIT | [PyPI](https://pypi.org/project/sqlalchemy/2.1.9/) |
 | Starlette | 1.10.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/starlette/1.10.0/) |
 | typing-extensions | 4.16.0 | PSF-2.0 | [PyPI](https://pypi.org/project/typing-extensions/4.16.0/) |

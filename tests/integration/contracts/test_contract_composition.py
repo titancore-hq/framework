@@ -18,6 +18,7 @@ def test_application_and_environment_implement_contracts() -> None:
     This declaration defines a documented Titanspan boundary.
     """
     application = Application()
+    application.bootstrap()
 
     assert isinstance(application, ApplicationContract)
     assert isinstance(application.env, Repository)

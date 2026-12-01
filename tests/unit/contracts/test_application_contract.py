@@ -6,7 +6,6 @@ This declaration defines a documented Titanspan boundary.
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
 
 from titanspan.contracts import Application
 
@@ -24,18 +23,10 @@ class FakeApplication:
 
         This declaration defines a documented Titanspan boundary.
         """
-        self._asgi = FastAPI()
         self._base_path = Path("titanspan")
         self._env = object()
+        self._config = object()
         self._services = object()
-
-    @property
-    def asgi(self) -> FastAPI:
-        """Return the fake ASGI host.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        return self._asgi
 
     @property
     def base_path(self) -> Path:
@@ -52,6 +43,14 @@ class FakeApplication:
         This declaration defines a documented Titanspan boundary.
         """
         return self._env
+
+    @property
+    def config(self) -> object:
+        """Return the fake configuration repository.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        return self._config
 
     @property
     def environment_file_path(self) -> Path:
@@ -96,6 +95,20 @@ class FakeApplication:
 
         This declaration defines a documented Titanspan boundary.
         """
+
+    def bootstrap_with(self, bootstrappers: object) -> None:
+        """Provide the externally supplied bootstrapper operation.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        del bootstrappers
+
+    def set_context(self, key: object, value: object) -> None:
+        """Provide the native context binding operation.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        del key, value
 
     async def startup(self) -> None:
         """Provide the asynchronous startup operation.
@@ -145,15 +158,17 @@ def test_application_protocol_exposes_expected_public_names() -> None:
     names = {name for name in Application.__dict__ if not name.startswith("_")}
 
     assert names == {
-        "asgi",
         "base_path",
         "env",
+        "config",
         "environment_file_path",
         "services",
         "path",
         "load_environment_from",
         "has_been_bootstrapped",
         "bootstrap",
+        "bootstrap_with",
+        "set_context",
         "startup",
         "shutdown",
     }

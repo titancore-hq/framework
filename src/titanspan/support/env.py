@@ -5,10 +5,11 @@ This declaration defines a documented Titanspan boundary.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import TypeVar, cast, overload
 
 from titanspan.contracts import Repository
+from titanspan.support.arr import Arr
 
 T = TypeVar("T")
 
@@ -34,7 +35,14 @@ class Env(Repository):
 
         This declaration defines a documented Titanspan boundary.
         """
-        return key in self._items
+        return Arr.has(self._items, key)
+
+    def __call__(self, key: str, default: object = None) -> object:
+        """Read an environment value through callable syntax.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        return self.get(key, default)
 
     @overload
     def get(
@@ -78,15 +86,15 @@ class Env(Repository):
         This declaration defines a documented Titanspan boundary.
         """
         if isinstance(key, str):
-            return self._items.get(key, default)
+            return Arr.get(self._items, key, default)
 
         if isinstance(key, Mapping):
             return {
-                name: self._items.get(name, fallback)
+                name: Arr.get(self._items, name, fallback)
                 for name, fallback in key.items()
             }
 
-        return {name: self._items.get(name, default) for name in key}
+        return {name: Arr.get(self._items, name, default) for name in key}
 
     def all(self) -> dict[str, object]:
         """Get all environment variables.
@@ -126,28 +134,41 @@ class Env(Repository):
         This declaration defines a documented Titanspan boundary.
         """
         if isinstance(key, Mapping):
-            self._items.update(key)
+            for name, item in key.items():
+                Arr.set(self._items, name, item)
             return
 
-        self._items[key] = value
+        Arr.set(self._items, key, value)
 
     def prepend(self, key: str, value: object) -> None:
         """Insert a value at the start of an environment list.
 
         This declaration defines a documented Titanspan boundary.
         """
-        self._items.setdefault(key, [])
+        if not self.has(key):
+            self.set(key, [])
 
-        self.list(key).insert(0, value)
+        target = Arr.get(self._items, key)
+        if not isinstance(target, list):
+            message = f"Environment variable '{key}' must be a list."
+            raise TypeError(message)
+
+        cast("list[object]", target).insert(0, value)
 
     def push(self, key: str, value: object) -> None:
         """Insert a value at the end of an environment list.
 
         This declaration defines a documented Titanspan boundary.
         """
-        self._items.setdefault(key, [])
+        if not self.has(key):
+            self.set(key, [])
 
-        self.list(key).append(value)
+        target = Arr.get(self._items, key)
+        if not isinstance(target, list):
+            message = f"Environment variable '{key}' must be a list."
+            raise TypeError(message)
+
+        cast("list[object]", target).append(value)
 
     def string(
         self,
@@ -227,7 +248,11 @@ class Env(Repository):
 
         This declaration defines a documented Titanspan boundary.
         """
-        return self._items[key]
+        missing = object()
+        value = Arr.get(self._items, key, missing)
+        if value is missing:
+            raise KeyError(key)
+        return value
 
     def __setitem__(self, key: str, value: object) -> None:
         """Set the specified environment variable.
@@ -241,7 +266,23 @@ class Env(Repository):
 
         This declaration defines a documented Titanspan boundary.
         """
-        del self._items[key]
+        if not self.has(key):
+            raise KeyError(key)
+        Arr.forget(self._items, key)
+
+    def __iter__(self) -> Iterator[str]:
+        """Iterate over root environment keys.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        """Return the number of root environment keys.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        return len(self._items)
 
     def _typed(
         self,

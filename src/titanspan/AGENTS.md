@@ -4,9 +4,10 @@ Follow the repository's canonical [`AGENTS.md`](../../AGENTS.md). This file
 applies to runtime package code.
 
 The current runtime package contains the public entry point, Foundation,
-settings, and dependency integration. Keep application composition small.
-Delegate dependency graph behavior and resource cleanup to Dishka, settings
-validation to Pydantic Settings, and ASGI behavior to FastAPI and Starlette.
+application repositories, and dependency integration. Keep application
+composition small. Delegate dependency graph behavior and resource cleanup to
+Dishka, configuration file parsing to PyYAML, and ASGI behavior to FastAPI and
+Starlette. The application skeleton owns HTTP kernel instantiation.
 Do not add a competing registry or implement planned feature modules without
 a focused maintainer request.
 

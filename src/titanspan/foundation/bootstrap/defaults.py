@@ -1,0 +1,37 @@
+"""Define the framework's default bootstrapper sequence.
+
+Applications may replace this sequence through ``bootstrap_with``.
+"""
+
+from __future__ import annotations
+
+from titanspan.contracts import Application, Bootstrapper
+from titanspan.foundation.bootstrap.load_configuration import LoadConfiguration
+from titanspan.foundation.bootstrap.load_environment_variables import (
+    LoadEnvironmentVariables,
+)
+
+type BootstrapperDefinition = (
+    type[Bootstrapper[Application]] | Bootstrapper[Application]
+)
+
+DEFAULT_BOOTSTRAPPERS: tuple[type[Bootstrapper[Application]], ...] = (
+    LoadEnvironmentVariables,
+    LoadConfiguration,
+)
+
+
+def default_bootstrappers() -> tuple[type[Bootstrapper[Application]], ...]:
+    """Return the framework's default bootstrapper classes.
+
+    Returns:
+        A fresh tuple that callers may replace without mutating defaults.
+    """
+    return DEFAULT_BOOTSTRAPPERS
+
+
+__all__ = [
+    "DEFAULT_BOOTSTRAPPERS",
+    "BootstrapperDefinition",
+    "default_bootstrappers",
+]

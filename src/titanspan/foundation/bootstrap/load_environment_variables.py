@@ -22,14 +22,14 @@ class LoadEnvironmentVariables:
     This declaration defines a documented Titanspan boundary.
     """
 
-    def bootstrap(
-        self,
-        app: Application,
-    ) -> None:
+    def bootstrap(self, app: Application) -> None:
         """Load environment variables into the repository.
 
         This declaration defines a documented Titanspan boundary.
         """
+        environment = Env()
+        app.set_context(Env, environment)
+
         values = {
             key: value
             for key, value in dotenv_values(app.environment_file_path).items()
@@ -38,7 +38,7 @@ class LoadEnvironmentVariables:
 
         values.update(os.environ)
 
-        app.env.set(
+        environment.set(
             {key: Env.normalise(value) for key, value in values.items()}
         )
 

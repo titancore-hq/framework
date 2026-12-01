@@ -5,8 +5,8 @@ public release.
 
 ## Unreleased
 
-- Reset the active framework to a minimal application, settings, dependency
-  injection, and FastAPI composition foundation.
+- Reset the active framework to a minimal application, configuration,
+  dependency injection, and FastAPI composition foundation.
 - Archive the previous implementation on
   `archive/pre-reset-2026-11-29` with the annotated tag
   `pre-reset-2026-11-29`.

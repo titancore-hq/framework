@@ -1,8 +1,8 @@
-"""Expose the Pydantic Settings base used by applications.
+"""Expose the application configuration repository.
 
-Applications can define settings models without importing internals.
+The public package keeps repository imports short for application code.
 """
 
-from titanspan.config.settings import Settings
+from titanspan.config.repository import Repository
 
-__all__ = ["Settings"]
+__all__ = ["Repository"]

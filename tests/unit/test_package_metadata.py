@@ -16,8 +16,8 @@ RUNTIME_DEPENDENCIES = {
     "fastapi",
     "pgvector",
     "psycopg",
-    "pydantic-settings",
     "python-dotenv",
+    "pyyaml",
     "sqlalchemy",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}

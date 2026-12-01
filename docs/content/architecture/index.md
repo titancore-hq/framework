@@ -14,8 +14,8 @@ application conventions and composition over established Python libraries.
 4. **Extend only where needed.** Add framework behavior for a demonstrated
    application requirement.
 
-The framework delegates dependency resolution to Dishka, typed settings to
-Pydantic Settings, and ASGI hosting and routing to FastAPI and Starlette. Its
+The framework delegates dependency resolution to Dishka, configuration file
+parsing to PyYAML, and ASGI hosting and routing to FastAPI and Starlette. Its
 PostgreSQL database integration delegates ORM behavior and SQL construction to
 SQLAlchemy, driver I/O to Psycopg 3, vector types and codecs to pgvector, and
 migration execution to Alembic.
@@ -24,9 +24,9 @@ migration execution to Alembic.
 
 | Package | Responsibility |
 | --- | --- |
-| `titanspan` | Public application, settings, error, and version exports. |
+| `titanspan` | Public application, error, and version exports. |
 | `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
-| `titanspan.config` | A typed base class that delegates to Pydantic Settings. |
+| `titanspan.config` | The bootstrap-created dotted configuration repository. |
 | `titanspan.dependencies` | Selected Dishka and FastAPI integration exports. |
 | `titanspan.database` | PostgreSQL sessions, fluent queries, models, and vector support. |
 
@@ -38,11 +38,13 @@ boundary. PostgreSQL with pgvector is the only supported database.
 
 ## Application composition
 
-An application creates a `titanspan.Application`, passes Dishka providers
-and optional settings, then uses `application.asgi` as its FastAPI app.
-FastAPI's lifespan starts and shuts down the Dishka container. Tests cover
-base-directory resolution, provider resolution, request injection, and
-resource cleanup.
+An application creates a `titanspan.Application`, passes providers, and
+instantiates `titanspan.foundation.http.Kernel` for its FastAPI app.
+Application bootstrap loads dotenv values and YAML configuration before the
+HTTP kernel's lifespan starts and shuts down the application container. Tests
+cover base-directory resolution,
+configuration loading, provider resolution, request injection, and resource
+cleanup.
 
 The official
 [application skeleton](https://github.com/titanspan/titanspan) is the primary

@@ -4,8 +4,7 @@ Dishka owns provider declarations, dependency resolution, and lifecycle
 scopes. These exports keep applications on the framework dependency boundary.
 """
 
-from collections.abc import Callable
-from typing import ParamSpec, Protocol, TypeVar, cast
+from typing import TYPE_CHECKING, cast
 
 from dishka import Provider, Scope
 
@@ -13,36 +12,15 @@ from dishka import Provider, Scope
 from dishka import (
     provide as _dishka_provide,  # pyright: ignore[reportUnknownVariableType]
 )
-from dishka.dependency_source import CompositeDependencySource
 from dishka.integrations.fastapi import FromDishka, inject
 
-P = ParamSpec("P")
-T = TypeVar("T")
+from titanspan.contracts.provider_decorator import ProviderDecorator
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
-class _ProviderDecorator(Protocol):
-    """Type Dishka's decorator result without copying its implementation.
-
-    Dishka returns a dependency-source descriptor for a provider method.
-    """
-
-    def __call__(
-        self,
-        source: Callable[P, T],
-        /,
-    ) -> CompositeDependencySource:
-        """Convert a typed provider method into a Dishka source descriptor.
-
-        Args:
-            source: Provider method analyzed by Dishka at container creation.
-
-        Returns:
-            Dishka's descriptor for registration in a provider instance.
-        """
-        ...
-
-
-def provide(*, scope: Scope) -> _ProviderDecorator:
+def provide(*, scope: Scope) -> ProviderDecorator:
     """Declare a dependency through Dishka's provider decorator.
 
     Args:
@@ -53,7 +31,7 @@ def provide(*, scope: Scope) -> _ProviderDecorator:
     """
     # Dishka's overloaded decorator currently exposes partially unknown types.
     provider_factory = cast(
-        "Callable[..., _ProviderDecorator]",
+        "Callable[..., ProviderDecorator]",
         _dishka_provide,
     )
     return provider_factory(scope=scope)

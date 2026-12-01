@@ -5,7 +5,7 @@ The public imports keep application code independent of package internals.
 
 from importlib.metadata import version
 
-from titanspan.config import Settings
+from titanspan.container import Container
 from titanspan.foundation import Application, ApplicationLifecycleError
 
 __version__ = version("titanspan")
@@ -13,6 +13,6 @@ __version__ = version("titanspan")
 __all__ = [
     "Application",
     "ApplicationLifecycleError",
-    "Settings",
+    "Container",
     "__version__",
 ]

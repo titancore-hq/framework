@@ -98,13 +98,16 @@ request:
 from titanspan import Application
 from titanspan.database import DatabaseProvider, DatabaseSession
 from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation.http import Kernel
 
+database_url = "postgresql+psycopg://localhost/app"
 application = Application(
-    providers=(DatabaseProvider(settings.database_url),),
+    providers=(DatabaseProvider(database_url),),
 )
+kernel = Kernel(application)
 
 
-@application.asgi.get("/articles")
+@kernel.asgi.get("/articles")
 @inject
 async def list_articles(
     session: FromDishka[DatabaseSession],
@@ -130,7 +133,7 @@ from alembic import command
 
 from titanspan.database import Database
 
-database = Database(settings.database_url)
+database = Database(database_url)
 config = database.migration_config(script_location="migrations")
 command.revision(config, message="create articles", autogenerate=True)
 command.upgrade(config, "head")

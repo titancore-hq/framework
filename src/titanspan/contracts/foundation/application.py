@@ -8,12 +8,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
     from types import TracebackType
 
-    from dishka import AsyncContainer
-    from fastapi import FastAPI
-
+    from titanspan.contracts.bootstrapper import Bootstrapper
+    from titanspan.contracts.container import Container
     from titanspan.contracts.support.repository import Repository
 
 
@@ -23,14 +23,6 @@ class Application(Protocol):
 
     This declaration defines a documented Titanspan boundary.
     """
-
-    @property
-    def asgi(self) -> FastAPI:
-        """Get the underlying ASGI application.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        ...
 
     @property
     def base_path(self) -> Path:
@@ -49,6 +41,21 @@ class Application(Protocol):
         ...
 
     @property
+    def config(self) -> Repository:
+        """Get the application configuration repository.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def set_context(self, key: object, value: object) -> None:
+        """Bind a value in the native application context.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    @property
     def environment_file_path(self) -> Path:
         """Get the full path to the environment file.
 
@@ -57,7 +64,7 @@ class Application(Protocol):
         ...
 
     @property
-    def services(self) -> AsyncContainer:
+    def services(self) -> Container:
         """Get the application service container.
 
         This declaration defines a documented Titanspan boundary.
@@ -87,6 +94,16 @@ class Application(Protocol):
 
     def bootstrap(self) -> None:
         """Bootstrap the application.
+
+        This declaration defines a documented Titanspan boundary.
+        """
+        ...
+
+    def bootstrap_with(
+        self,
+        bootstrappers: Iterable[Bootstrapper[Application]],
+    ) -> None:
+        """Run the supplied bootstrapper sequence.
 
         This declaration defines a documented Titanspan boundary.
         """

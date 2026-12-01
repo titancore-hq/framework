@@ -11,12 +11,14 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
 
-The runtime exposes `Application`, Pydantic `Settings`, Dishka integration,
-and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
-pgvector, and Alembic. `Application` resolves its root, creates a FastAPI
-host, and manages a Dishka container lifecycle. Database resources integrate
-through an explicit Dishka provider. Queues, AI workflows, and data-processing
-modules remain future work.
+The runtime exposes `Application`, a Laravel-shaped container facade, an
+application-owned configuration repository, Dishka integration, and an async
+PostgreSQL database integration using SQLAlchemy, Psycopg 3, pgvector, and
+Alembic. `Application` resolves its root, loads environment and YAML
+configuration, and manages the container lifecycle. The application skeleton
+instantiates the separate HTTP kernel. Database resources integrate through an
+explicit Dishka provider. Queues, AI workflows, and data-processing modules
+remain future work.
 
 Project slogan: **Engineer beyond limits.**
 

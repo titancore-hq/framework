@@ -1,6 +1,6 @@
 """Exercise the installed package through a real FastAPI request.
 
-The script runs outside the repository import path and checks settings,
+The script runs outside the repository import path and checks configuration,
 provider injection, ASGI startup, and Dishka resource shutdown.
 """
 
@@ -11,57 +11,25 @@ from typing import TYPE_CHECKING, cast
 
 from fastapi.testclient import TestClient
 
+if __package__:
+    from scripts.ci.runtime_smoke_provider import SmokeProvider
+
+    # The injection decorator resolves this annotation at runtime.
+    from scripts.ci.runtime_smoke_service import SmokeService
+else:
+    from runtime_smoke_provider import SmokeProvider
+
+    # The injection decorator resolves this annotation at runtime.
+    from runtime_smoke_service import SmokeService  # noqa: TC002
+from titanspan import Application
+from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation import ApplicationLifecycleError
+from titanspan.foundation.http import Kernel
+
 if TYPE_CHECKING:
     from httpx2 import Client
 
-from titanspan import Application, Settings
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
-from titanspan.foundation import ApplicationLifecycleError
-
 HTTP_OK = 200
-
-
-class SmokeSettings(Settings):
-    """Hold the application name supplied to the installed smoke.
-
-    The model exercises settings registration across the installed package.
-    """
-
-    application_name: str
-
-
-class SmokeService:
-    """Return a value assembled from installed application settings.
-
-    The service is resolved through Dishka during an HTTP request.
-    """
-
-    def __init__(self, application_name: str) -> None:
-        """Retain the application name for the response.
-
-        Args:
-            application_name: Name resolved from application settings.
-        """
-        self.application_name = application_name
-
-
-class SmokeProvider(Provider):
-    """Provide a service through the installed Dishka integration.
-
-    This verifies that applications can register native Dishka providers.
-    """
-
-    @provide(scope=Scope.APP)
-    def service(self, settings: SmokeSettings) -> SmokeService:
-        """Build the smoke service from injected settings.
-
-        Args:
-            settings: Settings registered by the application.
-
-        Returns:
-            The application-scoped smoke service.
-        """
-        return SmokeService(settings.application_name)
 
 
 def main() -> int:
@@ -73,12 +41,12 @@ def main() -> int:
     Raises:
         RuntimeError: If HTTP, injection, or lifecycle behavior fails.
     """
-    application = Application(
-        providers=(SmokeProvider(),),
-        settings=SmokeSettings(application_name="Installed Titanspan"),
-    )
+    application = Application(providers=(SmokeProvider(),))
+    kernel = Kernel(application)
+    application.bootstrap()
+    application.config.set("app.name", "Installed Titanspan")
 
-    @application.asgi.get("/health")
+    @kernel.asgi.get("/health")
     @inject
     async def health(
         service: FromDishka[SmokeService],
@@ -93,7 +61,7 @@ def main() -> int:
         """
         return {"application": service.application_name, "status": "ok"}
 
-    with TestClient(application.asgi) as client:
+    with TestClient(kernel.asgi) as client:
         # Starlette's TestClient inherits HTTPX2's typed Client request API.
         response = cast("Client", client).get("/health")
     if response.status_code != HTTP_OK or response.json() != {

@@ -8,6 +8,7 @@ import pytest
 from titanspan.support import Env
 
 pytestmark = pytest.mark.unit
+EXPECTED_ROOT_KEYS = 3
 
 
 def test_environment_repository_supports_batch_and_mapping_access() -> None:
@@ -33,6 +34,30 @@ def test_environment_repository_supports_batch_and_mapping_access() -> None:
     assert values.string("name") == "Titanspan"
 
 
+def test_environment_repository_supports_nested_and_magic_access() -> None:
+    """Delegate nested paths and mapping operations to the array helper.
+
+    Environment values retain ordinary flat-key behavior while supporting the
+    same dotted and magic access used by the configuration repository.
+    """
+    values = Env({"app": {"name": "Titanspan"}, "items": []})
+
+    assert values("app.name") == "Titanspan"
+    values.set("app.debug", False)
+    values.push("items", "last")
+    values.prepend("items", "first")
+    values.prepend("created", "only")
+
+    assert values["app.debug"] is False
+    assert values.list("items") == ["first", "last"]
+    assert values.list("created") == ["only"]
+    assert list(values) == ["app", "items", "created"]
+    assert len(values) == EXPECTED_ROOT_KEYS
+
+    del values["app.debug"]
+    assert not values.has("app.debug")
+
+
 def test_environment_repository_preserves_none_and_list_mutations() -> None:
     """Distinguish explicit null values and validate list mutations.
 
@@ -49,6 +74,21 @@ def test_environment_repository_preserves_none_and_list_mutations() -> None:
     values.set("invalid", "text")
     with pytest.raises(TypeError):
         values.push("invalid", "item")
+    with pytest.raises(TypeError):
+        values.prepend("invalid", "item")
+
+
+def test_environment_mapping_access_reports_missing_paths() -> None:
+    """Raise key errors for missing magic reads and deletes.
+
+    Mapping semantics distinguish absent environment variables from nulls.
+    """
+    values = Env()
+
+    with pytest.raises(KeyError):
+        _ = values["missing"]
+    with pytest.raises(KeyError):
+        del values["missing"]
 
 
 @pytest.mark.parametrize(

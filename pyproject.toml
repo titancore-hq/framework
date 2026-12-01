@@ -32,8 +32,8 @@ dependencies = [
     "fastapi>=0.115,<1",
     "pgvector>=0.3,<1",
     "psycopg[binary]>=3.2,<4",
-    "pydantic-settings>=2.7,<3",
     "python-dotenv>=1.0,<2",
+    "pyyaml>=6,<7",
     "sqlalchemy[asyncio]>=2.0.36,<3",
 ]
 
@@ -60,7 +60,6 @@ dev = [
     "pytest>=8.3,<10",
     "pytest-benchmark>=5,<6",
     "pytest-cov>=6,<8",
-    "pyyaml>=6,<7",
     "ruff>=0.14,<0.15",
     "twine>=7,<8",
     "types-pyyaml>=6.0,<7",
@@ -192,7 +191,7 @@ root_packages = ["titanspan"]
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
-name = "Settings remain independent of application composition"
+name = "Configuration remains independent of application composition"
 type = "forbidden"
 source_modules = ["titanspan.config"]
 forbidden_modules = ["titanspan.foundation"]

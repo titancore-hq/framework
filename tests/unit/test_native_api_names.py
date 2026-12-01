@@ -11,7 +11,7 @@ from typing import cast
 
 import pytest
 
-from titanspan import Application, ApplicationLifecycleError, Settings
+from titanspan import Application, ApplicationLifecycleError
 from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
 
 pytestmark = pytest.mark.unit
@@ -67,16 +67,31 @@ def test_application_public_methods_use_snake_case() -> None:
     }
 
     assert public_methods == {
+        "alias",
+        "bind",
+        "bind_if",
+        "bound",
         "bootstrap",
         "has_been_bootstrapped",
+        "call",
+        "flush",
+        "forget_instance",
+        "get",
+        "instance",
         "load_environment_from",
+        "make",
         "path",
+        "rebind",
+        "resolved",
+        "set_context",
+        "singleton",
+        "singleton_if",
+        "bootstrap_with",
         "shutdown",
         "startup",
     }
     assert all(PUBLIC_NAME.fullmatch(name) for name in public_methods)
     assert isinstance(Application, type)
-    assert isinstance(Settings, type)
     assert isinstance(ApplicationLifecycleError, type)
     assert all(
         value is not None

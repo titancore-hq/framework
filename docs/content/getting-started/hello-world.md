@@ -23,6 +23,7 @@ The essential composition is:
 ```python
 from titanspan import Application
 from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan.foundation.http import Kernel
 
 
 class GreetingService:
@@ -37,7 +38,8 @@ class AppProvider(Provider):
 
 
 application = Application(providers=(AppProvider(),))
-app = application.asgi
+kernel = Kernel(application)
+app = kernel.asgi
 
 
 @app.get("/")
@@ -52,6 +54,6 @@ FastAPI and Starlette own route registration and ASGI behavior. Dishka owns
 dependency resolution and resource scopes. Titanspan pairs the container
 lifecycle with the ASGI lifespan and supplies the application root.
 
-For an application directory structure, environment settings, health route,
+For an application directory structure, environment configuration, health route,
 container configuration, and tests, see the official
 [application skeleton](https://github.com/titanspan/titanspan).

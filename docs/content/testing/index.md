@@ -33,7 +33,7 @@ tests that exist only to increase coverage.
 ## Integration tests
 
 Integration tests exercise the actual application boundary. They verify
-settings and Dishka provider injection through a FastAPI request, then check
+configuration and Dishka provider injection through a FastAPI request, then check
 container cleanup at ASGI shutdown. PostgreSQL integration tests apply an
 Alembic migration to pgvector, exercise async Psycopg queries and transactions,
 and resolve a request-scoped database session through FastAPI and Dishka.
@@ -41,5 +41,5 @@ Local PostgreSQL tests use `TITANSPAN_TEST_DATABASE_URL`; CI starts a
 PostgreSQL service with pgvector enabled.
 
 The skeleton repository tests the complete application use case, including
-its welcome and health endpoints, settings, dependency injection, and
+its welcome and health endpoints, configuration, dependency injection, and
 installation against a pinned framework revision.

@@ -2,6 +2,9 @@ extends: default
 
 ignore: |
   /.venv/
+  /app/.venv/
+  /app/.pytest_cache/
+  /app/.ruff_cache/
   /docs/node_modules/
   /.cache/
   /.vale/styles/Std/

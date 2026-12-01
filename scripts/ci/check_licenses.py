@@ -25,6 +25,7 @@ ALLOWED_LICENSES = {
     "LGPL-3.0-only",
     "MIT",
     "MIT AND PSF-2.0",
+    "MIT License",
     "PSF-2.0",
 }
 

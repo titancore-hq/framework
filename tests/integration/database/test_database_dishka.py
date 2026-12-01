@@ -14,6 +14,7 @@ from titanspan.database import (
     DatabaseSession,
 )
 from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation.http import Kernel
 
 HTTP_OK = 200
 
@@ -28,8 +29,9 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
     application = Application(
         providers=(DatabaseProvider("postgresql://testuser@localhost/test"),),
     )
+    kernel = Kernel(application)
 
-    @application.asgi.get("/database")
+    @kernel.asgi.get("/database")
     @inject
     async def database_status(
         session: FromDishka[DatabaseSession],
@@ -45,7 +47,7 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
         assert isinstance(session, DatabaseSession)
         return {"available": True}
 
-    with TestClient(application.asgi) as client:
+    with TestClient(kernel.asgi) as client:
         response = client.get("/database")
 
     assert response.status_code == HTTP_OK
@@ -74,8 +76,9 @@ async def test_postgresql_query_runs_through_dishka_request_scope(
     application = Application(
         providers=(DatabaseProvider(postgres_url),),
     )
+    kernel = Kernel(application)
 
-    @application.asgi.get("/articles")
+    @kernel.asgi.get("/articles")
     @inject
     async def articles(
         session: FromDishka[DatabaseSession],
@@ -93,7 +96,7 @@ async def test_postgresql_query_runs_through_dishka_request_scope(
         )
         return {"titles": [article.title for article in found]}
 
-    with TestClient(application.asgi) as client:
+    with TestClient(kernel.asgi) as client:
         response = client.get("/articles")
 
     assert response.status_code == HTTP_OK

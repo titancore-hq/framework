@@ -104,7 +104,7 @@ integration-test: ## Run real dependency integration tests
 		-m "integration and not architecture" \
 		--junitxml=test-results/integration.xml -q
 
-architecture-integration-test: ## Verify FastAPI, settings, and Dishka composition
+architecture-integration-test: ## Verify FastAPI, configuration, and Dishka composition
 	mkdir -p test-results
 	$(PYTEST) tests/integration -m architecture \
 		--junitxml=test-results/architecture-integration.xml -q

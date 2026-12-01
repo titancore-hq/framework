@@ -12,8 +12,8 @@ processing. It provides expressive conventions and application composition
 over established Python libraries.
 
 The project is in early development. The runtime provides application paths
-and lifecycle, Pydantic Settings, Dishka dependency injection, a FastAPI
-application boundary, and a PostgreSQL database integration built on
+and lifecycle, a dotted configuration repository, Dishka dependency injection,
+a FastAPI application boundary, and a PostgreSQL database integration built on
 SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
 [application skeleton](https://github.com/titanspan/titanspan) uses the
 foundation to serve a welcome page and health endpoint.
@@ -65,7 +65,8 @@ Docker, documentation browser tests, and pre-commit checks. See
 The design priority is to delegate infrastructure to mature libraries, adapt
 only at useful application boundaries, compose through the framework
 lifecycle, and extend only for demonstrated needs. The framework uses Dishka
-for dependency resolution, Pydantic Settings for configuration, FastAPI with
+for dependency resolution, PyYAML and the configuration repository for
+application config, FastAPI with
 Starlette for HTTP applications, and SQLAlchemy with Psycopg 3 and pgvector
 for PostgreSQL persistence. Alembic owns database migrations.
 

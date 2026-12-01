@@ -1,14 +1,8 @@
-"""Define errors raised by the application lifecycle.
+"""Expose the application lifecycle error at the foundation boundary.
 
-These errors describe misuse of application startup and shutdown.
+Foundation callers retain one stable exception import.
 """
 
-
-class ApplicationLifecycleError(RuntimeError):
-    """Report an invalid application startup or service access operation.
-
-    Callers can catch this type when managing lifecycle transitions.
-    """
-
+from titanspan.container.exceptions import ApplicationLifecycleError
 
 __all__ = ["ApplicationLifecycleError"]

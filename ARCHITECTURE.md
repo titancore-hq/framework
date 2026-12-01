@@ -12,26 +12,30 @@ over established Python libraries.
 3. Compose dependencies through the application lifecycle.
 4. Extend only when a demonstrated use case remains.
 
-The framework does not own a dependency-resolution engine, HTTP server,
-router, or settings parser.
+The framework does not own a dependency-resolution engine, HTTP server, or
+router. PyYAML parses configuration files; Titanspan provides the small
+repository and bootstrap boundary around that dependency.
 
 ## Active foundation
 
 | Area | Responsibility |
 | --- | --- |
 | `titanspan` | Public exports and framework version. |
-| `titanspan.foundation` | Application root, filesystem paths, ASGI host, and lifecycle. |
-| `titanspan.config` | Pydantic Settings base class. |
+| `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
+| `titanspan.config` | Application-owned dotted configuration repository. |
 | `titanspan.dependencies` | Dishka and FastAPI integration exports. |
 | `titanspan.database` | PostgreSQL models, async sessions, fluent queries, and vector support. |
 
-`Application` accepts Dishka providers and optional Pydantic Settings.
-Dishka owns dependency graphs, scopes, and provider resources. FastAPI and
-Starlette own routing, request and response handling, and ASGI protocol
-behavior. FastAPI's lifespan starts and closes the container.
+`Application` accepts Dishka providers and exposes a native context for
+bootstrapper-created environment and configuration repositories. Dishka owns
+dependency graphs, scopes, and provider resources. FastAPI and Starlette own
+routing, request and response handling, and ASGI protocol behavior. The
+foundation HTTP kernel pairs FastAPI's lifespan with the application
+container.
 
-The application exposes `application.asgi` as the host integration boundary.
-Application code may use FastAPI's public APIs and Dishka's supported
+The application skeleton instantiates the kernel and exposes its `asgi`
+property as the host integration boundary. Application code may use FastAPI's
+public APIs and Dishka's supported
 FastAPI integration without a Titanspan-specific routing or injection
 engine.
 
@@ -57,11 +61,12 @@ Arrow for data processing. These remain planned capabilities.
 
 ## Application lifecycle
 
-Application construction resolves a trusted base path, creates a Dishka
-container from supplied providers, registers optional settings in the
-application scope, and creates a FastAPI host. ASGI lifespan startup enters
-the container. Shutdown closes it so Dishka can finalize owned resources.
-The application can also be managed with an asynchronous context manager.
+Application construction resolves a trusted base path and creates the
+application container from supplied providers. The application skeleton
+instantiates the HTTP kernel. Bootstrap loads dotenv and YAML values. ASGI
+lifespan startup enters the container. Shutdown closes it so the resolver can
+finalize owned resources. The application can also be managed with an
+asynchronous context manager.
 
 ## Testing boundary
 

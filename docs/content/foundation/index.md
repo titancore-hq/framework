@@ -2,17 +2,19 @@
 title: Application foundation
 ---
 
-The retained framework foundation composes application paths, settings,
-Dishka providers, and a FastAPI host. The application owns the container
-lifecycle. Dishka owns dependency resolution and resource finalization.
+The retained framework foundation composes application paths, configuration,
+providers, and lifecycle. The separate HTTP kernel owns the FastAPI host. The
+application owns the container lifecycle and the resolver owns finalization.
 
 ## Create an application
 
 ```python
 from titanspan import Application
+from titanspan.foundation.http import Kernel
 
 application = Application(base_path=".")
-app = application.asgi
+kernel = Kernel(application)
+app = kernel.asgi
 ```
 
 `base_path` is expanded and resolved at construction. When omitted, the
@@ -27,6 +29,7 @@ Use Dishka's provider API through the Titanspan dependency module:
 ```python
 from titanspan import Application
 from titanspan.dependencies import Provider, Scope, provide
+from titanspan.foundation.http import Kernel
 
 
 class GreetingService:
@@ -41,17 +44,18 @@ class AppProvider(Provider):
 
 
 application = Application(providers=(AppProvider(),))
+kernel = Kernel(application)
 ```
 
-The `providers` argument accepts Dishka providers. Titanspan adds Dishka's
-FastAPI integration and pairs the container lifecycle with ASGI startup and
-shutdown. Request injection uses Dishka's supported FastAPI integration:
+The `providers` argument accepts providers. The HTTP kernel adds the FastAPI
+integration and pairs the container lifecycle with ASGI startup and shutdown.
+Request injection uses the supported FastAPI integration:
 
 ```python
 from titanspan.dependencies import FromDishka, inject
 
 
-@application.asgi.get("/welcome")
+@kernel.asgi.get("/welcome")
 @inject
 async def welcome(service: FromDishka[GreetingService]) -> dict[str, str]:
     return {"message": service.message()}
@@ -63,10 +67,24 @@ HTTP stack.
 
 ## Lifecycle
 
-FastAPI's lifespan starts and closes the application container. An
+The HTTP kernel pairs FastAPI's lifespan with the application container. An
 application can also be managed directly with `async with application`.
 Access `application.services` only after startup. Dishka finalizes resources
 declared by providers when the application shuts down.
+
+The default environment and configuration sequence is supplied by the
+foundation bootstrap package. Applications can replace it before startup:
+
+```python
+from titanspan import Application
+from titanspan.foundation.bootstrap import LoadConfiguration
+
+application = Application()
+application.bootstrap_with((LoadConfiguration,))
+```
+
+Each bootstrapper creates and binds the repositories it owns through the
+application's native context.
 
 The current foundation does not include application discovery, implicit
 global state, a custom service registry, or component auto-registration.

@@ -2,32 +2,31 @@
 title: Configuration
 ---
 
-Titanspan exports `Settings`, a small base class over Pydantic Settings.
-Pydantic owns environment parsing, source selection, validation, and error
-reporting. Define fields in an application-specific subclass.
+Titanspan keeps configuration in a small repository created by the
+`LoadConfiguration` bootstrapper. The repository provides Laravel-style
+dotted access while the bootstrapper loads trusted YAML files from the
+application's `config/` directory.
 
-```python
-from pydantic_settings import SettingsConfigDict
+For example, `config/app.yaml` can contain:
 
-from titanspan import Settings
-
-
-class AppSettings(Settings):
-    model_config = SettingsConfigDict(env_prefix="APP_")
-
-    name: str = "Titanspan application"
-    debug: bool = False
+```yaml
+name: Titanspan application
+debug: false
 ```
 
-With this configuration, `APP_NAME` and `APP_DEBUG` are read by Pydantic
-Settings. Pass a validated instance to `Application` to register it in the
-Dishka application scope:
+The application exposes that file as the `app` configuration group:
 
 ```python
 from titanspan import Application
 
-application = Application(settings=AppSettings())
+application = Application()
+application.bootstrap()
+
+assert application.config("app.name") == "Titanspan application"
+assert application.config.boolean("app.debug") is False
 ```
 
-No framework configuration files, mutable global settings repository, or
-custom environment parser are included in the current foundation.
+Environment values are loaded separately by `LoadEnvironmentVariables`, which
+creates and binds `application.env`. Configuration loading does not own
+environment parsing or dependency resolution. Dishka receives both
+repositories through the same native application context as other providers.

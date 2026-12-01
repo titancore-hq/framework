@@ -3,43 +3,16 @@
 The example delegates routes to FastAPI and providers to Dishka.
 """
 
+from example_provider import ExampleProvider
+from greeting_service import GreetingService
+
 from titanspan import Application
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
-
-
-class GreetingService:
-    """Provide the greeting service used by the example route.
-
-    The service has no infrastructure beyond its response text.
-    """
-
-    def message(self) -> str:
-        """Provide the application welcome text.
-
-        Returns:
-            A short welcome message.
-        """
-        return "Hello, Titanspan"
-
-
-class ExampleProvider(Provider):
-    """Register the greeting service with Dishka.
-
-    Dishka owns provider resolution and application-scoped instances.
-    """
-
-    @provide(scope=Scope.APP)
-    def greeting_service(self) -> GreetingService:
-        """Construct the application-scoped greeting service.
-
-        Returns:
-            The service injected into the welcome route.
-        """
-        return GreetingService()
-
+from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation.http import Kernel
 
 application = Application(providers=(ExampleProvider(),))
-app = application.asgi
+kernel = Kernel(application)
+app = kernel.asgi
 
 
 @app.get("/")

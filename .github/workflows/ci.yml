@@ -621,12 +621,13 @@ jobs:
           from pathlib import Path
 
           import titanspan
-          from titanspan import Application, Settings
+          from titanspan import Application
+          from titanspan.config import Repository
 
           package = Path(titanspan.__file__).parent
           assert titanspan.__version__ == version("titanspan")
           assert Application.__name__ == "Application"
-          assert Settings.__name__ == "Settings"
+          assert Repository.__name__ == "Repository"
           assert (package / "py.typed").is_file()
           licenses = package.parent / "titanspan-0.1.0.dev0.dist-info/licenses"
           assert (licenses / "LICENSE").is_file()

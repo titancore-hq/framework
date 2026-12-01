@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 from titanspan import Application
 from titanspan.foundation import ApplicationLifecycleError
+from titanspan.foundation.http import Kernel
 
 HTTP_OK = 200
 LIFECYCLE_ITERATIONS = 20
@@ -27,12 +28,13 @@ def test_application_can_start_and_stop_repeatedly() -> None:
     """
     for _ in range(LIFECYCLE_ITERATIONS):
         application = Application()
-        application.asgi.add_api_route(
+        kernel = Kernel(application)
+        kernel.asgi.add_api_route(
             "/health",
             lambda: {"status": "ok"},
         )
 
-        with TestClient(application.asgi) as client:
+        with TestClient(kernel.asgi) as client:
             # Starlette's TestClient inherits HTTPX2's typed Client API.
             response = cast("Client", client).get("/health")
 

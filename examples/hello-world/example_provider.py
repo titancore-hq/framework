@@ -5,7 +5,7 @@ The provider is the example's application composition boundary.
 
 from greeting_service import GreetingService
 
-from titanspan.dependencies import Provider, Scope, provide
+from titanspan.container import Provider, Scope, provide
 
 
 class ExampleProvider(Provider):

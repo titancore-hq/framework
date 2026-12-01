@@ -68,7 +68,7 @@ async with database.session() as session:
     )
 
     nearest = await (
-        session.query(Article)
+        session.model(Article)
         .where("title", "ilike", "%vector%")
         .with_relations("author")
         .nearest_to("embedding", [0.1] * 1536, metric="cosine")
@@ -84,20 +84,22 @@ bound by SQLAlchemy. `with_relations` accepts mapped relationship paths such
 as `author` or `posts.author`. `nearest_to` supports `cosine`, `l2`, `l1`, and
 `inner_product` distance metrics on pgvector `VECTOR` columns.
 
-Sessions also provide `create`, `save`, `find`, `delete`, and `flush`. Queries
-provide `get`, `first`, `count`, `exists`, `update`, and `delete`. A query
-starts from an explicit session rather than hidden process-global model state.
+Sessions also provide `model`, `where`, `create`, `save`, `find`, `delete`, and
+`flush`. Queries provide `get`, `first`, `count`, `exists`, `update`, and
+`delete`. A query starts from an explicit session rather than hidden
+process-global model state. `session.query(Model)` remains available when the
+lower-level terminology is clearer.
 
-## Compose with FastAPI and Dishka
+## Compose with FastAPI and the application container
 
-Pass `DatabaseProvider` with the application's other Dishka providers. It
+Pass `DatabaseProvider` with the application's other providers. It
 owns one application-scoped engine and yields one committing session per
 request:
 
 ```python
 from titanspan import Application
 from titanspan.database import DatabaseProvider, DatabaseSession
-from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation.http import FromContainer, inject
 from titanspan.foundation.http import Kernel
 
 database_url = "postgresql+psycopg://localhost/app"
@@ -109,7 +111,7 @@ kernel = Kernel(application)
 @kernel.asgi.get("/articles")
 @inject
 async def list_articles(
-    session: FromDishka[DatabaseSession],
+    session: FromContainer[DatabaseSession],
 ) -> list[dict[str, int | str]]:
     articles = await session.query(Article).order_by("id").get()
     return [

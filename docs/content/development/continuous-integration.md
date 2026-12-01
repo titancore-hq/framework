@@ -22,7 +22,7 @@ browser checks, Docker, and pre-commit.
 
 The current workflow also verifies the package on supported Python versions,
 builds a wheel and source archive, installs the wheel outside the repository,
-and tests a real FastAPI request with Dishka injection.
+and tests a real FastAPI request with container injection.
 
 ## Thresholds
 

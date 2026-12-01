@@ -1,7 +1,7 @@
 """Exercise the installed package through a real FastAPI request.
 
 The script runs outside the repository import path and checks configuration,
-provider injection, ASGI startup, and Dishka resource shutdown.
+provider injection, ASGI startup, and container resource shutdown.
 """
 
 from __future__ import annotations
@@ -22,10 +22,9 @@ else:
     # The injection decorator resolves this annotation at runtime.
     from runtime_smoke_service import SmokeService  # noqa: TC002
 from titanspan import Application
-from titanspan.dependencies import FromDishka, inject
 from titanspan.foundation import ApplicationLifecycleError
 from titanspan.foundation.bootstrap import default_bootstrappers
-from titanspan.foundation.http import Kernel
+from titanspan.foundation.http import FromContainer, Kernel, inject
 
 if TYPE_CHECKING:
     from httpx2 import Client
@@ -54,12 +53,12 @@ def main() -> int:
     @kernel.asgi.get("/health")
     @inject
     async def health(
-        service: FromDishka[SmokeService],
+        service: FromContainer[SmokeService],
     ) -> dict[str, str]:
         """Return the service value resolved for one request.
 
         Args:
-            service: Application-scoped service resolved by Dishka.
+            service: Application-scoped service resolved by the container.
 
         Returns:
             A health response containing the configured app name.

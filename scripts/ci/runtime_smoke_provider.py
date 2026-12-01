@@ -4,7 +4,7 @@ The provider verifies the installed dependency integration.
 """
 
 from titanspan.config import Repository as ConfigRepository
-from titanspan.dependencies import Provider, Scope, provide
+from titanspan.container import Provider, Scope, provide
 
 if __package__:
     from scripts.ci.runtime_smoke_service import SmokeService

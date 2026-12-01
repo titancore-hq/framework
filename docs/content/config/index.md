@@ -27,7 +27,18 @@ assert application["config"]("app.name") == "Titanspan application"
 assert application["config"].boolean("app.debug") is False
 ```
 
+After bootstrap, the same repository is available through the thin
+`Config` facade. `Env` provides the corresponding environment repository
+facade:
+
+```python
+from titanspan.facades import Config, Env
+
+assert Config.string("app.name") == "Titanspan application"
+assert Env.get("APP_ENV", "local") == "local"
+```
+
 Environment values are loaded separately by `LoadEnvironmentVariables`, which
 creates and binds `application["env"]`. Configuration loading does not own
-environment parsing or dependency resolution. Dishka receives both
-repositories through the same native application context as other providers.
+environment parsing or dependency resolution. The configured resolver receives
+both repositories through the same application context as other providers.

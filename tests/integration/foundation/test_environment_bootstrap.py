@@ -50,7 +50,7 @@ async def test_application_bootstrap_loads_environment_before_services(
 async def test_application_async_context_closes_services_once(
     tmp_path: Path,
 ) -> None:
-    """Pair the real ASGI application lifecycle with Dishka shutdown.
+    """Pair the real ASGI application lifecycle with container shutdown.
 
     This declaration defines a documented Titanspan boundary.
     """

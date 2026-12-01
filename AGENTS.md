@@ -11,14 +11,14 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
 
-The runtime exposes `Application`, a Laravel-shaped container facade, an
-application-owned configuration repository, Dishka integration, and an async
-PostgreSQL database integration using SQLAlchemy, Psycopg 3, pgvector, and
-Alembic. `Application` resolves its root, loads environment and YAML
-configuration, and manages the container lifecycle. The application skeleton
-instantiates the separate HTTP kernel. Database resources integrate through an
-explicit Dishka provider. Queues, AI workflows, and data-processing modules
-remain future work.
+The runtime exposes `Application`, Laravel-shaped facades, an
+application-owned configuration repository, a configured dependency resolver,
+and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
+pgvector, and Alembic. `Application` resolves its root, loads environment and
+YAML configuration, and manages the container lifecycle. The application
+skeleton instantiates the separate HTTP kernel. Database resources integrate
+through an explicit application provider. Queues, AI workflows, and
+data-processing modules remain future work.
 
 Project slogan: **Engineer beyond limits.**
 
@@ -43,7 +43,40 @@ untrusted input.
 
 Database support is limited to PostgreSQL with the Psycopg 3 driver and the
 pgvector extension. SQLAlchemy and Alembic own ORM and migration mechanics;
-Titanspan supplies a small fluent query adapter and Dishka lifecycle provider.
+Titanspan supplies a small fluent query adapter and application lifecycle
+provider.
+
+## Laravel-shaped boundaries
+
+- Keep the public API Laravel-shaped and small. `Application` accepts only
+  `base_path`; the application skeleton instantiates the separate HTTP
+  kernel, and bootstrap sequences are supplied externally.
+- `titanspan.container` is the only public container and service-declaration
+  boundary. Use its `bind`, `singleton`, `instance`, `rebind`, `bound`,
+  `make`, `call`, and array-access APIs. Do not add a second registry.
+- Keep native resolver classes and HTTP integration objects private to their
+  owning container or HTTP integration module. Do not expose native names or
+  recreate a public `dependencies.py` adapter module.
+- Keep one cohesive class per file. Put protocols and interfaces in
+  `contracts`, facades in `facades`, and module exceptions in that module's
+  single `exceptions.py` file.
+- Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
+  `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
+- Facades belong in `titanspan.facades` and remain thin proxies. `App`,
+  `Config`, `Env`, `Log`, `Route`, and `DB` are the retained facades; do not
+  add facades for modules that do not exist.
+- Keep database responsibilities split by class: `database.py` owns the
+  engine and migrations, `session.py` owns model writes and query entry
+  points, and `query.py` owns SQLAlchemy statement building. PostgreSQL,
+  Psycopg 3, pgvector, and Alembic remain the infrastructure boundary.
+- API declarations belong in `routes/api.py`. Console declarations are
+  reserved for a future console kernel and must not be loaded by HTTP.
+- Place unit tests in `tests/unit/<module>` and integration tests in
+  `tests/integration/<module>`. Do not use intentional skips when a real
+  boundary is available.
+- Local PostgreSQL fixtures discover `titanspan_test` on standard Unix
+  sockets. `TITANSPAN_TEST_DATABASE_URL` remains an explicit override for CI
+  and non-standard environments.
 
 ## Development
 

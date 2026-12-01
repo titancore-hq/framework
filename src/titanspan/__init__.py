@@ -6,23 +6,31 @@ The public imports keep application code independent of package internals.
 from importlib.metadata import version
 
 from titanspan.container import Container
-from titanspan.facades import Log
+from titanspan.facades import DB, App, Config, Env, Log, Route
 from titanspan.foundation import (
     Application,
     ApplicationLifecycleError,
     ExceptionHandler,
 )
 from titanspan.logging import Logger, LogManager
+from titanspan.routing import Router, RouterServiceProvider
 
 __version__ = version("titanspan")
 
 __all__ = [
+    "DB",
+    "App",
     "Application",
     "ApplicationLifecycleError",
+    "Config",
     "Container",
+    "Env",
     "ExceptionHandler",
     "Log",
     "LogManager",
     "Logger",
+    "Route",
+    "Router",
+    "RouterServiceProvider",
     "__version__",
 ]

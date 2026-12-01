@@ -11,3 +11,7 @@ verify links with the documented navigation check.
 Run `make docs-build`, `make docs-test`, `make prose-check`,
 `make terminology-check`, and `make prose-test` after relevant documentation
 changes.
+
+Document the Laravel-shaped `Application` and `titanspan.container` APIs,
+separate HTTP-kernel ownership, route-file conventions, and verified local
+PostgreSQL discovery. Do not publish native resolver names as application API.

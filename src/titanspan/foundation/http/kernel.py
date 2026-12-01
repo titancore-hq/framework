@@ -12,18 +12,17 @@ from typing import TYPE_CHECKING, cast
 from dishka.integrations.fastapi import (
     FastapiProvider as _FastapiProvider,
 )
-from dishka.integrations.fastapi import (
-    setup_dishka as _setup_dishka,
-)
+from dishka.integrations.fastapi import setup_dishka as _setup_dishka
 from fastapi import FastAPI
 
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.exception_handler import ExceptionHandler
+from titanspan.routing import RouterServiceProvider, install_routes
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
 
-    from dishka import AsyncContainer
+    from dishka import AsyncContainer as _AsyncContainer
 
     from titanspan.contracts.foundation.http import ApplicationHost
 
@@ -43,7 +42,9 @@ class Kernel:
         self._application = application
         self._asgi = FastAPI(lifespan=self._lifespan)
         self._configured = False
+        self._router_provider = RouterServiceProvider(application.base_path)
         # The kernel registers its framework provider before startup.
+        application.register(self._router_provider)
         application.register(_FastapiProvider())
 
     @property
@@ -66,6 +67,13 @@ class Kernel:
         if not self._application.has_been_bootstrapped():
             self._application.bootstrap_with(default_bootstrappers())
 
+        router = self._router_provider.load_api_routes()
+        install_routes(
+            self._asgi,
+            router,
+            resolver=self._application.call,
+        )
+
         exception_handler = cast(
             "ExceptionHandler",
             self._application.make(ExceptionHandler),
@@ -77,7 +85,7 @@ class Kernel:
         )
 
         native_container = cast(
-            "Callable[[], AsyncContainer]",
+            "Callable[[], _AsyncContainer]",
             attrgetter("_native_container")(self._application),
         )
 

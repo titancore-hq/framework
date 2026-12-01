@@ -1,0 +1,32 @@
+"""Test router provider ownership and idempotent discovery.
+
+The provider keeps route discovery tied to one application instance.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from titanspan.routing import Router, RouterServiceProvider
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+pytestmark = pytest.mark.unit
+
+
+def test_router_service_provider_reuses_one_router(tmp_path: Path) -> None:
+    """Expose the provider router and load its API file only once.
+
+    Repeated kernel setup should not duplicate route declarations.
+    """
+    provider = RouterServiceProvider(tmp_path)
+
+    first = provider.load_api_routes()
+    second = provider.load_api_routes()
+
+    assert provider.router is first
+    assert first is second
+    assert isinstance(first, Router)

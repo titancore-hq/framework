@@ -12,9 +12,9 @@ over established Python libraries.
 3. Compose dependencies through the application lifecycle.
 4. Extend only when a demonstrated use case remains.
 
-The framework does not own a dependency-resolution engine, HTTP server, or
-router. PyYAML parses configuration files; Titanspan provides the small
-repository and bootstrap boundary around that dependency.
+The framework does not own a dependency-resolution engine or HTTP server.
+PyYAML parses configuration files; Titanspan provides the small repository,
+bootstrap, and route-declaration boundaries around those dependencies.
 
 ## Active foundation
 
@@ -24,21 +24,23 @@ repository and bootstrap boundary around that dependency.
 | `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
 | `titanspan.config` | Application-owned dotted configuration repository. |
 | `titanspan.logging` | Laravel-shaped channels, facade, and exception reporting. |
-| `titanspan.dependencies` | Dishka and FastAPI integration exports. |
-| `titanspan.database` | PostgreSQL models, async sessions, fluent queries, and vector support. |
+| `titanspan.routing` | Laravel-shaped route declarations and FastAPI compilation. |
+| `titanspan.container` | Laravel-shaped container and service declarations. |
+| `titanspan.database` | PostgreSQL models, async sessions, fluent queries, migrations, and vector support. |
 
 `Application` exposes Laravel-shaped registration and array access while
-delegating providers, graphs, scopes, and resources to Dishka. Bootstrapters
+delegating providers, graphs, scopes, and resources to the configured
+resolver. Bootstrappers
 register environment and configuration repositories through that public API.
-FastAPI and Starlette own routing, request and response handling, and ASGI
-protocol behavior. The foundation HTTP kernel pairs FastAPI's lifespan with
-the application container.
+FastAPI and Starlette own route matching, request and response handling, and
+ASGI protocol behavior. Titanspan's routing adapter discovers `routes/api.py`,
+collects Laravel-shaped declarations, and compiles them into FastAPI. The
+foundation HTTP kernel pairs FastAPI's lifespan with the application container.
 
 The application skeleton instantiates the kernel and exposes its `asgi`
-property as the host integration boundary. Application code may use FastAPI's
-public APIs and Dishka's supported
-FastAPI integration without a Titanspan-specific routing or injection
-engine.
+property as the host integration boundary. Application code may use the
+`Route` facade in `routes/api.py` for grouped API declarations while FastAPI
+continues to own the final ASGI integration.
 
 The default bootstrap sequence creates the configured logging manager and
 exception handler. The HTTP kernel registers the handler with FastAPI; a
@@ -46,11 +48,13 @@ future console kernel can reuse its reporting and console rendering methods.
 
 `titanspan.database` delegates object mapping, SQL compilation, driver I/O,
 vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and
-Alembic. Its `DatabaseProvider` supplies an application-scoped engine and
-request-scoped session through Dishka. The fluent query facade accepts mapped
-field names and bound values; it does not expose SQLAlchemy's query builder as
-the application-facing API. PostgreSQL with the pgvector extension is the
-only supported database.
+Alembic. Its `Database` owns the engine and migration boundary while
+`DatabaseSession` owns model writes and query entry points. `DatabaseProvider`
+supplies an application-scoped engine and request-scoped session through the
+application container. The fluent query facade accepts mapped field names and
+bound values; it does not expose SQLAlchemy's query builder as the
+application-facing API. PostgreSQL with the pgvector extension is the only
+supported database.
 
 ## Dependency ownership
 
@@ -77,7 +81,7 @@ after an explicit `bootstrap_with` call.
 ## Testing boundary
 
 Unit tests verify the public package API and query translation. Integration
-tests exercise PostgreSQL, pgvector migrations, real Dishka providers, and
-FastAPI requests. The
+tests exercise PostgreSQL, pgvector migrations, real providers, and FastAPI
+requests. The
 [application skeleton](https://github.com/titanspan/titanspan) is the primary
 consumer and must install against an exact verified framework revision.

@@ -9,10 +9,11 @@ from pgvector.sqlalchemy import (  # pyright: ignore[reportMissingTypeStubs]
     VECTOR,
 )
 
+from titanspan.database.database import Database
 from titanspan.database.model import Model
 from titanspan.database.providers import DatabaseProvider
 from titanspan.database.query import Query
-from titanspan.database.session import Database, DatabaseSession
+from titanspan.database.session import DatabaseSession
 
 __all__ = [
     "VECTOR",

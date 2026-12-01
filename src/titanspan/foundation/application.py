@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Self, cast
 from titanspan.config import Repository as ConfigRepository
 from titanspan.container import Container
 from titanspan.contracts import Application as ApplicationContract
+from titanspan.facades import App
 from titanspan.foundation.exceptions import ApplicationLifecycleError
 from titanspan.support import Env
 
@@ -50,6 +51,7 @@ class Application(Container, ApplicationContract):
         super().__init__(
             context={Env: None, ConfigRepository: None},
         )
+        App.set_application(self)
 
     @property
     def base_path(self) -> Path:
@@ -223,7 +225,11 @@ class Application(Container, ApplicationContract):
         for callback in self._booting_callbacks:
             callback(self)
 
-        await super().startup()
+        try:
+            await super().startup()
+        except BaseException:
+            App.clear_application(self)
+            raise
         self._booted = True
         for callback in self._booted_callbacks:
             callback(self)
@@ -240,7 +246,10 @@ class Application(Container, ApplicationContract):
             for callback in self._terminating_callbacks:
                 callback(self)
         finally:
-            await super().shutdown()
+            try:
+                await super().shutdown()
+            finally:
+                App.clear_application(self)
 
     async def __aexit__(
         self,
@@ -261,7 +270,10 @@ class Application(Container, ApplicationContract):
                 for callback in self._terminating_callbacks:
                     callback(self)
             finally:
-                await self._close(exc)
+                try:
+                    await self._close(exc)
+                finally:
+                    App.clear_application(self)
             return
 
         await self._close(exc)

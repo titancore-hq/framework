@@ -1,38 +1,48 @@
-"""Provide opt-in PostgreSQL fixtures for database integration tests.
+"""Provide PostgreSQL fixtures for database integration tests.
 
-CI supplies an isolated pgvector service. Local runs can use the same fixture
-by setting ``TITANSPAN_TEST_DATABASE_URL``.
+CI supplies an isolated pgvector service. Local runs automatically use the
+standard Unix-socket database and still accept an explicit override.
 """
 
 from __future__ import annotations
 
 import asyncio
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from alembic import command
+from tests.fixtures.postgres import (
+    DATABASE_NAME,
+    DATABASE_URL_ENV,
+    resolve_postgres_url,
+)
 
 from titanspan.database import Database
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-DATABASE_URL_ENV = "TITANSPAN_TEST_DATABASE_URL"
 MIGRATIONS = Path(__file__).parent / "database_migrations"
 
 
 @pytest.fixture
 def postgres_url() -> str:
-    """Read the PostgreSQL test URL or skip infrastructure-backed cases.
+    """Resolve the PostgreSQL URL and fail clearly when it is unavailable.
 
     Returns:
-        The PostgreSQL Psycopg URL supplied by CI or the developer.
+        The PostgreSQL Psycopg URL supplied by CI, a developer, or the local
+        test database convention.
     """
-    url = os.environ.get(DATABASE_URL_ENV)
+    url = resolve_postgres_url()
     if not url:
-        pytest.skip(f"Set {DATABASE_URL_ENV} to run PostgreSQL tests.")
+        message = (
+            "No PostgreSQL test database was found. Start a local "
+            f"{DATABASE_NAME}"
+            " database or set "
+            f"{DATABASE_URL_ENV} to override discovery."
+        )
+        raise RuntimeError(message)
     return url
 
 

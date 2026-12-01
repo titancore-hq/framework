@@ -1,6 +1,6 @@
 """Verify configuration loading through the real application boundary.
 
-The integration test uses FastAPI lifespan and Dishka context resolution.
+The integration test uses FastAPI lifespan and container context resolution.
 """
 
 from http import HTTPStatus
@@ -11,8 +11,7 @@ from fastapi.testclient import TestClient
 
 from titanspan import Application
 from titanspan.config import Repository
-from titanspan.dependencies import FromDishka, inject
-from titanspan.foundation.http import Kernel
+from titanspan.foundation.http import FromContainer, Kernel, inject
 
 pytestmark = pytest.mark.integration
 
@@ -22,7 +21,7 @@ def test_application_loads_yaml_into_injected_config_repository(
 ) -> None:
     """Load YAML groups before a request resolves the config repository.
 
-    This verifies bootstrap, ASGI lifespan, and native Dishka context wiring.
+    This verifies bootstrap, ASGI lifespan, and native container wiring.
     """
     config_path = tmp_path / "config"
     config_path.mkdir()
@@ -36,12 +35,12 @@ def test_application_loads_yaml_into_injected_config_repository(
     @kernel.asgi.get("/config")
     @inject
     async def config(
-        repository: FromDishka[Repository],
+        repository: FromContainer[Repository],
     ) -> dict[str, str]:
         """Return the configured application name.
 
         Args:
-            repository: Application configuration resolved by Dishka.
+            repository: Application configuration resolved by the container.
 
         Returns:
             The configured application name.

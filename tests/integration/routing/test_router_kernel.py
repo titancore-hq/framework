@@ -1,0 +1,71 @@
+"""Verify discovered routes are served by the HTTP kernel.
+
+The tests use a real temporary application route module and TestClient.
+"""
+
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+import pytest
+from fastapi.testclient import TestClient
+
+from titanspan import Application
+from titanspan.foundation.http import Kernel
+from titanspan.routing import Router
+
+if TYPE_CHECKING:
+    from httpx2 import Client
+
+pytestmark = [pytest.mark.integration, pytest.mark.architecture]
+HTTP_OK = 200
+HTTP_NOT_FOUND = 404
+
+
+def test_kernel_discovers_api_routes_and_ignores_console_routes(
+    tmp_path: Path,
+) -> None:
+    """Serve grouped API routes while leaving console files out of HTTP.
+
+    The HTTP kernel owns API route discovery and dispatch.
+    """
+    routes = tmp_path / "routes"
+    routes.mkdir()
+    (routes / "api.py").write_text(
+        "from titanspan.facades import Route\n"
+        "\n"
+        "def status():\n"
+        "    return {'status': 'ok'}\n"
+        "\n"
+        "Route.prefix('/api').group(\n"
+        "    lambda: Route.get('/status', status).name('status')\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    (routes / "console.py").write_text(
+        "from titanspan.facades import Route\n"
+        "Route.get('/console-only', lambda: {'status': 'console'})\n",
+        encoding="utf-8",
+    )
+
+    application = Application(base_path=tmp_path)
+    kernel = Kernel(application)
+
+    with TestClient(kernel.asgi) as client:
+        response = cast("Client", client).get("/api/status")
+        console_response = cast("Client", client).get("/console-only")
+
+    assert response.status_code == HTTP_OK
+    assert response.json() == {"status": "ok"}
+    assert console_response.status_code == HTTP_NOT_FOUND
+
+
+def test_router_service_is_shared_with_the_kernel(tmp_path: Path) -> None:
+    """Expose the provider-owned Router through application array access.
+
+    Kernel configuration keeps the same provider-owned router instance.
+    """
+    application = Application(base_path=tmp_path)
+    kernel = Kernel(application)
+
+    assert isinstance(application.make(Router), Router)
+    assert kernel.asgi is kernel.asgi

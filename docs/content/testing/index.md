@@ -4,7 +4,8 @@ title: Testing and quality
 
 Tests exercise retained behavior through the public application API and real
 dependency integrations. Framework unit tests cover repository tooling and
-public exports. Integration tests use Dishka, FastAPI, and Starlette directly.
+public exports. Integration tests use the configured resolver, FastAPI, and
+Starlette directly.
 
 ## Run checks
 
@@ -33,12 +34,15 @@ tests that exist only to increase coverage.
 ## Integration tests
 
 Integration tests exercise the actual application boundary. They verify
-configuration and Dishka provider injection through a FastAPI request, then check
+configuration and provider injection through a FastAPI request, then check
 container cleanup at ASGI shutdown. PostgreSQL integration tests apply an
 Alembic migration to pgvector, exercise async Psycopg queries and transactions,
-and resolve a request-scoped database session through FastAPI and Dishka.
-Local PostgreSQL tests use `TITANSPAN_TEST_DATABASE_URL`; CI starts a
-PostgreSQL service with pgvector enabled.
+and resolve a request-scoped database session through FastAPI and the
+application container. Local tests first look for the `titanspan_test`
+database on the standard Unix PostgreSQL sockets, so `make test` works without
+an environment variable when a local server is available. Set
+`TITANSPAN_TEST_DATABASE_URL` to override discovery; CI provides the explicit
+URL for its PostgreSQL service with pgvector enabled.
 
 The skeleton repository tests the complete application use case, including
 its welcome and health endpoints, configuration, dependency injection, and

@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable, Mapping
+    from pathlib import Path
 
 
 class ApplicationHost(Protocol):
@@ -18,6 +19,14 @@ class ApplicationHost(Protocol):
     Resolver access remains private while provider registration and lifecycle
     bootstrapping use the public application API.
     """
+
+    @property
+    def base_path(self) -> Path:
+        """Return the trusted application root used for route discovery.
+
+        Route files are resolved only beneath this application-owned path.
+        """
+        ...
 
     def register(self, provider: object) -> object:
         """Register one framework provider before application startup.
@@ -32,6 +41,17 @@ class ApplicationHost(Protocol):
 
         Args:
             abstract: Public application registration key.
+        """
+        ...
+
+    def call(
+        self,
+        callback: Callable[..., object],
+        parameters: Mapping[str, object] | None = None,
+    ) -> object:
+        """Resolve dependencies and invoke one application callback.
+
+        The application container remains the only callback resolver.
         """
         ...
 

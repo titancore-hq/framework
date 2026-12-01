@@ -313,6 +313,18 @@ async def test_session_model_helpers_delegate_to_async_session() -> None:
     assert mocked.flush.await_count == EXPECTED_FLUSHES
 
 
+def test_database_session_exposes_model_and_where_entry_points() -> None:
+    """Start Eloquent-shaped builders without bypassing SQLAlchemy sessions.
+
+    Both entry points should return the same framework query abstraction.
+    """
+    raw_session, _ = _session_mock()
+    session = DatabaseSession(raw_session)
+
+    assert isinstance(session.model(Article), Query)
+    assert isinstance(session.where(Article, "title", "Draft"), Query)
+
+
 @pytest.mark.anyio
 async def test_database_session_commits_rolls_back_and_disposes() -> None:
     """Commit successful unit-of-work blocks and reject reuse after disposal.

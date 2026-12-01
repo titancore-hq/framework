@@ -1,6 +1,7 @@
-"""Verify the small public API follows Python naming conventions.
+"""Verify the small public container API follows naming conventions.
 
-The dependency integration preserves each library's supported spelling.
+The container boundary preserves framework-owned names while hiding resolver
+implementation details.
 """
 
 import re
@@ -11,8 +12,9 @@ from typing import cast
 
 import pytest
 
-from titanspan import Application, ApplicationLifecycleError
-from titanspan.dependencies import FromDishka, Provider, Scope, inject, provide
+from titanspan import Application, ApplicationLifecycleError, container
+from titanspan.container import Provider, Scope, provide
+from titanspan.foundation.http import FromContainer, inject
 
 pytestmark = pytest.mark.unit
 PUBLIC_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -98,5 +100,23 @@ def test_application_public_methods_use_snake_case() -> None:
     assert isinstance(ApplicationLifecycleError, type)
     assert all(
         value is not None
-        for value in (FromDishka, Provider, Scope, inject, provide)
+        for value in (FromContainer, Provider, Scope, inject, provide)
     )
+
+
+def test_container_boundary_exposes_only_framework_names() -> None:
+    """Keep resolver-specific lifecycle objects out of the public boundary.
+
+    Container lifecycle and FastAPI wiring are internal composition details;
+    applications need provider declarations and request injection only.
+    """
+    assert container.__all__ == [
+        "Container",
+        "Provider",
+        "Scope",
+        "provide",
+    ]
+    assert not hasattr(container, "AsyncContainer")
+    assert not hasattr(container, "FastapiProvider")
+    assert not hasattr(container, "setup_fastapi")
+    assert not hasattr(container, "FromContainer")

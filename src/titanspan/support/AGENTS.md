@@ -21,3 +21,7 @@ Follow the root `AGENTS.md`, `ARCHITECTURE.md`, and
   each changed public API.
 - Validate with `make lint`, `make format-check`, `make types`,
   `make python-standards`, and relevant unit and integration tests.
+
+Do not make Support depend on the container or native dependency resolver.
+Keep Laravel-shaped container, configuration, facade, routing, and lifecycle
+behavior in their owning modules.

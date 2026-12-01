@@ -1,14 +1,14 @@
 """Run a small FastAPI application composed by Titanspan.
 
-The example delegates routes to FastAPI and providers to Dishka.
+The example delegates routes to FastAPI and service resolution to the
+application container.
 """
 
 from example_provider import ExampleProvider
 from greeting_service import GreetingService
 
 from titanspan import Application
-from titanspan.dependencies import FromDishka, inject
-from titanspan.foundation.http import Kernel
+from titanspan.foundation.http import FromContainer, Kernel, inject
 
 application = Application()
 application.register(ExampleProvider())
@@ -19,12 +19,12 @@ app = kernel.asgi
 @app.get("/")
 @inject
 async def welcome(
-    greeting: FromDishka[GreetingService],
+    greeting: FromContainer[GreetingService],
 ) -> dict[str, str]:
     """Return the welcome message through a real ASGI endpoint.
 
     Args:
-        greeting: Service resolved by Dishka for this request.
+        greeting: Service resolved by the application container.
 
     Returns:
         A JSON welcome response.

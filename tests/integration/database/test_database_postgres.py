@@ -43,7 +43,7 @@ async def test_fluent_api_persists_relations_and_vector_search(
 
     async with postgres_database.session() as session:
         nearest = await (
-            session.query(Article)
+            session.model(Article)
             .with_relations("author")
             .nearest_to("embedding", [1.0, 0.0, 0.0])
             .limit(1)
@@ -54,7 +54,7 @@ async def test_fluent_api_persists_relations_and_vector_search(
         assert nearest.author.name == "Ada"
 
         assert (
-            await session.query(Article).where("author_id", AUTHOR_ID).count()
+            await session.where(Article, "author_id", AUTHOR_ID).count()
             == EXPECTED_ARTICLES
         )
         assert not await (

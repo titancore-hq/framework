@@ -1,4 +1,4 @@
-"""Verify Titanspan's small application bootstrap against Dishka.
+"""Verify Titanspan's small application bootstrap against the container.
 
 These tests cover dependency resolution and resource
 cleanup through the installed dependency engine.
@@ -14,8 +14,8 @@ from titanspan.foundation import ApplicationLifecycleError
 
 @pytest.mark.integration
 @pytest.mark.anyio
-async def test_application_closes_dishka_resources() -> None:
-    """Delegate provider resolution and cleanup to Dishka.
+async def test_application_closes_container_resources() -> None:
+    """Delegate provider resolution and cleanup to the resolver.
 
     The resource remains open during use and closes at application exit.
     """
@@ -44,7 +44,7 @@ def test_services_are_unavailable_before_startup() -> None:
 async def test_application_rejects_repeated_startup() -> None:
     """Reject an ambiguous second start and close the first container.
 
-    A failed repeated start must not leak the active Dishka container.
+    A failed repeated start must not leak the active resolver container.
     """
     application = Application()
     await application.startup()

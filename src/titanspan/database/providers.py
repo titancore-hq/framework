@@ -1,24 +1,32 @@
-"""Compose PostgreSQL database and session resources through Dishka.
+"""Compose PostgreSQL database and session resources through the container.
 
-Dishka owns application and request scopes and finalizes their resources.
+The application scope owns the engine and the request scope owns sessions.
 """
 
-from collections.abc import AsyncIterator
+from __future__ import annotations
 
-from dishka import Provider, Scope
+from collections.abc import AsyncIterator  # noqa: TC003
+from typing import TYPE_CHECKING
 
-from titanspan.database.session import Database, DatabaseSession
-from titanspan.dependencies import provide
+from titanspan.container import Provider, Scope, provide
+from titanspan.database.database import Database
+
+# The provider resolver evaluates this annotation at startup.
+from titanspan.database.session import DatabaseSession  # noqa: TC001
+from titanspan.facades import DB
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import URL
 
 
 class DatabaseProvider(Provider):
-    """Provide PostgreSQL sessions through the application's Dishka graph.
+    """Provide PostgreSQL sessions through the application container.
 
     The provider is opt-in per application, while its SQL and driver
     dependencies are part of Titanspan's standard installation.
     """
 
-    def __init__(self, url: str, *, echo: bool = False) -> None:
+    def __init__(self, url: str | URL, *, echo: bool = False) -> None:
         """Create the application database resource.
 
         Args:
@@ -36,9 +44,11 @@ class DatabaseProvider(Provider):
             Application-scoped database resource.
         """
         try:
+            DB.set_database(self._database)
             yield self._database
         finally:
             await self._database.dispose()
+            DB.set_database(None)
 
     @provide(scope=Scope.REQUEST)
     async def session(

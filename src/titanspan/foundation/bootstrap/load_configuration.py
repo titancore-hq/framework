@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, cast
 from yaml import safe_load
 
 from titanspan.config import Repository
+from titanspan.facades import Config
 
 if TYPE_CHECKING:
     from titanspan.contracts import Application
@@ -36,6 +37,11 @@ class LoadConfiguration:
         config = Repository()
         app.instance(Repository, config)
         app.alias(Repository, "config")
+        Config.set_repository(config)
+        if hasattr(app, "terminating"):
+            app.terminating(
+                lambda _application: Config.set_repository(None),
+            )
 
         config_path = app.path("config")
         if not config_path.is_dir():

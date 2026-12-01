@@ -9,18 +9,10 @@ from __future__ import annotations
 import inspect
 from typing import TYPE_CHECKING, Self, TypeVar, cast, get_type_hints, overload
 
-from dishka import (
-    AsyncContainer as _AsyncContainer,
-)
-from dishka import (
-    Provider as _Provider,
-)
-from dishka import (
-    Scope as _Scope,
-)
-from dishka import (
-    make_async_container as _make_async_container,
-)
+from dishka import AsyncContainer as _AsyncContainer
+from dishka import Provider as _ResolverProvider
+from dishka import Scope as _ResolverScope
+from dishka import make_async_container as _make_async_container
 
 from titanspan.container.binding import Binding
 from titanspan.container.exceptions import ApplicationLifecycleError
@@ -53,7 +45,7 @@ class Container(ContainerContract):
             context: Application-scoped values available to providers.
         """
         self._providers = [
-            cast("_Provider", provider) for provider in providers
+            cast("_ResolverProvider", provider) for provider in providers
         ]
         self._base_context = dict(context or {})
         self._context: dict[object, object] = {}
@@ -94,7 +86,7 @@ class Container(ContainerContract):
             This container for fluent application composition.
         """
         self._ensure_mutable()
-        self._providers.append(cast("_Provider", provider))
+        self._providers.append(cast("_ResolverProvider", provider))
         self._rebuild_native()
         return self
 
@@ -488,7 +480,7 @@ class Container(ContainerContract):
             for key, value in self._base_context.items()
             if key not in self._bindings
         }
-        binding_provider = _Provider()
+        binding_provider = _ResolverProvider()
         has_provider_bindings = False
         for abstract, binding in self._bindings.items():
             if binding.has_instance():
@@ -501,7 +493,7 @@ class Container(ContainerContract):
             source_callable = cast("type | Callable[..., object]", source)
             binding_provider.provide(
                 source_callable,
-                scope=_Scope.APP,
+                scope=_ResolverScope.APP,
                 provides=abstract,
                 cache=binding.shared,
                 override=True,

@@ -24,11 +24,11 @@ input.
 
 ## Register services
 
-Use Dishka's provider API through the Titanspan dependency module:
+Declare application services through the Titanspan container package:
 
 ```python
 from titanspan import Application
-from titanspan.dependencies import Provider, Scope, provide
+from titanspan.container import Provider, Scope, provide
 from titanspan.foundation.http import Kernel
 
 
@@ -54,25 +54,37 @@ lifecycle with ASGI startup and shutdown. Request injection uses the supported
 FastAPI integration:
 
 ```python
-from titanspan.dependencies import FromDishka, inject
+from titanspan.foundation.http import FromContainer, inject
 
 
 @kernel.asgi.get("/welcome")
 @inject
-async def welcome(service: FromDishka[GreetingService]) -> dict[str, str]:
+async def welcome(service: FromContainer[GreetingService]) -> dict[str, str]:
     return {"message": service.message()}
 ```
 
-Routes, request parsing, response handling, and ASGI protocol behavior belong
-to FastAPI and Starlette. Titanspan does not provide a parallel routing or
-HTTP stack.
+FastAPI and Starlette own route matching, request parsing, response handling,
+and ASGI protocol behavior. Titanspan adds only route declaration metadata and
+grouping. In `routes/api.py`, use the facade for conventional declarations:
+
+```python
+from titanspan.facades import Route
+
+
+Route.prefix("/api").group(
+    lambda: Route.get("/health", lambda: {"status": "ok"})
+)
+```
+
+The HTTP kernel discovers that file and compiles its declarations into FastAPI.
 
 ## Lifecycle
 
 The HTTP kernel pairs FastAPI's lifespan with the application container. For a
 direct application context, call `bootstrap_with(...)` before `async with
-application`. Access `application.services` only after startup. Dishka
-finalizes resources declared by providers when the application shuts down.
+application`. Access `application.services` only after startup. The delegated
+resolver finalizes resources declared by providers when the application shuts
+down.
 
 The HTTP kernel supplies the default environment and configuration sequence.
 Applications can replace it before the kernel is accessed:
@@ -127,10 +139,17 @@ Log.info("job started", {"job": "example"})
 application["log"].channel("single").info("written to disk")
 ```
 
+The other retained facades follow the same small proxy pattern: `App` exposes
+container registration and resolution, `Config` and `Env` expose the bootstrap
+repositories, and `DB` opens an explicit async database unit of work. They do
+not create a second registry or hide transaction ownership.
+
 The shared exception handler reports unexpected HTTP errors through the
 configured logger and returns a safe internal-server-error response. HTTP
 exceptions keep their status and detail. A future console kernel can reuse the
 same handler's reporting and console-rendering methods.
 
-The current foundation does not include application discovery, implicit
-global state, a custom service registry, or component auto-registration.
+The current foundation does not include application discovery, a custom
+service registry, or component auto-registration. `App` tracks the current
+application only as a facade owner; all registrations remain in the
+application container.

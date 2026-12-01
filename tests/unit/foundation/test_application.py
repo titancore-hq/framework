@@ -4,12 +4,14 @@ This declaration defines a documented Titanspan boundary.
 """
 
 from pathlib import Path
+from typing import Self
 
 import pytest
 
 from titanspan import Application
 from titanspan.config import Repository
 from titanspan.contracts import Application as ApplicationContract
+from titanspan.facades import App
 from titanspan.foundation import ApplicationLifecycleError
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.support import Env
@@ -40,6 +42,28 @@ class RecordingBootstrapper:
             app: Application being bootstrapped.
         """
         self.calls.append((self.name, app.has_been_bootstrapped()))
+
+
+class FailingNative:
+    """Raise during application startup to verify facade cleanup.
+
+    The double implements only the lifecycle hooks used by this test.
+    """
+
+    async def __aenter__(self) -> Self:
+        """Raise the startup failure consumed by ``Application``.
+
+        This exercises application facade cleanup after delegated failure.
+        """
+        message = "application native startup failed"
+        raise RuntimeError(message)
+
+    async def close(self, _exception: BaseException | None = None) -> None:
+        """Provide the native close hook required by the application.
+
+        The failure double has no resources to release.
+        """
+        del _exception
 
 
 def test_application_runs_external_bootstrappers_in_order() -> None:
@@ -171,3 +195,24 @@ async def test_shutdown_makes_application_terminal() -> None:
 
     with pytest.raises(ApplicationLifecycleError):
         application.bootstrap_with(())
+
+
+@pytest.mark.anyio
+async def test_startup_failure_clears_the_application_facade(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Clear ``App`` when the delegated resolver cannot start.
+
+    A failed application must not leave a stale facade owner behind.
+    """
+    application = Application()
+    monkeypatch.setattr(application, "_native", FailingNative())
+
+    with pytest.raises(
+        RuntimeError,
+        match="application native startup failed",
+    ):
+        await application.startup()
+
+    with pytest.raises(RuntimeError, match="no active application"):
+        App.application()

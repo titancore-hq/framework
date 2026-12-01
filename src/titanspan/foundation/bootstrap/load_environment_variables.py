@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from dotenv import dotenv_values
 
+from titanspan.facades import Env as EnvFacade
 from titanspan.support import Env
 
 if TYPE_CHECKING:
@@ -30,6 +31,11 @@ class LoadEnvironmentVariables:
         environment = Env()
         app.instance(Env, environment)
         app.alias(Env, "env")
+        EnvFacade.set_repository(environment)
+        if hasattr(app, "terminating"):
+            app.terminating(
+                lambda _application: EnvFacade.set_repository(None),
+            )
 
         values = {
             key: value

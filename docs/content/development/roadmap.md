@@ -10,7 +10,7 @@ preserved under the `archive/pre-reset-2026-11-29` branch and
 ## Current foundation
 
 The active framework provides application paths and lifecycle, an application
-configuration repository, Dishka providers, a FastAPI application boundary,
+configuration repository, container providers, a FastAPI application boundary,
 and a PostgreSQL database integration using SQLAlchemy, Psycopg 3, pgvector,
 and Alembic. The official skeleton exercises the application foundation with
 a working HTTP app.

@@ -12,15 +12,15 @@ processing. It provides expressive conventions and application composition
 over established Python libraries.
 
 The project is in early development. The runtime provides application paths
-and lifecycle, a dotted configuration repository, Dishka dependency injection,
-a FastAPI application boundary, and a PostgreSQL database integration built on
-SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
+and lifecycle, a dotted configuration repository, Laravel-shaped route
+declarations, a FastAPI application boundary, and a PostgreSQL database
+integration built on SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
 [application skeleton](https://github.com/titanspan/titanspan) uses the
 foundation to serve a welcome page and health endpoint.
 
 The database integration supports PostgreSQL and pgvector only. Its
 dependencies are installed with the standard package, while each application
-opts into database access with a Dishka provider. Queues, authentication, AI
+opts into database access with a container provider. Queues, authentication, AI
 workflows, and data-processing modules remain future work. See
 [ROADMAP.md](ROADMAP.md) for the incremental development plan. The previous
 implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
@@ -43,9 +43,10 @@ uv sync --locked --all-groups
 uv run uvicorn --app-dir examples/hello-world app:app --reload
 ```
 
-Open `http://127.0.0.1:8000/`. The example registers a Dishka provider and
-injects its service into a FastAPI route. FastAPI and Starlette own routing
-and ASGI behavior.
+Open `http://127.0.0.1:8000/`. The example registers a container provider and
+injects its service into a FastAPI route. FastAPI and Starlette own ASGI
+behavior; Titanspan's `Route` facade provides the conventional API route
+declaration layer.
 
 ## Development
 
@@ -64,11 +65,11 @@ Docker, documentation browser tests, and pre-commit checks. See
 
 The design priority is to delegate infrastructure to mature libraries, adapt
 only at useful application boundaries, compose through the framework
-lifecycle, and extend only for demonstrated needs. The framework uses Dishka
-for dependency resolution, PyYAML and the configuration repository for
-application config, FastAPI with
-Starlette for HTTP applications, and SQLAlchemy with Psycopg 3 and pgvector
-for PostgreSQL persistence. Alembic owns database migrations.
+lifecycle, and extend only for demonstrated needs. The framework uses a
+configured resolver for dependency resolution, PyYAML and the configuration
+repository for application config, FastAPI with Starlette for HTTP
+applications, a small route declaration adapter, and SQLAlchemy with Psycopg 3
+and pgvector for PostgreSQL persistence. Alembic owns database migrations.
 
 ## Citation
 

@@ -1,4 +1,4 @@
-"""Verify database sessions compose with FastAPI and Dishka scopes.
+"""Verify database sessions compose with FastAPI and container scopes.
 
 This test exercises the provider boundary without opening a PostgreSQL socket.
 """
@@ -13,15 +13,15 @@ from titanspan.database import (
     DatabaseProvider,
     DatabaseSession,
 )
-from titanspan.dependencies import FromDishka, inject
-from titanspan.foundation.http import Kernel
+from titanspan.facades import DB
+from titanspan.foundation.http import FromContainer, Kernel, inject
 
 HTTP_OK = 200
 
 
 @pytest.mark.integration
 def test_database_provider_supplies_request_scoped_fluent_session() -> None:
-    """Resolve a request session through the application's real Dishka graph.
+    """Resolve a request session through the application's real service graph.
 
     The route needs no SQL call, so this lifecycle check works without a
     PostgreSQL server while still constructing the required async driver.
@@ -35,17 +35,18 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
     @kernel.asgi.get("/database")
     @inject
     async def database_status(
-        session: FromDishka[DatabaseSession],
+        session: FromContainer[DatabaseSession],
     ) -> dict[str, bool]:
         """Return whether the request dependency reached the route.
 
         Args:
-            session: Request-scoped database facade resolved by Dishka.
+            session: Request-scoped database facade resolved by the container.
 
         Returns:
             One marker indicating successful dependency resolution.
         """
         assert isinstance(session, DatabaseSession)
+        assert DB.database() is not None
         return {"available": True}
 
     with TestClient(kernel.asgi) as client:
@@ -57,16 +58,16 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
 
 @pytest.mark.integration
 @pytest.mark.anyio
-async def test_postgresql_query_runs_through_dishka_request_scope(
+async def test_postgresql_query_runs_through_container_request_scope(
     postgres_database: Database,
     postgres_url: str,
 ) -> None:
     """Resolve and execute a real PostgreSQL query in a FastAPI request.
 
-    The request-scoped session commits through Dishka's provider finalizer.
+    The request-scoped session commits through the provider finalizer.
     """
     async with postgres_database.session() as session:
-        author = await session.create(Author, name="Dishka integration")
+        author = await session.create(Author, name="Container integration")
         await session.create(
             Article,
             author_id=author.id,
@@ -81,12 +82,12 @@ async def test_postgresql_query_runs_through_dishka_request_scope(
     @kernel.asgi.get("/articles")
     @inject
     async def articles(
-        session: FromDishka[DatabaseSession],
+        session: FromContainer[DatabaseSession],
     ) -> dict[str, list[str]]:
         """Return matching article titles from the injected session.
 
         Args:
-            session: Request-scoped database facade resolved by Dishka.
+            session: Request-scoped database facade resolved by the container.
 
         Returns:
             Titles matching the persisted test article.

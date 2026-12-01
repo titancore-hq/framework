@@ -27,6 +27,14 @@ class ApplicationHost(Protocol):
         """
         ...
 
+    def make(self, abstract: object) -> object:
+        """Resolve one application service for framework integration.
+
+        Args:
+            abstract: Public application registration key.
+        """
+        ...
+
     def _native_container(self) -> object:
         """Return the native resolver for framework integration.
 

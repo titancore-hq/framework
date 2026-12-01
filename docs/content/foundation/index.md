@@ -98,5 +98,39 @@ application.booted(lambda app: app["config"].set("app.ready", True))
 application.terminating(lambda app: app["config"].set("app.closed", True))
 ```
 
+## Logging and exceptions
+
+The default bootstrap sequence creates an application-owned `LogManager` from
+`config/logging.yaml`. The configuration follows Laravel's compact channel
+shape:
+
+```yaml
+default: stack
+channels:
+  stack:
+    driver: stack
+    channels: [single, console]
+  single:
+    driver: single
+    path: storage/logs/application.log
+  console:
+    driver: console
+```
+
+Application code can use the facade or resolve the same manager through array
+access:
+
+```python
+from titanspan.facades import Log
+
+Log.info("job started", {"job": "example"})
+application["log"].channel("single").info("written to disk")
+```
+
+The shared exception handler reports unexpected HTTP errors through the
+configured logger and returns a safe internal-server-error response. HTTP
+exceptions keep their status and detail. A future console kernel can reuse the
+same handler's reporting and console-rendering methods.
+
 The current foundation does not include application discovery, implicit
 global state, a custom service registry, or component auto-registration.

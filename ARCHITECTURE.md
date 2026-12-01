@@ -23,6 +23,7 @@ repository and bootstrap boundary around that dependency.
 | `titanspan` | Public exports and framework version. |
 | `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
 | `titanspan.config` | Application-owned dotted configuration repository. |
+| `titanspan.logging` | Laravel-shaped channels, facade, and exception reporting. |
 | `titanspan.dependencies` | Dishka and FastAPI integration exports. |
 | `titanspan.database` | PostgreSQL models, async sessions, fluent queries, and vector support. |
 
@@ -38,6 +39,10 @@ property as the host integration boundary. Application code may use FastAPI's
 public APIs and Dishka's supported
 FastAPI integration without a Titanspan-specific routing or injection
 engine.
+
+The default bootstrap sequence creates the configured logging manager and
+exception handler. The HTTP kernel registers the handler with FastAPI; a
+future console kernel can reuse its reporting and console rendering methods.
 
 `titanspan.database` delegates object mapping, SQL compilation, driver I/O,
 vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and

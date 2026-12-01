@@ -1,0 +1,51 @@
+"""Register the configured logging manager and exception handler.
+
+This declaration defines a documented Titanspan boundary.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, cast
+
+from titanspan.facades import Log
+from titanspan.foundation.exception_handler import ExceptionHandler
+from titanspan.logging import Logger, LogManager
+
+if TYPE_CHECKING:
+    from titanspan.config import Repository
+    from titanspan.contracts import Application
+
+
+class LoadLogging:
+    """Create application-scoped logging services during bootstrap.
+
+    This declaration defines a documented Titanspan boundary.
+    """
+
+    def bootstrap(self, app: Application) -> None:
+        """Register the log manager, logger, and exception handler.
+
+        Args:
+            app: Application whose configuration and root are available.
+        """
+        config = cast("Repository", app["config"])
+        values = config.get("logging", {})
+        logging_config: Mapping[str, object] = {}
+        if isinstance(values, Mapping):
+            logging_config = cast("Mapping[str, object]", values)
+        manager = LogManager(app.base_path, logging_config)
+        logger = manager.channel()
+        handler = ExceptionHandler(logger)
+
+        app.instance(LogManager, manager)
+        app.alias(LogManager, "log")
+        app.instance(Logger, logger)
+        app.alias(Logger, "logger")
+        app.instance(ExceptionHandler, handler)
+        app.alias(ExceptionHandler, "exception_handler")
+        app.terminating(lambda _application: manager.close())
+        Log.set_manager(manager)
+
+
+__all__ = ["LoadLogging"]

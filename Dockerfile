@@ -22,7 +22,9 @@ RUN groupadd --gid 10001 app \
 WORKDIR /tmp
 
 COPY --from=build --chown=app:app /app/.venv /opt/venv
-COPY --chown=app:app scripts/ci/runtime_smoke.py /opt/runtime_smoke.py
+COPY --chown=app:app scripts/ci/runtime_smoke.py \
+    scripts/ci/runtime_smoke_provider.py \
+    scripts/ci/runtime_smoke_service.py /opt/
 
 USER app
 

@@ -10,6 +10,7 @@ from titanspan.foundation.bootstrap.load_configuration import LoadConfiguration
 from titanspan.foundation.bootstrap.load_environment_variables import (
     LoadEnvironmentVariables,
 )
+from titanspan.foundation.bootstrap.load_logging import LoadLogging
 
 type BootstrapperDefinition = (
     type[Bootstrapper[Application]] | Bootstrapper[Application]
@@ -18,6 +19,7 @@ type BootstrapperDefinition = (
 DEFAULT_BOOTSTRAPPERS: tuple[type[Bootstrapper[Application]], ...] = (
     LoadEnvironmentVariables,
     LoadConfiguration,
+    LoadLogging,
 )
 
 

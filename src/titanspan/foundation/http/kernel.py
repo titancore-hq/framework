@@ -18,6 +18,7 @@ from dishka.integrations.fastapi import (
 from fastapi import FastAPI
 
 from titanspan.foundation.bootstrap import default_bootstrappers
+from titanspan.foundation.exception_handler import ExceptionHandler
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -64,10 +65,22 @@ class Kernel:
 
         if not self._application.has_been_bootstrapped():
             self._application.bootstrap_with(default_bootstrappers())
+
+        exception_handler = cast(
+            "ExceptionHandler",
+            self._application.make(ExceptionHandler),
+        )
+
+        self._asgi.add_exception_handler(
+            Exception,
+            exception_handler.handle,
+        )
+
         native_container = cast(
             "Callable[[], AsyncContainer]",
             attrgetter("_native_container")(self._application),
         )
+
         _setup_dishka(native_container(), self._asgi)
         self._configured = True
 

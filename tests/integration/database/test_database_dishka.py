@@ -26,9 +26,7 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
     PostgreSQL server while still constructing the required async driver.
     """
     application = Application(
-        providers=(
-            DatabaseProvider("postgresql://user:secret@localhost/test"),
-        ),
+        providers=(DatabaseProvider("postgresql://testuser@localhost/test"),),
     )
 
     @application.asgi.get("/database")

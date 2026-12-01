@@ -14,6 +14,7 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI
 
+from titanspan.contracts import Application as ApplicationContract
 from titanspan.foundation.bootstrap import (
     LoadEnvironmentVariables,
 )
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
     from titanspan.config import Settings
 
 
-class Application:
+class Application(ApplicationContract):
     """Own application paths, settings, providers, and ASGI lifecycle.
 
     The application passes providers and settings to Dishka and exposes its

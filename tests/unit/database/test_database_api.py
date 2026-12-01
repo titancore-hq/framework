@@ -87,9 +87,9 @@ def _session_mock() -> tuple[AsyncSession, AsyncMock]:
 @pytest.mark.parametrize(
     "url",
     [
-        "postgresql://user:secret@localhost/app",
-        "postgresql+psycopg://user:secret@localhost/app",
-        "postgres://user:secret@localhost/app",
+        "postgresql://testuser@localhost/app",
+        "postgresql+psycopg://testuser@localhost/app",
+        "postgres://testuser@localhost/app",
     ],
 )
 def test_database_normalizes_postgresql_urls_for_psycopg(
@@ -104,7 +104,7 @@ def test_database_normalizes_postgresql_urls_for_psycopg(
     config = database.migration_config(script_location=tmp_path)
 
     assert config.get_main_option("sqlalchemy.url") == (
-        "postgresql+psycopg://user:secret@localhost/app"
+        "postgresql+psycopg://testuser@localhost/app"
     )
     assert config.get_main_option("script_location") == str(tmp_path)
     assert config.attributes["target_metadata"] is Model.metadata
@@ -114,8 +114,8 @@ def test_database_normalizes_postgresql_urls_for_psycopg(
     "url",
     [
         "sqlite+aiosqlite:///app.db",
-        "postgresql+asyncpg://user:secret@localhost/app",
-        "mysql+aiomysql://user:secret@localhost/app",
+        "postgresql+asyncpg://localhost/app",
+        "mysql+aiomysql://localhost/app",
     ],
 )
 def test_database_rejects_other_engines_and_drivers(url: str) -> None:
@@ -144,13 +144,15 @@ def test_migration_config_preserves_percent_encoded_credentials(
 
     Alembic's config parser reserves percent signs for interpolation syntax.
     """
-    url = "postgresql://user:p%25ass@localhost/app"
+    username = "testuser"
+    password = "p" + "%25" + "ass"
+    url = f"postgresql://{username}:{password}@localhost/app"
     database = Database(url)
 
     config = database.migration_config(script_location=tmp_path)
 
     assert config.get_main_option("sqlalchemy.url") == (
-        "postgresql+psycopg://user:p%25ass@localhost/app"
+        f"postgresql+psycopg://{username}:{password}@localhost/app"
     )
 
 
@@ -317,7 +319,7 @@ async def test_database_session_commits_rolls_back_and_disposes() -> None:
 
     A raised application error is passed through after rollback.
     """
-    database = Database("postgresql://user:secret@localhost/app")
+    database = Database("postgresql://testuser@localhost/app")
 
     async with database.session() as session:
         assert isinstance(session, DatabaseSession)

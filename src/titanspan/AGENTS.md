@@ -24,6 +24,10 @@ Keep facade classes in `titanspan.facades` and make them thin proxies over
 application-owned services. The retained facades are `App`, `Config`, `Env`,
 `Log`, `Route`, and `DB`; do not create speculative facade modules.
 
+Name application service-provider modules `service_provider.py` and concrete
+classes `<Module>ServiceProvider`. Keep `container/provider.py` reserved for
+the generic public provider adapter.
+
 Keep the database split cohesive: `database.py` owns the SQLAlchemy engine and
 Alembic configuration, `session.py` owns model writes and query entry points,
 and `query.py` owns fluent SQLAlchemy statements. Do not put multiple public

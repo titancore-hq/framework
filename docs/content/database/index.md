@@ -92,19 +92,19 @@ lower-level terminology is clearer.
 
 ## Compose with FastAPI and the application container
 
-Pass `DatabaseProvider` with the application's other providers. It
+Pass `DatabaseServiceProvider` with the application's other providers. It
 owns one application-scoped engine and yields one committing session per
 request:
 
 ```python
 from titanspan import Application
-from titanspan.database import DatabaseProvider, DatabaseSession
+from titanspan.database import DatabaseServiceProvider, DatabaseSession
 from titanspan.foundation.http import FromContainer, inject
 from titanspan.foundation.http import Kernel
 
 database_url = "postgresql+psycopg://localhost/app"
 application = Application()
-application.register(DatabaseProvider(database_url))
+application.register(DatabaseServiceProvider(database_url))
 kernel = Kernel(application)
 
 

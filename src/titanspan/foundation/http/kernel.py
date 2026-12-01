@@ -17,7 +17,7 @@ from fastapi import FastAPI
 
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.exception_handler import ExceptionHandler
-from titanspan.routing import RouterServiceProvider, install_routes
+from titanspan.routing import RouteServiceProvider, install_routes
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -42,9 +42,9 @@ class Kernel:
         self._application = application
         self._asgi = FastAPI(lifespan=self._lifespan)
         self._configured = False
-        self._router_provider = RouterServiceProvider(application.base_path)
+        self._route_provider = RouteServiceProvider(application.base_path)
         # The kernel registers its framework provider before startup.
-        application.register(self._router_provider)
+        application.register(self._route_provider)
         application.register(_FastapiProvider())
 
     @property
@@ -67,7 +67,7 @@ class Kernel:
         if not self._application.has_been_bootstrapped():
             self._application.bootstrap_with(default_bootstrappers())
 
-        router = self._router_provider.load_api_routes()
+        router = self._route_provider.load_api_routes()
         install_routes(
             self._asgi,
             router,

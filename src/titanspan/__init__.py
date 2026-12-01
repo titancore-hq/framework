@@ -13,7 +13,7 @@ from titanspan.foundation import (
     ExceptionHandler,
 )
 from titanspan.logging import Logger, LogManager
-from titanspan.routing import Router, RouterServiceProvider
+from titanspan.routing import Router, RouteServiceProvider
 
 __version__ = version("titanspan")
 
@@ -30,7 +30,7 @@ __all__ = [
     "LogManager",
     "Logger",
     "Route",
+    "RouteServiceProvider",
     "Router",
-    "RouterServiceProvider",
     "__version__",
 ]

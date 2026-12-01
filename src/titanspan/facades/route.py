@@ -1,6 +1,6 @@
 """Expose Laravel-shaped route declarations through a scoped facade.
 
-The facade is active only while the router service provider evaluates routes.
+The facade is active only while the route service provider evaluates routes.
 """
 
 from __future__ import annotations

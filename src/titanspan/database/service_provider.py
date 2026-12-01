@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import URL
 
 
-class DatabaseProvider(Provider):
+class DatabaseServiceProvider(Provider):
     """Provide PostgreSQL sessions through the application container.
 
     The provider is opt-in per application, while its SQL and driver
@@ -67,4 +67,4 @@ class DatabaseProvider(Provider):
             yield session
 
 
-__all__ = ["DatabaseProvider"]
+__all__ = ["DatabaseServiceProvider"]

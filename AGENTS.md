@@ -60,6 +60,9 @@ provider.
 - Keep one cohesive class per file. Put protocols and interfaces in
   `contracts`, facades in `facades`, and module exceptions in that module's
   single `exceptions.py` file.
+- Name application service-provider modules `service_provider.py` and their
+  concrete classes `<Module>ServiceProvider`. Reserve `provider.py` for the
+  generic container provider adapter.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titanspan.facades` and remain thin proxies. `App`,

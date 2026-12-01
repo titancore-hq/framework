@@ -15,7 +15,7 @@ from titanspan.routing.fastapi_compiler import install_routes
 from titanspan.routing.group import RouteGroupBuilder
 from titanspan.routing.route import RouteDefinition
 from titanspan.routing.router import Router
-from titanspan.routing.service_provider import RouterServiceProvider
+from titanspan.routing.service_provider import RouteServiceProvider
 
 __all__ = [
     "DuplicateRouteError",
@@ -24,9 +24,9 @@ __all__ = [
     "RouteDiscoveryError",
     "RouteGroupBuilder",
     "RouteRegistrationError",
+    "RouteServiceProvider",
     "Router",
     "RouterFrozenError",
-    "RouterServiceProvider",
     "RoutingError",
     "install_routes",
 ]

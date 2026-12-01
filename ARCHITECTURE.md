@@ -49,7 +49,7 @@ future console kernel can reuse its reporting and console rendering methods.
 `titanspan.database` delegates object mapping, SQL compilation, driver I/O,
 vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and
 Alembic. Its `Database` owns the engine and migration boundary while
-`DatabaseSession` owns model writes and query entry points. `DatabaseProvider`
+`DatabaseSession` owns model writes and query entry points. `DatabaseServiceProvider`
 supplies an application-scoped engine and request-scoped session through the
 application container. The fluent query facade accepts mapped field names and
 bound values; it does not expose SQLAlchemy's query builder as the

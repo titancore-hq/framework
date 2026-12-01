@@ -1,4 +1,4 @@
-"""Verify database sessions compose with FastAPI and container scopes.
+"""Verify database service providers compose with FastAPI and container scopes.
 
 This test exercises the provider boundary without opening a PostgreSQL socket.
 """
@@ -10,7 +10,7 @@ from tests.fixtures.database_models import Article, Author
 from titanspan import Application
 from titanspan.database import (
     Database,
-    DatabaseProvider,
+    DatabaseServiceProvider,
     DatabaseSession,
 )
 from titanspan.facades import DB
@@ -20,7 +20,7 @@ HTTP_OK = 200
 
 
 @pytest.mark.integration
-def test_database_provider_supplies_request_scoped_fluent_session() -> None:
+def test_database_service_provider_resolves_request_session() -> None:
     """Resolve a request session through the application's real service graph.
 
     The route needs no SQL call, so this lifecycle check works without a
@@ -28,7 +28,7 @@ def test_database_provider_supplies_request_scoped_fluent_session() -> None:
     """
     application = Application()
     application.register(
-        DatabaseProvider("postgresql://testuser@localhost/test")
+        DatabaseServiceProvider("postgresql://testuser@localhost/test")
     )
     kernel = Kernel(application)
 
@@ -76,7 +76,7 @@ async def test_postgresql_query_runs_through_container_request_scope(
         )
 
     application = Application()
-    application.register(DatabaseProvider(postgres_url))
+    application.register(DatabaseServiceProvider(postgres_url))
     kernel = Kernel(application)
 
     @kernel.asgi.get("/articles")

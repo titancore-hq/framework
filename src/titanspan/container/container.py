@@ -1,6 +1,6 @@
 """Provide the public application container facade.
 
-The facade exposes Laravel-shaped registration methods while delegating
+The facade exposes framework-shaped registration methods while delegating
 dependency construction and lifecycle cleanup to the configured resolver.
 """
 
@@ -26,7 +26,7 @@ T = TypeVar("T")
 
 
 class Container(ContainerContract):
-    """Expose a small Laravel-shaped facade over the native resolver.
+    """Expose a small framework-shaped facade over the native resolver.
 
     Registration and lifecycle work remain delegated to the configured
     dependency engine.
@@ -278,9 +278,12 @@ class Container(ContainerContract):
         Raises:
             TypeError: If parameters target a non-callable registration.
         """
+        self._ensure_open()
         key = self._canonical(abstract)
         if parameters is not None:
             binding = self._bindings.get(key)
+            if binding is not None and binding.shared:
+                self._ensure_mutable()
             source = abstract if binding is None else binding.concrete
             if not callable(source):
                 message = f"Binding [{key}] does not accept parameters."
@@ -324,6 +327,7 @@ class Container(ContainerContract):
             The resolved service.
         """
         key = self._canonical(abstract)
+        self._ensure_open()
         value = await self._native.get(key)
         self._resolved.add(key)
         return value
@@ -511,6 +515,15 @@ class Container(ContainerContract):
         Mutations are intentionally limited to the pre-start lifecycle.
         """
         self._native = self._build_native()
+
+    def _ensure_open(self) -> None:
+        """Reject service resolution after shutdown.
+
+        Registration-time synchronous lookups remain available.
+        """
+        if self._closed:
+            message = "Application services are closed."
+            raise ApplicationLifecycleError(message)
 
     def _ensure_mutable(self) -> None:
         """Reject registrations after startup or terminal shutdown.

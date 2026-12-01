@@ -343,6 +343,7 @@ class Query[ModelT: Model]:
             raise ValueError(message)
         for name in values:
             self._column(name)
+        self._ensure_unpaginated_write()
         await self._session.flush()
         statement = update(self._model).values(**values)
         if self._conditions:
@@ -358,6 +359,7 @@ class Query[ModelT: Model]:
         Returns:
             Number of affected rows reported by PostgreSQL.
         """
+        self._ensure_unpaginated_write()
         await self._session.flush()
         statement = delete(self._model)
         if self._conditions:
@@ -366,6 +368,16 @@ class Query[ModelT: Model]:
         # PostgreSQL DML returns a CursorResult with an affected-row count.
         cursor_result = cast("CursorResult[Any]", result)
         return cursor_result.rowcount
+
+    def _ensure_unpaginated_write(self) -> None:
+        """Reject pagination before issuing a bulk mutation.
+
+        PostgreSQL update and delete statements could otherwise affect more
+        rows than the caller selected.
+        """
+        if self._limit is not None or self._offset is not None:
+            message = "Bulk writes do not support pagination."
+            raise ValueError(message)
 
     def _column(self, name: str) -> InstrumentedAttribute[Any]:
         """Return a descriptor after checking the mapped column allowlist.

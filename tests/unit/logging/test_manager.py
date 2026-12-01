@@ -1,4 +1,4 @@
-"""Verify configured logging channels and Laravel-shaped manager methods.
+"""Verify configured logging channels and framework-shaped manager methods.
 
 This declaration defines a documented Titanspan boundary.
 """

@@ -84,13 +84,19 @@ class Kernel:
             exception_handler.handle,
         )
 
-        native_container = cast(
+        _setup_dishka(self._native_container(), self._asgi)
+        self._configured = True
+
+    def _native_container(self) -> _AsyncContainer:
+        """Get the current dependency graph for HTTP request scopes.
+
+        Pre-startup registration can replace the graph after configuration.
+        """
+        resolver = cast(
             "Callable[[], _AsyncContainer]",
             attrgetter("_native_container")(self._application),
         )
-
-        _setup_dishka(native_container(), self._asgi)
-        self._configured = True
+        return resolver()
 
     @asynccontextmanager
     async def _lifespan(
@@ -106,6 +112,7 @@ class Kernel:
             Control to the ASGI host while services are available.
         """
         await self._application.startup()
+        self._asgi.state.dishka_container = self._native_container()
 
         try:
             yield

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, overload
 from titanspan.contracts.routing import Router as RouterContract
 from titanspan.routing.exceptions import (
     DUPLICATE_ROUTE_ERROR,
+    DUPLICATE_ROUTE_NAME_ERROR,
     FROZEN_ROUTER_ERROR,
     INCOMPLETE_ROUTE_ERROR,
     DuplicateRouteError,
@@ -367,6 +368,16 @@ class Router(RouterContract):
         if any(route.action is None for route in self._routes):
             raise RouteRegistrationError(INCOMPLETE_ROUTE_ERROR)
 
+        names = [
+            route.route_name
+            for route in self._routes
+            if route.route_name is not None
+        ]
+        if len(names) != len(set(names)):
+            raise DuplicateRouteError(DUPLICATE_ROUTE_NAME_ERROR)
+
+        for route in self._routes:
+            route.freeze()
         self._frozen = True
 
     def _group_values(
@@ -428,7 +439,7 @@ def _join_path(prefix: str, path: str) -> str:
 
 
 def _join_name(prefix: str, name: str) -> str:
-    """Join route-name components while preserving Laravel-style dots.
+    """Join route-name components while preserving framework-style dots.
 
     Args:
         prefix: Existing route-name prefix.

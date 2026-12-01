@@ -17,9 +17,8 @@ from titanspan.support import Env
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
-    from types import TracebackType
 
-    from titanspan.contracts.bootstrapper import Bootstrapper
+    from titanspan.contracts.foundation.bootstrapper import Bootstrapper
 
 
 class Application(Container, ApplicationContract):
@@ -152,7 +151,6 @@ class Application(Container, ApplicationContract):
         if self.has_been_bootstrapped():
             return
 
-        self._bootstrapped = True
         for bootstrapper in bootstrappers:
             instance = (
                 bootstrapper()
@@ -164,6 +162,7 @@ class Application(Container, ApplicationContract):
                 instance,
             )
             bootstrapper_instance.bootstrap(self)
+        self._bootstrapped = True
 
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.
@@ -222,61 +221,38 @@ class Application(Container, ApplicationContract):
             message = "Application startup is only available once."
             raise ApplicationLifecycleError(message)
 
-        for callback in self._booting_callbacks:
-            callback(self)
-
         try:
-            await super().startup()
-        except BaseException:
-            App.clear_application(self)
-            raise
-        self._booted = True
-        for callback in self._booted_callbacks:
-            callback(self)
-
-    async def shutdown(self) -> None:
-        """Close the application-owned container once.
-
-        Repeated shutdown calls remain safe and terminal.
-        """
-        if self._closed:
-            return
-
-        try:
-            for callback in self._terminating_callbacks:
+            for callback in self._booting_callbacks:
                 callback(self)
-        finally:
-            try:
-                await super().shutdown()
-            finally:
-                App.clear_application(self)
+            await super().startup()
+            self._booted = True
+            for callback in self._booted_callbacks:
+                callback(self)
+        except BaseException as error:
+            await self._close(error)
+            raise
 
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        """Run termination hooks when an application context exits.
+    async def _close(self, exception: BaseException | None) -> None:
+        """Finalize application resources from every lifecycle exit.
 
-        Args:
-            exc_type: Exception class raised in the context, if any.
-            exc: Exception raised in the context, if any.
-            traceback: Traceback associated with the body exception.
+        Run all termination callbacks even when one fails.
         """
-        del exc_type, traceback
-        if not self._closed:
-            try:
-                for callback in self._terminating_callbacks:
-                    callback(self)
-            finally:
+        failures: list[BaseException] = []
+        callbacks = self._terminating_callbacks.copy()
+        self._terminating_callbacks.clear()
+        try:
+            for callback in callbacks:
                 try:
-                    await self._close(exc)
-                finally:
-                    App.clear_application(self)
-            return
-
-        await self._close(exc)
+                    callback(self)
+                except BaseException as error:
+                    failures.append(error)
+            await super()._close(exception)
+        finally:
+            self._booted = False
+            App.clear_application(self)
+        if failures:
+            message = "Application termination failed."
+            raise BaseExceptionGroup(message, failures)
 
 
 __all__ = ["Application"]

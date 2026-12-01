@@ -1,4 +1,4 @@
-"""Expose the minimal Laravel-shaped logging component.
+"""Expose the minimal framework-shaped logging component.
 
 This declaration defines a documented Titanspan boundary.
 """

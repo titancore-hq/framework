@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 class DB:
-    """Provide Laravel-shaped access to the active database adapter.
+    """Provide framework-shaped access to the active database adapter.
 
     The facade never owns sessions; ``Database`` owns transaction lifecycle.
     """
@@ -59,7 +59,7 @@ class DB:
 
     @classmethod
     def connection(cls) -> AbstractAsyncContextManager[DatabaseSession]:
-        """Alias ``session`` using Laravel's connection terminology.
+        """Alias ``session`` using framework's connection terminology.
 
         Returns:
             An async context manager for one database unit of work.

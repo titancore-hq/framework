@@ -1,4 +1,4 @@
-"""Expose the Laravel-shaped application container boundary.
+"""Expose the framework-shaped application container boundary.
 
 Application code registers providers through this package without importing
 the delegated resolver directly.

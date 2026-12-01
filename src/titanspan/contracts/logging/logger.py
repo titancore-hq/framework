@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class Logger(Protocol):
-    """Describe the Laravel-shaped logger methods used by applications.
+    """Describe the framework-shaped logger methods used by applications.
 
     This declaration defines a documented Titanspan boundary.
     """

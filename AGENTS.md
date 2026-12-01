@@ -11,7 +11,7 @@ agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
 
-The runtime exposes `Application`, Laravel-shaped facades, an
+The runtime exposes `Application`, framework-shaped facades, an
 application-owned configuration repository, a configured dependency resolver,
 and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
 pgvector, and Alembic. `Application` resolves its root, loads environment and
@@ -36,7 +36,7 @@ data-processing engines. Use public dependency APIs. Keep runtime modules
 small, typed, and independently understandable. Do not add placeholders,
 compatibility shims, speculative APIs, or dependencies for future work.
 
-`Application` exposes Laravel-shaped registration methods over the delegated
+`Application` exposes framework-shaped registration methods over the delegated
 resolver. It does not own a second service registry or a dependency-resolution
 engine. Path helpers accept trusted application paths and do not validate
 untrusted input.
@@ -46,9 +46,13 @@ pgvector extension. SQLAlchemy and Alembic own ORM and migration mechanics;
 Titanspan supplies a small fluent query adapter and application lifecycle
 provider.
 
-## Laravel-shaped boundaries
+Cache support is limited to Redis through redis-py. The cache repository owns
+namespacing and value serialization, while Redis owns transport and atomic
+operations. Do not add memory, filesystem, or alternate cache backends.
 
-- Keep the public API Laravel-shaped and small. `Application` accepts only
+## framework-shaped boundaries
+
+- Keep the public API framework-shaped and small. `Application` accepts only
   `base_path`; the application skeleton instantiates the separate HTTP
   kernel, and bootstrap sequences are supplied externally.
 - `titanspan.container` is the only public container and service-declaration
@@ -80,6 +84,9 @@ provider.
 - Local PostgreSQL fixtures discover `titanspan_test` on standard Unix
   sockets. `TITANSPAN_TEST_DATABASE_URL` remains an explicit override for CI
   and non-standard environments.
+- Local Redis fixtures discover `localhost:6379` or start a disposable
+  `redis-server`. `TITANSPAN_TEST_REDIS_URL` remains an explicit override for
+  CI and non-standard environments.
 
 ## Development
 

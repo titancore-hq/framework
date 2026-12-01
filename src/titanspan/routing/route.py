@@ -8,10 +8,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from titanspan.routing.exceptions import (
+    FROZEN_ROUTER_ERROR,
     ROUTE_METHODS_ERROR,
     ROUTE_NAME_ERROR,
     ROUTE_PATH_ERROR,
     RouteRegistrationError,
+    RouterFrozenError,
 )
 
 if TYPE_CHECKING:
@@ -109,6 +111,7 @@ class RouteDefinition:
         Returns:
             This route definition for fluent use.
         """
+        self._ensure_mutable()
         self._action = action
         return self
 
@@ -121,6 +124,7 @@ class RouteDefinition:
         Returns:
             This route definition for fluent use.
         """
+        self._ensure_mutable()
         if not value:
             raise RouteRegistrationError(ROUTE_NAME_ERROR)
 
@@ -139,9 +143,27 @@ class RouteDefinition:
         Returns:
             This route definition for fluent use.
         """
+        self._ensure_mutable()
         values = (value,) if callable(value) else tuple(value)
         self._middleware.extend(values)
         return self
+
+    _frozen = False
+
+    def freeze(self) -> None:
+        """Make the installed definition immutable.
+
+        The router calls this after validating its complete catalog.
+        """
+        self._frozen = True
+
+    def _ensure_mutable(self) -> None:
+        """Reject changes to declarations already installed by a router.
+
+        The catalog and the HTTP host must describe the same route.
+        """
+        if self._frozen:
+            raise RouterFrozenError(FROZEN_ROUTER_ERROR)
 
 
 def _normalize_path(path: str) -> str:

@@ -1,4 +1,4 @@
-"""Expose Laravel-shaped route declarations through a scoped facade.
+"""Expose framework-shaped route declarations through a scoped facade.
 
 The facade is active only while the route service provider evaluates routes.
 """

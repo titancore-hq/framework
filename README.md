@@ -12,15 +12,16 @@ processing. It provides expressive conventions and application composition
 over established Python libraries.
 
 The project is in early development. The runtime provides application paths
-and lifecycle, a dotted configuration repository, Laravel-shaped route
+and lifecycle, a dotted configuration repository, framework-shaped route
 declarations, a FastAPI application boundary, and a PostgreSQL database
 integration built on SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
 [application skeleton](https://github.com/titanspan/titanspan) uses the
 foundation to serve a welcome page and health endpoint.
 
-The database integration supports PostgreSQL and pgvector only. Its
-dependencies are installed with the standard package, while each application
-opts into database access with a container provider. Queues, authentication, AI
+The database integration supports PostgreSQL and pgvector only. The cache
+integration supports Redis only and is opt-in through a container provider.
+Dependencies are installed with the standard package, while each application
+opts into database and cache access explicitly. Queues, authentication, AI
 workflows, and data-processing modules remain future work. See
 [ROADMAP.md](ROADMAP.md) for the incremental development plan. The previous
 implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
@@ -69,7 +70,8 @@ lifecycle, and extend only for demonstrated needs. The framework uses a
 configured resolver for dependency resolution, PyYAML and the configuration
 repository for application config, FastAPI with Starlette for HTTP
 applications, a small route declaration adapter, and SQLAlchemy with Psycopg 3
-and pgvector for PostgreSQL persistence. Alembic owns database migrations.
+and pgvector for PostgreSQL persistence. Alembic owns database migrations;
+redis-py owns Redis transport for the cache repository.
 
 ## Citation
 

@@ -44,7 +44,7 @@ class LogManager(LogManagerContract):
 
         Args:
             base_path: Trusted application root used by relative file paths.
-            configuration: Laravel-shaped logging configuration mapping.
+            configuration: framework-shaped logging configuration mapping.
         """
         self._base_path = Path(base_path)
         values = dict(_DEFAULT_CONFIGURATION)
@@ -57,6 +57,7 @@ class LogManager(LogManagerContract):
             Callable[[Mapping[str, object]], object],
         ] = {}
         self._loggers: dict[str, Logger] = {}
+        self._owned_handlers: list[_logging.Handler] = []
         self._context: dict[str, object] = {}
         self._building: set[str] = set()
         self._closed = False
@@ -118,7 +119,7 @@ class LogManager(LogManagerContract):
         self.channel().log(level, message, context)
 
     def driver(self, name: str | None = None) -> Logger:
-        """Return a channel using Laravel's driver alias.
+        """Return a channel using framework's driver alias.
 
         This declaration defines a documented Titanspan boundary.
         """
@@ -297,7 +298,9 @@ class LogManager(LogManagerContract):
                 for handler in self.channel(channel).handlers:
                     native.addHandler(handler)
         else:
-            native.addHandler(self._handler(driver, configuration))
+            handler = self._handler(driver, configuration)
+            self._owned_handlers.append(handler)
+            native.addHandler(handler)
         return Logger(name, native=native, context=self._context)
 
     def _handler(
@@ -346,8 +349,11 @@ class LogManager(LogManagerContract):
 
         This declaration defines a documented Titanspan boundary.
         """
-        native = _logging.getLogger(f"titanspan.{id(self)}.{name}")
-        native.setLevel(level)
+        # Application-owned channels must bypass the global logger registry.
+        native = _logging.Logger(  # noqa: LOG001
+            f"titanspan.{id(self)}.{name}",
+            level,
+        )
         native.propagate = False
         return native
 
@@ -356,11 +362,7 @@ class LogManager(LogManagerContract):
 
         This declaration defines a documented Titanspan boundary.
         """
-        handlers = {
-            id(handler): handler
-            for logger in self._loggers.values()
-            for handler in logger.handlers
-        }
+        handlers = {id(handler): handler for handler in self._owned_handlers}
         return tuple(handlers.values())
 
     @staticmethod

@@ -14,7 +14,7 @@ from dishka import (
 )
 
 from titanspan.container.scope import Scope
-from titanspan.contracts.provider_decorator import ProviderDecorator
+from titanspan.contracts.container.provider_decorator import ProviderDecorator
 
 if TYPE_CHECKING:
     from collections.abc import Callable

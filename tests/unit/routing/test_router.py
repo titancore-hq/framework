@@ -1,4 +1,4 @@
-"""Verify the small Laravel-shaped route declaration API.
+"""Verify the small framework-shaped route declaration API.
 
 These tests keep route metadata independent from FastAPI compilation.
 """
@@ -91,7 +91,7 @@ def test_router_groups_prefix_names_middleware_and_nesting() -> None:
 
 
 def test_route_facade_uses_a_temporary_router_context() -> None:
-    """Expose Laravel-shaped Route calls without global app state.
+    """Expose framework-shaped Route calls without global app state.
 
     Calls outside route discovery fail rather than leaking application state.
     """
@@ -132,3 +132,17 @@ def test_router_rejects_incomplete_decorator_routes() -> None:
 
     with pytest.raises(RouteRegistrationError, match="endpoint"):
         router.freeze()
+
+
+def test_router_rejects_duplicate_route_names() -> None:
+    """Preserve unambiguous named routes when the catalog is finalized.
+
+    Distinct paths still require distinct names.
+    """
+    router = Router()
+    router.get("/first", _handler).name("shared")
+    router.get("/second", _handler).name("shared")
+
+    with pytest.raises(RouteRegistrationError, match="with this name"):
+        router.freeze()
+    assert not router.frozen

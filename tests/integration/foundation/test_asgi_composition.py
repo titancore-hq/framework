@@ -38,7 +38,6 @@ def create_application(tmp_path: Path) -> tuple[Application, Kernel]:
         encoding="utf-8",
     )
     application = Application(base_path=tmp_path)
-    application.register(ExampleProvider())
     kernel = Kernel(application)
 
     @kernel.asgi.get("/welcome")
@@ -61,6 +60,7 @@ def create_application(tmp_path: Path) -> tuple[Application, Kernel]:
             "message": greeting.name,
         }
 
+    application.register(ExampleProvider())
     return application, kernel
 
 

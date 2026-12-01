@@ -42,7 +42,7 @@ class DatabaseSession:
         return Query(self._session, model)
 
     def model[ModelT: Model](self, model: type[ModelT]) -> Query[ModelT]:
-        """Start a model query using Laravel's model-oriented terminology.
+        """Start a model query using framework's model-oriented terminology.
 
         Args:
             model: SQLAlchemy declarative model to query.

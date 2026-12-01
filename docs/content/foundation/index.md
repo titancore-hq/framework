@@ -101,7 +101,7 @@ Each bootstrapper creates and binds the repositories it owns through the
 application's public container API. Access them with `application["env"]` and
 `application["config"]`.
 
-Register Laravel-shaped lifecycle callbacks with `booting`, `booted`, and
+Register framework-shaped lifecycle callbacks with `booting`, `booted`, and
 `terminating`:
 
 ```python
@@ -113,7 +113,7 @@ application.terminating(lambda app: app["config"].set("app.closed", True))
 ## Logging and exceptions
 
 The default bootstrap sequence creates an application-owned `LogManager` from
-`config/logging.yaml`. The configuration follows Laravel's compact channel
+`config/logging.yaml`. The configuration follows framework's compact channel
 shape:
 
 ```yaml

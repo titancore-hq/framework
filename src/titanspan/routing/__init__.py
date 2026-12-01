@@ -1,4 +1,4 @@
-"""Expose the small Laravel-shaped route declaration API.
+"""Expose the small framework-shaped route declaration API.
 
 FastAPI remains the HTTP matching implementation underneath this boundary.
 """

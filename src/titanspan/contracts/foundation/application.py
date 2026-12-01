@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from pathlib import Path
     from types import TracebackType
 
-    from titanspan.contracts.bootstrapper import Bootstrapper
     from titanspan.contracts.container import Container
+    from titanspan.contracts.foundation.bootstrapper import Bootstrapper
 
 
 @runtime_checkable

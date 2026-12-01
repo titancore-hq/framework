@@ -26,7 +26,7 @@ _LEVELS = {
 
 
 class Logger(LoggerContract):
-    """Write Laravel-shaped messages through Python's logging library.
+    """Write framework-shaped messages through Python's logging library.
 
     This declaration defines a documented Titanspan boundary.
     """
@@ -74,7 +74,7 @@ class Logger(LoggerContract):
         """Write one message at a named or numeric logging level.
 
         Args:
-            level: Laravel level name or Python logging number.
+            level: Framework level name or Python logging number.
             message: Message converted to text by the native logger.
             context: Per-message values merged over shared context.
         """

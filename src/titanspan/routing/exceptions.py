@@ -53,6 +53,7 @@ ROUTE_PATH_ERROR = "Route paths must be non-empty paths."
 INCOMPLETE_ROUTE_ERROR = "Every route needs an endpoint."
 FROZEN_ROUTER_ERROR = "The router is frozen after compilation."
 DUPLICATE_ROUTE_ERROR = "A route is already registered for this path."
+DUPLICATE_ROUTE_NAME_ERROR = "A route is already registered with this name."
 INVALID_COMPILED_ROUTE_ERROR = "Route compilation produced an invalid route."
 INVALID_ACTION_ERROR = "Route actions must be callable."
 INVALID_CONTROLLER_ERROR = "Controller actions need a resolver and method name."
@@ -72,6 +73,7 @@ ASYNC_HOOK_ERROR = "register_routes must be synchronous."
 __all__ = [
     "ASYNC_HOOK_ERROR",
     "DUPLICATE_ROUTE_ERROR",
+    "DUPLICATE_ROUTE_NAME_ERROR",
     "FROZEN_ROUTER_ERROR",
     "INCOMPLETE_ROUTE_ERROR",
     "INVALID_ACTION_ERROR",

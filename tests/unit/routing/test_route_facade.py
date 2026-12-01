@@ -1,4 +1,4 @@
-"""Test the Laravel-shaped route facade delegation.
+"""Test the framework-shaped route facade delegation.
 
 The facade forwards declarations to the active application router.
 """

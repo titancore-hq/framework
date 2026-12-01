@@ -23,18 +23,19 @@ bootstrap, and route-declaration boundaries around those dependencies.
 | `titanspan` | Public exports and framework version. |
 | `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
 | `titanspan.config` | Application-owned dotted configuration repository. |
-| `titanspan.logging` | Laravel-shaped channels, facade, and exception reporting. |
-| `titanspan.routing` | Laravel-shaped route declarations and FastAPI compilation. |
-| `titanspan.container` | Laravel-shaped container and service declarations. |
+| `titanspan.cache` | Redis-backed application cache and lifecycle provider. |
+| `titanspan.logging` | framework-shaped channels, facade, and exception reporting. |
+| `titanspan.routing` | framework-shaped route declarations and FastAPI compilation. |
+| `titanspan.container` | framework-shaped container and service declarations. |
 | `titanspan.database` | PostgreSQL models, async sessions, fluent queries, migrations, and vector support. |
 
-`Application` exposes Laravel-shaped registration and array access while
+`Application` exposes framework-shaped registration and array access while
 delegating providers, graphs, scopes, and resources to the configured
 resolver. Bootstrappers
 register environment and configuration repositories through that public API.
 FastAPI and Starlette own route matching, request and response handling, and
 ASGI protocol behavior. Titanspan's routing adapter discovers `routes/api.py`,
-collects Laravel-shaped declarations, and compiles them into FastAPI. The
+collects framework-shaped declarations, and compiles them into FastAPI. The
 foundation HTTP kernel pairs FastAPI's lifespan with the application container.
 
 The application skeleton instantiates the kernel and exposes its `asgi`
@@ -46,6 +47,9 @@ The default bootstrap sequence creates the configured logging manager and
 exception handler. The HTTP kernel registers the handler with FastAPI; a
 future console kernel can reuse its reporting and console rendering methods.
 
+`titanspan.cache` delegates connection and atomic counter mechanics to Redis
+and redis-py while owning the namespace and serialization boundary.
+
 `titanspan.database` delegates object mapping, SQL compilation, driver I/O,
 vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and
 Alembic. Its `Database` owns the engine and migration boundary while
@@ -54,7 +58,7 @@ supplies an application-scoped engine and request-scoped session through the
 application container. The fluent query facade accepts mapped field names and
 bound values; it does not expose SQLAlchemy's query builder as the
 application-facing API. PostgreSQL with the pgvector extension is the only
-supported database.
+supported database, and Redis is the only supported cache backend.
 
 ## Dependency ownership
 

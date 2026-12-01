@@ -3,7 +3,7 @@ title: Configuration
 ---
 
 Titanspan keeps configuration in a small repository created by the
-`LoadConfiguration` bootstrapper. The repository provides Laravel-style
+`LoadConfiguration` bootstrapper. The repository provides framework-style
 dotted access while the bootstrapper loads trusted YAML files from the
 application's `config/` directory.
 

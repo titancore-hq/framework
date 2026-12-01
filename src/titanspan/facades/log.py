@@ -1,4 +1,4 @@
-"""Expose the Laravel-shaped application logging facade.
+"""Expose the framework-shaped application logging facade.
 
 This declaration defines a documented Titanspan boundary.
 """
@@ -42,6 +42,18 @@ class Log:
         if cls._manager is None:
             cls._manager = LogManager(Path.cwd())
         return cls._manager
+
+    @classmethod
+    def clear_manager(cls, manager: LogManager) -> None:
+        """Close one application manager and release its facade reference.
+
+        Another application may already own the facade.
+        """
+        try:
+            manager.close()
+        finally:
+            if cls._manager is manager:
+                cls._manager = None
 
     @classmethod
     def log(

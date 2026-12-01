@@ -16,7 +16,7 @@ T = TypeVar("T")
 
 
 class App:
-    """Provide Laravel-shaped access to the active application container.
+    """Provide framework-shaped access to the active application container.
 
     The facade stores only the current owner; bindings remain in the container.
     """

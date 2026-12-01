@@ -45,7 +45,9 @@ async def _pass_through(
 
     This middleware exercises the asynchronous adapter branch.
     """
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers["x-route-middleware"] = "ran"
+    return response
 
 
 def test_install_routes_compiles_route_middleware_and_endpoint() -> None:
@@ -64,6 +66,9 @@ def test_install_routes_compiles_route_middleware_and_endpoint() -> None:
 
     assert response.status_code == HTTP_OK
     assert response.json() == {"status": "ok"}
+    assert response.headers["x-route-middleware"] == "ran"
+    with pytest.raises(RuntimeError, match="frozen"):
+        router.routes[0].name("changed")
 
 
 def test_install_routes_is_idempotent_after_freezing() -> None:

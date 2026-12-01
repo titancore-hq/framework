@@ -459,6 +459,21 @@ async def test_update_rejects_empty_or_unmapped_values(
     mocked.execute.assert_not_awaited()
 
 
+@pytest.mark.anyio
+async def test_bulk_writes_reject_pagination() -> None:
+    """Reject writes that would silently ignore row selection limits.
+
+    Neither mutation may reach the database.
+    """
+    raw_session, mocked = _session_mock()
+    session = DatabaseSession(raw_session)
+    with pytest.raises(ValueError, match="pagination"):
+        await session.query(Article).limit(1).delete()
+    with pytest.raises(ValueError, match="pagination"):
+        await session.query(Article).offset(1).update(title="Updated")
+    mocked.execute.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "operation",
     list(_INVALID_QUERY_OPERATIONS),

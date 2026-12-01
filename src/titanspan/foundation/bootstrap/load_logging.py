@@ -44,7 +44,7 @@ class LoadLogging:
         app.alias(Logger, "logger")
         app.instance(ExceptionHandler, handler)
         app.alias(ExceptionHandler, "exception_handler")
-        app.terminating(lambda _application: manager.close())
+        app.terminating(lambda _application: Log.clear_manager(manager))
         Log.set_manager(manager)
 
 

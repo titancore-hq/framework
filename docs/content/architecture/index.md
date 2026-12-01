@@ -29,9 +29,10 @@ Alembic.
 | `titanspan` | Public application, error, and version exports. |
 | `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
 | `titanspan.config` | The bootstrap-created dotted configuration repository. |
-| `titanspan.facades` | Thin Laravel-shaped proxies for retained framework services. |
+| `titanspan.cache` | Redis-backed application cache and lifecycle provider. |
+| `titanspan.facades` | Thin framework-shaped proxies for retained framework services. |
 | `titanspan.routing` | Route declarations and FastAPI compilation. |
-| `titanspan.container` | Laravel-shaped container and service declarations. |
+| `titanspan.container` | framework-shaped container and service declarations. |
 | `titanspan.database` | PostgreSQL sessions, fluent queries, models, and vector support. |
 
 FastAPI owns route matching, request handling, and ASGI behavior. Titanspan's
@@ -39,7 +40,8 @@ route facade owns only declaration metadata and grouping. The configured
 resolver owns dependency graphs, scopes, and provider resources. SQLAlchemy
 owns model mapping, query compilation, identity management, and transaction
 mechanics. Application code uses those boundaries through `Application`.
-PostgreSQL with pgvector is the only supported database.
+PostgreSQL with pgvector is the only supported database, and Redis is the only
+supported cache backend.
 
 ## Application composition
 

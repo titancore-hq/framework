@@ -1,4 +1,4 @@
-"""Verify the Laravel-shaped application container boundary.
+"""Verify the framework-shaped application container boundary.
 
 The tests exercise registrations through the public container while keeping
 the native dependency engine an implementation detail.
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.unit
 
 
-def test_container_implements_laravel_contract() -> None:
+def test_container_implements_framework_contract() -> None:
     """Expose the documented container contract at runtime.
 
     The public class must satisfy the stable framework-facing interface.
@@ -86,7 +86,7 @@ def test_singleton_and_instance_share_registered_objects() -> None:
 
 
 def test_array_access_reads_and_registers_instances() -> None:
-    """Expose Laravel-style array access over public registrations.
+    """Expose framework-style array access over public registrations.
 
     Array reads resolve a key and array assignment delegates to instance
     registration without introducing a separate storage mechanism.
@@ -102,7 +102,7 @@ def test_array_access_reads_and_registers_instances() -> None:
 def test_conditional_bindings_aliases_and_flush() -> None:
     """Cover conditional registration and alias operations.
 
-    Laravel-style helpers should preserve existing bindings and support
+    framework-style helpers should preserve existing bindings and support
     alternate keys without creating another resolution registry.
     """
     container = Container()
@@ -137,7 +137,7 @@ def test_make_parameters_and_callback_resolution() -> None:
     def factory(name: str) -> str:
         """Return an explicitly supplied factory value.
 
-        The factory makes Laravel-style constructor parameters observable.
+        The factory makes framework-style constructor parameters observable.
         """
         return name
 
@@ -211,7 +211,7 @@ async def test_registration_mutations_are_rejected_after_lifecycle() -> None:
 async def test_services_expose_async_resolution_after_startup() -> None:
     """Resolve a public registration through the started services facade.
 
-    Callers receive the Laravel-shaped container rather than the native
+    Callers receive the framework-shaped container rather than the native
     dependency-engine object.
     """
     container = Container()

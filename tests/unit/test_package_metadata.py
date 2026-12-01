@@ -18,6 +18,7 @@ RUNTIME_DEPENDENCIES = {
     "psycopg",
     "python-dotenv",
     "pyyaml",
+    "redis",
     "sqlalchemy",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}

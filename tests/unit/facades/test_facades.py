@@ -19,7 +19,7 @@ FLOAT_VALUE = 1.5
 
 
 def test_repository_facades_delegate_to_owned_repositories() -> None:
-    """Expose Laravel-shaped repository access through facade classes.
+    """Expose framework-shaped repository access through facade classes.
 
     The facades should not duplicate repository storage or lookup semantics.
     """

@@ -1,4 +1,4 @@
-"""Verify Laravel-shaped facade delegation and lifecycle methods.
+"""Verify framework-shaped facade delegation and lifecycle methods.
 
 This declaration defines a documented Titanspan boundary.
 """

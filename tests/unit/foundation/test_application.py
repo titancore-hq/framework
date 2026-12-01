@@ -81,9 +81,9 @@ def test_application_runs_external_bootstrappers_in_order() -> None:
         )
     )
 
-    assert calls == [("environment", True), ("configuration", True)]
+    assert calls == [("environment", False), ("configuration", False)]
     application.bootstrap_with((RecordingBootstrapper("ignored", calls),))
-    assert calls == [("environment", True), ("configuration", True)]
+    assert calls == [("environment", False), ("configuration", False)]
     assert not hasattr(application, "set_context")
 
 
@@ -140,7 +140,7 @@ def test_environment_file_cannot_change_after_bootstrap(
 
 @pytest.mark.anyio
 async def test_lifecycle_hooks_run_around_startup_and_shutdown() -> None:
-    """Run Laravel-shaped callbacks at the application lifecycle edges.
+    """Run framework-shaped callbacks at the application lifecycle edges.
 
     Booting callbacks run before startup, booted callbacks run after startup,
     and terminating callbacks run before the container closes.
@@ -167,7 +167,7 @@ async def test_lifecycle_hooks_run_around_startup_and_shutdown() -> None:
 async def test_booted_hook_runs_immediately_after_startup() -> None:
     """Invoke late booted registrations immediately after application boot.
 
-    Laravel-style ``booted`` listeners run at registration time after boot.
+    framework-style ``booted`` listeners run at registration time after boot.
     """
     application = Application()
     await application.startup()
@@ -186,6 +186,7 @@ async def test_shutdown_makes_application_terminal() -> None:
     This declaration defines a documented Titanspan boundary.
     """
     application = Application()
+    application.instance("audit", object())
     await application.shutdown()
 
     with pytest.raises(ApplicationLifecycleError):
@@ -195,6 +196,36 @@ async def test_shutdown_makes_application_terminal() -> None:
 
     with pytest.raises(ApplicationLifecycleError):
         application.bootstrap_with(())
+
+    with pytest.raises(ApplicationLifecycleError, match="closed"):
+        await application.get("audit")
+    with pytest.raises(ApplicationLifecycleError, match="closed"):
+        application.make("audit")
+
+
+@pytest.mark.anyio
+async def test_termination_runs_callbacks_after_a_failure() -> None:
+    """Complete cleanup when an earlier termination callback raises.
+
+    The application reports callback failures after cleanup.
+    """
+    application = Application()
+    calls: list[bool] = []
+
+    def fail(_application: Application) -> None:
+        """Simulate a resource finalizer failure.
+
+        A later finalizer should still run.
+        """
+        message = "finalizer failed"
+        raise RuntimeError(message)
+
+    application.terminating(fail)
+    application.terminating(lambda _app: calls.append(True))
+    with pytest.raises(ExceptionGroup, match="termination failed"):
+        await application.shutdown()
+    await application.shutdown()
+    assert calls == [True]
 
 
 @pytest.mark.anyio

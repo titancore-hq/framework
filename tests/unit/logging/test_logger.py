@@ -1,4 +1,4 @@
-"""Verify the small Laravel-shaped logger facade.
+"""Verify the small framework-shaped logger facade.
 
 This declaration defines a documented Titanspan boundary.
 """
@@ -41,7 +41,7 @@ def test_logger_writes_level_message_and_context(
 def test_logger_context_can_be_shared_and_removed(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Preserve Laravel-style shared context on a logger instance.
+    """Preserve framework-style shared context on a logger instance.
 
     This declaration defines a documented Titanspan boundary.
     """

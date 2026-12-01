@@ -1,4 +1,4 @@
-"""Define the Laravel-shaped application container contract.
+"""Define the framework-shaped application container contract.
 
 The contract keeps application code independent of the resolver used by the
 framework internally.

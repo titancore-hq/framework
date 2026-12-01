@@ -1,6 +1,6 @@
 """Define the public logger contract.
 
-This declaration defines a documented Titanspan boundary.
+Logging implementations use the same severity and context conventions.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 class Logger(Protocol):
     """Describe the framework-shaped logger methods used by applications.
 
-    This declaration defines a documented Titanspan boundary.
+    Logging implementations use the same severity and context conventions.
     """
 
     def log(
@@ -26,7 +26,10 @@ class Logger(Protocol):
     ) -> None:
         """Write a message at the requested level.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            level: Severity name or numeric logging level.
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -37,7 +40,9 @@ class Logger(Protocol):
     ) -> None:
         """Write an emergency message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -48,7 +53,9 @@ class Logger(Protocol):
     ) -> None:
         """Write an alert message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -59,7 +66,9 @@ class Logger(Protocol):
     ) -> None:
         """Write a critical message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -70,7 +79,9 @@ class Logger(Protocol):
     ) -> None:
         """Write an error message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -81,7 +92,9 @@ class Logger(Protocol):
     ) -> None:
         """Write a warning message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -92,7 +105,9 @@ class Logger(Protocol):
     ) -> None:
         """Write a notice message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -103,7 +118,9 @@ class Logger(Protocol):
     ) -> None:
         """Write an informational message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -114,7 +131,9 @@ class Logger(Protocol):
     ) -> None:
         """Write a debug message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
@@ -125,35 +144,39 @@ class Logger(Protocol):
     ) -> None:
         """Write an error message with the active exception information.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
     def with_context(self, context: Mapping[str, object]) -> Self:
         """Add shared context to future messages.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            context: Fields included with the message or subsequent records.
         """
         ...
 
     def without_context(self, *keys: str) -> Self:
         """Remove selected shared context keys.
 
-        This declaration defines a documented Titanspan boundary.
+        Subsequent records omit the previously attached context.
         """
         ...
 
     def get_context(self) -> dict[str, object]:
         """Return a copy of the shared context.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Context fields visible in the current execution context.
         """
         ...
 
     def flush_context(self) -> Self:
         """Remove all shared context.
 
-        This declaration defines a documented Titanspan boundary.
+        Context is cleared for the current execution context.
         """
         ...
 

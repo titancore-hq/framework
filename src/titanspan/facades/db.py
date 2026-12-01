@@ -5,15 +5,16 @@ Database sessions remain explicit async units of work backed by SQLAlchemy.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, ClassVar
 
+from titanspan.contracts.database import Database
+from titanspan.facades.app import App
+
 if TYPE_CHECKING:
-    from contextlib import AbstractAsyncContextManager
-    from pathlib import Path
+    from collections.abc import AsyncGenerator
 
-    from alembic.config import Config
-
-    from titanspan.contracts.database import Database, DatabaseSession
+    from titanspan.contracts.database import DatabaseSession
 
 
 class DB:
@@ -34,55 +35,31 @@ class DB:
         cls._database = database
 
     @classmethod
-    def database(cls) -> Database:
-        """Return the active database adapter.
+    async def database(cls) -> Database:
+        """Resolve the resource owned by the selected application.
 
-        Returns:
-            The configured database adapter.
-
-        Raises:
-            RuntimeError: If no database provider is active.
+        A standalone caller can supply an explicit resource.
         """
-        if cls._database is None:
+        application = App.scoped_application()
+        if application is None and cls._database is not None:
+            return cls._database
+        application = application or App.current_application()
+        if application is None or not application.bound(Database):
             message = "The DB facade has no active database."
             raise RuntimeError(message)
-        return cls._database
+        return await application.get(Database)
 
     @classmethod
-    def session(cls) -> AbstractAsyncContextManager[DatabaseSession]:
+    @asynccontextmanager
+    async def session(cls) -> AsyncGenerator[DatabaseSession, None]:
         """Open one explicit database unit of work.
 
         Returns:
             An async context manager that commits or rolls back the session.
         """
-        return cls.database().session()
-
-    @classmethod
-    def connection(cls) -> AbstractAsyncContextManager[DatabaseSession]:
-        """Alias ``session`` using framework's connection terminology.
-
-        Returns:
-            An async context manager for one database unit of work.
-        """
-        return cls.session()
-
-    @classmethod
-    def migration_config(
-        cls,
-        *,
-        script_location: str | Path,
-    ) -> Config:
-        """Create an Alembic config for the active database.
-
-        Args:
-            script_location: Existing Alembic script directory.
-
-        Returns:
-            Alembic configuration populated from the database adapter.
-        """
-        return cls.database().migration_config(
-            script_location=script_location,
-        )
+        database = await cls.database()
+        async with database.session() as session:
+            yield session
 
     @classmethod
     async def dispose(cls) -> None:
@@ -90,7 +67,7 @@ class DB:
 
         The adapter remains the owner of engine and pool cleanup.
         """
-        await cls.database().dispose()
+        await (await cls.database()).dispose()
 
 
 __all__ = ["DB"]

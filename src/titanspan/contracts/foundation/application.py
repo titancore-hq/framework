@@ -1,6 +1,6 @@
 """Define the application contract.
 
-This declaration defines a documented Titanspan boundary.
+The application owns registered services and their lifecycle.
 """
 
 from __future__ import annotations
@@ -20,42 +20,49 @@ if TYPE_CHECKING:
 class Application(Protocol):
     """Define the contract for an application.
 
-    This declaration defines a documented Titanspan boundary.
+    The application owns registered services and their lifecycle.
     """
 
     @property
     def base_path(self) -> Path:
         """Get the base path of the application.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Resolved application root.
         """
         ...
 
     def __getitem__(self, key: object) -> object:
         """Resolve an application registration through array access.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
     def instance(self, abstract: object, value: object) -> Self:
         """Register an application instance through the public container.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            abstract: Service key used for subsequent resolution.
+            value: Value supplied to the operation.
         """
         ...
 
     def register(self, provider: object) -> Self:
         """Register a native provider through the application container.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            provider: Service provider to register with the application.
         """
         ...
 
     def alias(self, abstract: object, alias: object) -> Self:
         """Register an alternate application key.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            alias: Alternate name for the registered service.
+            abstract: Service key used for subsequent resolution.
         """
         ...
 
@@ -63,7 +70,8 @@ class Application(Protocol):
     def environment_file_path(self) -> Path:
         """Get the full path to the environment file.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Selected environment file under the application root.
         """
         ...
 
@@ -71,87 +79,99 @@ class Application(Protocol):
     def services(self) -> Container:
         """Get the application service container.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Container used for application service resolution.
         """
         ...
 
     def path(self, *parts: str) -> Path:
         """Get a path relative to the application base path.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            parts: Trusted relative path segments.
         """
         ...
 
     def load_environment_from(self, file: str) -> Self:
         """Set the environment file name.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            file: Trusted filename relative to the application root.
         """
         ...
 
     def has_been_bootstrapped(self) -> bool:
         """Determine if the application has been bootstrapped.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Whether every bootstrapper completed successfully.
         """
         ...
 
     def bootstrap_with(
         self,
-        bootstrappers: Iterable[Bootstrapper[Application]],
+        bootstrappers: Iterable[
+            Bootstrapper[Application] | type[Bootstrapper[Application]]
+        ],
     ) -> None:
         """Run the supplied bootstrapper sequence.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            bootstrappers: Bootstrapper instances or classes in execution order.
         """
         ...
 
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            callback: Callable invoked by the operation.
         """
         ...
 
     def booted(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback after application startup.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            callback: Callable invoked by the operation.
         """
         ...
 
     def terminating(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application shutdown.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            callback: Callable invoked by the operation.
         """
         ...
 
     def is_booted(self) -> bool:
         """Determine whether application startup completed.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Whether application startup completed.
         """
         ...
 
     async def startup(self) -> None:
         """Start the application.
 
-        This declaration defines a documented Titanspan boundary.
+        Run startup callbacks and start the container before serving requests.
         """
         ...
 
     async def shutdown(self) -> None:
         """Shut down the application.
 
-        This declaration defines a documented Titanspan boundary.
+        Run termination callbacks and release container resources.
         """
         ...
 
     async def __aenter__(self) -> Self:
         """Start the application for an asynchronous context.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Application with its startup sequence complete.
         """
         ...
 
@@ -163,7 +183,7 @@ class Application(Protocol):
     ) -> None:
         """Shut down the application and release its resources.
 
-        This declaration defines a documented Titanspan boundary.
+        Release application resources when the context exits.
         """
         ...
 

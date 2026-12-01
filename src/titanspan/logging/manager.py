@@ -1,6 +1,6 @@
 """Provide configured logging channels over Python's standard library.
 
-This declaration defines a documented Titanspan boundary.
+The manager controls channel selection and resource lifetime.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Self, cast
 
 from titanspan.contracts.logging import LogManager as LogManagerContract
+from titanspan.logging.context import LogContext
 from titanspan.logging.levels import LEVELS
 from titanspan.logging.logger import Logger
 
@@ -23,7 +24,7 @@ _DEFAULT_CONFIGURATION: dict[str, object] = {
 class LogManager(LogManagerContract):
     """Manage named channels and shared context for one application.
 
-    This declaration defines a documented Titanspan boundary.
+    The manager controls channel selection and resource lifetime.
     """
 
     def __init__(
@@ -49,7 +50,7 @@ class LogManager(LogManagerContract):
         ] = {}
         self._loggers: dict[str, Logger] = {}
         self._owned_handlers: list[_logging.Handler] = []
-        self._context: dict[str, object] = {}
+        self._context = LogContext()
         self._building: set[str] = set()
         self._closed = False
 
@@ -57,7 +58,8 @@ class LogManager(LogManagerContract):
     def configuration(self) -> dict[str, object]:
         """Return a shallow copy of the configured logging values.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Channel settings held by the manager.
         """
         return self._configuration.copy()
 
@@ -105,16 +107,12 @@ class LogManager(LogManagerContract):
     ) -> None:
         """Write a message through the configured default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            level: Severity name or numeric logging level.
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self.channel().log(level, message, context)
-
-    def driver(self, name: str | None = None) -> Logger:
-        """Return a channel using framework's driver alias.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        return self.channel(name)
 
     def stack(
         self,
@@ -131,22 +129,17 @@ class LogManager(LogManagerContract):
             A logger with the handlers from each selected channel.
         """
         self._ensure_open()
-        selected = tuple(channels)
         logger_name = name or f"stack-{len(self._loggers)}"
-        native = self._native_logger(logger_name, _logging.DEBUG)
-        handlers = {
-            id(handler): handler
-            for channel in selected
-            for handler in self.channel(channel).handlers
-        }
-        for handler in handlers.values():
-            native.addHandler(handler)
-        return Logger(logger_name, native=native, context=self._context)
+        return self._build_channel(
+            logger_name,
+            {"driver": "stack", "channels": channels},
+        )
 
     def build(self, configuration: Mapping[str, object]) -> Logger:
         """Build an on-demand logger from one channel configuration.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            configuration: Settings for the channel or manager being configured.
         """
         self._ensure_open()
         name = f"on-demand-{len(self._loggers)}"
@@ -173,14 +166,16 @@ class LogManager(LogManagerContract):
     def get_default_channel(self) -> str:
         """Return the configured default channel name.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Configured name of the current default channel.
         """
         return self._default
 
     def set_default_channel(self, name: str) -> Self:
         """Select a different default channel for future writes.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            name: Name used to select or register the requested item.
         """
         self._ensure_open()
         self.channel(name)
@@ -190,48 +185,43 @@ class LogManager(LogManagerContract):
     def with_context(self, context: Mapping[str, object]) -> Self:
         """Merge context shared by every cached and future channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            context: Fields included with the message or subsequent records.
         """
         self._ensure_open()
         self._context.update(context)
-        for logger in self._loggers.values():
-            logger.with_context(context)
         return self
 
     def without_context(self, *keys: str) -> Self:
         """Remove selected values from every channel's shared context.
 
-        This declaration defines a documented Titanspan boundary.
+        Subsequent records omit the previously attached context.
         """
         self._ensure_open()
-        for key in keys:
-            self._context.pop(key, None)
-        for logger in self._loggers.values():
-            logger.without_context(*keys)
+        self._context.remove(keys)
         return self
 
     def get_context(self) -> dict[str, object]:
         """Return a copy of manager-wide shared context.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Context fields visible in the current execution context.
         """
-        return self._context.copy()
+        return self._context.get()
 
     def flush_context(self) -> Self:
         """Clear manager-wide context and every cached channel context.
 
-        This declaration defines a documented Titanspan boundary.
+        Context is cleared for the current execution context.
         """
         self._ensure_open()
         self._context.clear()
-        for logger in self._loggers.values():
-            logger.flush_context()
         return self
 
     def flush(self) -> None:
         """Flush every distinct handler owned by this manager.
 
-        This declaration defines a documented Titanspan boundary.
+        Buffered output is sent to the configured destinations.
         """
         for handler in self._handlers():
             handler.flush()
@@ -239,7 +229,7 @@ class LogManager(LogManagerContract):
     def close(self) -> None:
         """Flush and close every distinct handler exactly once.
 
-        This declaration defines a documented Titanspan boundary.
+        Channels managed by this service are released during cleanup.
         """
         if self._closed:
             return
@@ -248,17 +238,11 @@ class LogManager(LogManagerContract):
             handler.close()
         self._closed = True
 
-    async def aclose(self) -> None:
-        """Close logging handlers through an async application lifecycle.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        self.close()
-
     def __getattr__(self, name: str) -> Callable[..., None]:
         """Forward standard level methods to the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            name: Name used to select or register the requested item.
         """
         if name in LEVELS or name == "exception":
             return cast("Callable[..., None]", getattr(self.channel(), name))
@@ -272,7 +256,9 @@ class LogManager(LogManagerContract):
     ) -> Logger:
         """Build one logger and attach the configured native handlers.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            name: Name used to select or register the requested item.
+            configuration: Settings for the channel or manager being configured.
         """
         driver = str(configuration.get("driver", "console"))
         native = self._native_logger(name, self._level(configuration))
@@ -292,7 +278,7 @@ class LogManager(LogManagerContract):
             handler = self._handler(driver, configuration)
             self._owned_handlers.append(handler)
             native.addHandler(handler)
-        return Logger(name, native=native, context=self._context)
+        return Logger(name, native=native, shared_context=self._context)
 
     def _handler(
         self,
@@ -301,7 +287,9 @@ class LogManager(LogManagerContract):
     ) -> _logging.Handler:
         """Create one standard or custom handler for a channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            driver: Name of the handler implementation to create.
+            configuration: Settings for the channel or manager being configured.
         """
         factory = self._factories.get(driver)
         if factory is not None:
@@ -338,7 +326,9 @@ class LogManager(LogManagerContract):
     def _native_logger(self, name: str, level: int) -> _logging.Logger:
         """Create an isolated native logger for one application channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            level: Severity name or numeric logging level.
+            name: Name used to select or register the requested item.
         """
         # Application-owned channels must bypass the global logger registry.
         native = _logging.Logger(  # noqa: LOG001
@@ -351,7 +341,7 @@ class LogManager(LogManagerContract):
     def _handlers(self) -> tuple[_logging.Handler, ...]:
         """Return distinct handlers from all cached channels.
 
-        This declaration defines a documented Titanspan boundary.
+        Use configured formatters and levels when creating channel handlers.
         """
         handlers = {id(handler): handler for handler in self._owned_handlers}
         return tuple(handlers.values())
@@ -362,7 +352,8 @@ class LogManager(LogManagerContract):
     ) -> dict[str, Mapping[str, object]]:
         """Validate and copy the configured channel mappings.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            value: Value supplied to the operation.
         """
         if not isinstance(value, Mapping):
             return {"console": {"driver": "console"}}
@@ -382,20 +373,21 @@ class LogManager(LogManagerContract):
     def _level(configuration: Mapping[str, object]) -> int:
         """Convert a channel level name or number to a logging level.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            configuration: Settings for the channel or manager being configured.
         """
         level = configuration.get("level", "debug")
         if isinstance(level, int):
             return level
         if isinstance(level, str):
-            return LEVELS.get(level.lower(), _logging.DEBUG)
+            return LEVELS.get(level.lower(), _logging.INFO)
         message = "Log channel levels must be strings or integers."
         raise TypeError(message)
 
     def _ensure_open(self) -> None:
         """Reject channel mutation after manager shutdown.
 
-        This declaration defines a documented Titanspan boundary.
+        Reject operations after the manager has released its handlers.
         """
         if self._closed:
             message = "The logging manager is closed."

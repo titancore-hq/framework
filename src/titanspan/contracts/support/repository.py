@@ -1,8 +1,6 @@
 """Define the common repository contract.
 
-Concrete repositories own their operation semantics. This marker keeps those
-contracts grouped without imposing synchronous configuration methods on
-asynchronous infrastructure repositories.
+The existence check is shared by synchronous and asynchronous repositories.
 """
 
 from __future__ import annotations
@@ -10,11 +8,18 @@ from __future__ import annotations
 from typing import Protocol
 
 
-class Repository(Protocol):
-    """Mark a repository owned by the framework.
+class Repository[ResultT](Protocol):
+    """Describe the existence check supported by all repositories.
 
-    This boundary is documented in the owning module.
+    The result type distinguishes immediate values from awaitables.
     """
+
+    def has(self, key: str) -> ResultT:
+        """Check whether the repository contains the requested key.
+
+        Async repositories return an awaitable result.
+        """
+        ...
 
 
 __all__ = ["Repository"]

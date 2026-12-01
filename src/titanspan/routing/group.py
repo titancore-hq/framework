@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from titanspan.routing.metadata import join_name, join_path
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from titanspan.contracts.routing import RouterGroupContext
-    from titanspan.routing.route import RouteMiddleware
+    from titanspan.contracts.routing.types import RouteMiddleware
 
 
 class RouteGroupBuilder:
@@ -40,7 +42,9 @@ class RouteGroupBuilder:
         Returns:
             This builder for fluent composition.
         """
-        self._prefix = _join_paths(self._prefix, value)
+        self._prefix = join_path(self._prefix, "/" + value.strip("/")).rstrip(
+            "/"
+        )
         return self
 
     def name(self, value: str) -> RouteGroupBuilder:
@@ -52,7 +56,10 @@ class RouteGroupBuilder:
         Returns:
             This builder for fluent composition.
         """
-        self._name_prefix = _join_names(self._name_prefix, value)
+        if value:
+            self._name_prefix = (
+                join_name(self._name_prefix, value).rstrip(".") + "."
+            )
         return self
 
     def middleware(
@@ -86,45 +93,6 @@ class RouteGroupBuilder:
             tuple(self._middleware),
         ):
             return callback()
-
-
-def _join_paths(parent: str, child: str) -> str:
-    """Join route prefixes while keeping one leading slash.
-
-    Args:
-        parent: Existing group prefix.
-        child: Prefix being appended.
-
-    Returns:
-        A normalized combined prefix.
-    """
-    if not child:
-        return parent
-
-    normalized = f"/{child.strip('/')}"
-    if normalized == "/":
-        return parent
-
-    return f"{parent}{normalized}" if parent else normalized
-
-
-def _join_names(parent: str, child: str) -> str:
-    """Join route-name prefixes with one separating period.
-
-    Args:
-        parent: Existing group name prefix.
-        child: Prefix being appended.
-
-    Returns:
-        A normalized name prefix.
-    """
-    if not child:
-        return parent
-
-    if not parent:
-        return child.rstrip(".") + "."
-
-    return parent.rstrip(".") + "." + child.strip(".") + "."
 
 
 __all__ = ["RouteGroupBuilder"]

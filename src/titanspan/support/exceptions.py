@@ -1,6 +1,6 @@
 """Define errors raised by Titanspan support utilities.
 
-This declaration defines a documented Titanspan boundary.
+These errors cover invalid inputs and unsupported callback behavior.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 class ArrayValueError(ValueError):
     """Report an array value with an unexpected type.
 
-    This declaration defines a documented Titanspan boundary.
+    The invalid value is identified by key and type.
     """
 
     def __init__(
@@ -20,7 +20,10 @@ class ArrayValueError(ValueError):
     ) -> None:
         """Create an error describing the invalid value.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            actual: Received value whose type appears in the diagnostic.
+            expected: Description of the accepted value type.
+            key: Key used to look up the value.
         """
         self.key = key
         self.expected = expected
@@ -35,13 +38,13 @@ class ArrayValueError(ValueError):
 class ArrayConversionError(ValueError):
     """Report an object that cannot be converted to array data.
 
-    This declaration defines a documented Titanspan boundary.
+    Keyed representations are required for conversion.
     """
 
     def __init__(self) -> None:
         """Create the standard conversion error.
 
-        This declaration defines a documented Titanspan boundary.
+        The input cannot be represented as keyed data.
         """
         super().__init__("The input cannot be represented as keyed data.")
 
@@ -49,13 +52,13 @@ class ArrayConversionError(ValueError):
 class ArrayMutationError(TypeError):
     """Report an invalid mutable array target.
 
-    This declaration defines a documented Titanspan boundary.
+    Mutation requires a mutable sequence.
     """
 
     def __init__(self) -> None:
         """Create the standard mutation error.
 
-        This declaration defines a documented Titanspan boundary.
+        The selected value cannot be modified as a sequence.
         """
         super().__init__("The selected value must be a mutable sequence.")
 
@@ -63,13 +66,13 @@ class ArrayMutationError(TypeError):
 class InvalidSortCriterionError(TypeError):
     """Report an unsupported array sorting criterion.
 
-    This declaration defines a documented Titanspan boundary.
+    Criteria are evaluated against each value being sorted.
     """
 
     def __init__(self) -> None:
         """Create the standard sorting criterion error.
 
-        This declaration defines a documented Titanspan boundary.
+        Sorting accepts paths and one-argument callables.
         """
         super().__init__(
             "Sort criteria must be paths or one-argument callables."
@@ -79,13 +82,15 @@ class InvalidSortCriterionError(TypeError):
 class RandomSelectionError(ValueError):
     """Report a request for more random values than are available.
 
-    This declaration defines a documented Titanspan boundary.
+    Both counts are available to the caller.
     """
 
     def __init__(self, requested: int, available: int) -> None:
         """Create an error with the requested and available counts.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            requested: Number of items requested.
+            available: Number of items available for selection.
         """
         self.requested = requested
         self.available = available
@@ -97,13 +102,13 @@ class RandomSelectionError(ValueError):
 class NoMatchingArrayItemError(LookupError):
     """Report that no array item matched a predicate.
 
-    This declaration defines a documented Titanspan boundary.
+    The lookup requires at least one matching item.
     """
 
     def __init__(self) -> None:
         """Create the standard no-match error.
 
-        This declaration defines a documented Titanspan boundary.
+        No value satisfies the supplied predicate.
         """
         super().__init__("No matching item was found.")
 
@@ -111,13 +116,14 @@ class NoMatchingArrayItemError(LookupError):
 class MultipleMatchingArrayItemsError(ValueError):
     """Report that more than one array item matched a predicate.
 
-    This declaration defines a documented Titanspan boundary.
+    The number of matches is available to the caller.
     """
 
     def __init__(self, count: int) -> None:
         """Create an error with the number of matching items.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            count: Number of items that matched.
         """
         self.count = count
         super().__init__(f"Expected one item, found {count}.")
@@ -126,13 +132,15 @@ class MultipleMatchingArrayItemsError(ValueError):
 class MacroNotFoundError(LookupError):
     """Report that a macro name is not registered.
 
-    This declaration defines a documented Titanspan boundary.
+    The class and missing name are available to the caller.
     """
 
     def __init__(self, class_name: str, name: str) -> None:
         """Create an error identifying the class and macro name.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            class_name: Class that owns the macro registry.
+            name: Name used to select or register the requested item.
         """
         self.class_name = class_name
         self.name = name
@@ -142,13 +150,13 @@ class MacroNotFoundError(LookupError):
 class InvalidMacroNameError(ValueError):
     """Report an empty or whitespace-only macro name.
 
-    This declaration defines a documented Titanspan boundary.
+    The name is validated before registration.
     """
 
     def __init__(self) -> None:
         """Create the standard macro-name error.
 
-        This declaration defines a documented Titanspan boundary.
+        Names must contain at least one non-whitespace character.
         """
         super().__init__("Macro name must not be empty.")
 
@@ -156,13 +164,15 @@ class InvalidMacroNameError(ValueError):
 class InvalidMacroCallbackError(TypeError):
     """Report a non-callable macro callback or mixin result.
 
-    This declaration defines a documented Titanspan boundary.
+    Both registered callbacks and results from mixin factories must be callable.
     """
 
     def __init__(self, name: str, *, factory: bool = False) -> None:
         """Create an error for the invalid callback boundary.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            factory: Whether the invalid result came from a mixin factory.
+            name: Name used to select or register the requested item.
         """
         message = (
             f"Mixin factory [{name}] must return a callable."
@@ -175,7 +185,7 @@ class InvalidMacroCallbackError(TypeError):
 class AsyncCallbackUsageError(TypeError):
     """Report an awaitable returned through a synchronous API.
 
-    This declaration defines a documented Titanspan boundary.
+    The diagnostic names the asynchronous API for the operation.
     """
 
     def __init__(
@@ -185,7 +195,9 @@ class AsyncCallbackUsageError(TypeError):
     ) -> None:
         """Create a diagnostic pointing to the asynchronous counterpart.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            source: Callback or operation that returned the awaitable.
+            async_api: Suggested asynchronous entry point.
         """
         super().__init__(
             f"Synchronous {source} returned an awaitable; use {async_api}."

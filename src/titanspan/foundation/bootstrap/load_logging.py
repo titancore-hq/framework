@@ -1,6 +1,6 @@
 """Register the configured logging manager and exception handler.
 
-This declaration defines a documented Titanspan boundary.
+Logging setup runs after application configuration is available.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class LoadLogging:
     """Create application-scoped logging services during bootstrap.
 
-    This declaration defines a documented Titanspan boundary.
+    Logging setup runs after application configuration is available.
     """
 
     def bootstrap(self, app: Application) -> None:
@@ -36,7 +36,7 @@ class LoadLogging:
             logging_config = cast("Mapping[str, object]", values)
         manager = LogManager(app.base_path, logging_config)
         logger = manager.channel()
-        handler = ExceptionHandler(logger)
+        handler = ExceptionHandler(manager.channel)
 
         app.instance(LogManager, manager)
         app.alias(LogManager, "log")

@@ -1,6 +1,6 @@
 """Provide the small application logger used by logging channels.
 
-This declaration defines a documented Titanspan boundary.
+Logging implementations use the same severity and context conventions.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ import logging as _logging
 from typing import TYPE_CHECKING, Self
 
 from titanspan.contracts.logging import Logger as LoggerContract
+from titanspan.logging.context import LogContext
 from titanspan.logging.levels import LEVELS
 
 if TYPE_CHECKING:
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 class Logger(LoggerContract):
     """Write framework-shaped messages through Python's logging library.
 
-    This declaration defines a documented Titanspan boundary.
+    Logging implementations use the same severity and context conventions.
     """
 
     def __init__(
@@ -27,23 +28,28 @@ class Logger(LoggerContract):
         *,
         native: _logging.Logger | None = None,
         context: Mapping[str, object] | None = None,
+        shared_context: LogContext | None = None,
     ) -> None:
         """Create a logger for one named channel.
 
         Args:
             name: Public channel name and native logger name fallback.
             native: Optional native logger configured by ``LogManager``.
-            context: Shared context copied onto this logger.
+            context: Initial values for this logger in the current context.
+            shared_context: Optional context supplied by the channel manager.
         """
         self._name = name
         self._native = native or _logging.getLogger(name)
-        self._context = dict(context or {})
+        self._context = LogContext()
+        self._shared_context = shared_context
+        self._context.update(context or {})
 
     @property
     def name(self) -> str:
         """Return the configured channel name.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Name assigned to the underlying logger.
         """
         return self._name
 
@@ -51,7 +57,8 @@ class Logger(LoggerContract):
     def handlers(self) -> tuple[_logging.Handler, ...]:
         """Return handlers owned by the native channel logger.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Handlers attached to the underlying logger.
         """
         return tuple(self._native.handlers)
 
@@ -77,7 +84,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write a critical emergency message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("emergency", message, context, exc_info=False)
 
@@ -88,7 +97,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write a critical alert message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("alert", message, context, exc_info=False)
 
@@ -99,7 +110,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write a critical message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("critical", message, context, exc_info=False)
 
@@ -110,7 +123,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write an error message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("error", message, context, exc_info=False)
 
@@ -121,7 +136,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write a warning message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("warning", message, context, exc_info=False)
 
@@ -132,7 +149,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write an informational notice message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("notice", message, context, exc_info=False)
 
@@ -143,7 +162,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write an informational message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("info", message, context, exc_info=False)
 
@@ -154,7 +175,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write a debug message.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("debug", message, context, exc_info=False)
 
@@ -165,7 +188,9 @@ class Logger(LoggerContract):
     ) -> None:
         """Write an error message with active exception information.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         self._write("error", message, context, exc_info=True)
 
@@ -190,21 +215,24 @@ class Logger(LoggerContract):
         Returns:
             This logger for fluent composition.
         """
-        for key in keys:
-            self._context.pop(key, None)
+        self._context.remove(keys)
         return self
 
     def get_context(self) -> dict[str, object]:
         """Return a copy of context shared by this logger.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Context fields visible in the current execution context.
         """
-        return self._context.copy()
+        shared = (
+            {} if self._shared_context is None else self._shared_context.get()
+        )
+        return shared | self._context.get()
 
     def flush_context(self) -> Self:
         """Remove all shared context and return this logger.
 
-        This declaration defines a documented Titanspan boundary.
+        Context is cleared for the current execution context.
         """
         self._context.clear()
         return self
@@ -219,9 +247,13 @@ class Logger(LoggerContract):
     ) -> None:
         """Merge context and send one message to the native logger.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            exc_info: Whether to attach the active exception traceback.
+            level: Severity name or numeric logging level.
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
-        values = self._context.copy()
+        values = self.get_context()
         values.update(context or {})
         text = str(message)
         if values:

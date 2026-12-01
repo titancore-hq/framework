@@ -9,9 +9,6 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
-    from pathlib import Path
-
-    from alembic.config import Config
 
     from titanspan.contracts.database.session import DatabaseSession
 
@@ -27,13 +24,6 @@ class Database(Protocol):
         """Open one committing or rolling-back unit of work.
 
         The context manager owns one transaction boundary.
-        """
-        ...
-
-    def migration_config(self, *, script_location: str | Path) -> Config:
-        """Create an Alembic configuration for the adapter.
-
-        The script location is supplied by the application.
         """
         ...
 

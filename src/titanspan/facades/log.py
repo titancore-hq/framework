@@ -1,13 +1,14 @@
 """Expose the framework-shaped application logging facade.
 
-This declaration defines a documented Titanspan boundary.
+Resolve the logging manager from the active application scope.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
+from titanspan.facades.app import App
 from titanspan.logging.manager import LogManager
 
 if TYPE_CHECKING:
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 class Log:
     """Provide static access to the current application log manager.
 
-    This declaration defines a documented Titanspan boundary.
+    Resolve the logging manager from the active application scope.
     """
 
     _manager: ClassVar[LogManager | None] = None
@@ -37,8 +38,11 @@ class Log:
     def manager(cls) -> LogManager:
         """Return the configured manager, creating a console fallback.
 
-        This declaration defines a documented Titanspan boundary.
+        Resolve the manager owned by the active application.
         """
+        application = App.scoped_application()
+        if application is not None:
+            return cast("LogManager", application.make(LogManager))
         if cls._manager is None:
             cls._manager = LogManager(Path.cwd())
         return cls._manager
@@ -64,7 +68,10 @@ class Log:
     ) -> None:
         """Write a message through the configured default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            level: Severity name or numeric logging level.
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.manager().log(level, message, context)
 
@@ -72,17 +79,10 @@ class Log:
     def channel(cls, name: str | None = None) -> Logger:
         """Return a configured channel through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            name: Name used to select or register the requested item.
         """
         return cls.manager().channel(name)
-
-    @classmethod
-    def driver(cls, name: str | None = None) -> Logger:
-        """Return a configured driver through the facade.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        return cls.manager().driver(name)
 
     @classmethod
     def stack(
@@ -92,7 +92,9 @@ class Log:
     ) -> Logger:
         """Build an on-demand stack through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            channels: Channel names included in the stack.
+            name: Name used to select or register the requested item.
         """
         return cls.manager().stack(channels, name)
 
@@ -100,7 +102,8 @@ class Log:
     def build(cls, configuration: Mapping[str, object]) -> Logger:
         """Build an on-demand channel through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            configuration: Settings for the channel or manager being configured.
         """
         return cls.manager().build(configuration)
 
@@ -112,7 +115,7 @@ class Log:
     ) -> LogManager:
         """Register a custom driver through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Register the custom channel factory with the active manager.
         """
         return cls.manager().extend(driver, factory)
 
@@ -120,7 +123,8 @@ class Log:
     def with_context(cls, context: Mapping[str, object]) -> LogManager:
         """Share context with all channels through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            context: Fields included with the message or subsequent records.
         """
         return cls.manager().with_context(context)
 
@@ -128,7 +132,7 @@ class Log:
     def without_context(cls, *keys: str) -> LogManager:
         """Remove shared context keys through the facade.
 
-        This declaration defines a documented Titanspan boundary.
+        Subsequent records omit the previously attached context.
         """
         return cls.manager().without_context(*keys)
 
@@ -136,7 +140,8 @@ class Log:
     def get_context(cls) -> dict[str, object]:
         """Return shared facade context.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Context fields visible in the current execution context.
         """
         return cls.manager().get_context()
 
@@ -144,7 +149,7 @@ class Log:
     def flush_context(cls) -> LogManager:
         """Clear shared facade context.
 
-        This declaration defines a documented Titanspan boundary.
+        Context is cleared for the current execution context.
         """
         return cls.manager().flush_context()
 
@@ -156,7 +161,9 @@ class Log:
     ) -> None:
         """Write an emergency message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().emergency(message, context)
 
@@ -168,7 +175,9 @@ class Log:
     ) -> None:
         """Write an alert message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().alert(message, context)
 
@@ -180,7 +189,9 @@ class Log:
     ) -> None:
         """Write a critical message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().critical(message, context)
 
@@ -192,7 +203,9 @@ class Log:
     ) -> None:
         """Write an error message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().error(message, context)
 
@@ -204,7 +217,9 @@ class Log:
     ) -> None:
         """Write a warning message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().warning(message, context)
 
@@ -216,7 +231,9 @@ class Log:
     ) -> None:
         """Write an informational notice through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().notice(message, context)
 
@@ -228,7 +245,9 @@ class Log:
     ) -> None:
         """Write an informational message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().info(message, context)
 
@@ -240,7 +259,9 @@ class Log:
     ) -> None:
         """Write a debug message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().debug(message, context)
 
@@ -252,7 +273,9 @@ class Log:
     ) -> None:
         """Write an error message with active exception information.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         cls.channel().exception(message, context)
 
@@ -260,7 +283,7 @@ class Log:
     def flush(cls) -> None:
         """Flush all facade-managed handlers.
 
-        This declaration defines a documented Titanspan boundary.
+        Buffered output is sent to the configured destinations.
         """
         cls.manager().flush()
 
@@ -268,7 +291,7 @@ class Log:
     def close(cls) -> None:
         """Close all facade-managed handlers.
 
-        This declaration defines a documented Titanspan boundary.
+        Channels managed by this service are released during cleanup.
         """
         cls.manager().close()
 

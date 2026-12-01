@@ -10,12 +10,14 @@ import inspect
 from typing import TYPE_CHECKING, Self, TypeVar, cast, get_type_hints, overload
 
 from dishka import AsyncContainer as _AsyncContainer
+from dishka import DependencyKey as _DependencyKey
 from dishka import Provider as _ResolverProvider
 from dishka import Scope as _ResolverScope
 from dishka import make_async_container as _make_async_container
 
 from titanspan.container.binding import Binding
 from titanspan.container.exceptions import ApplicationLifecycleError
+from titanspan.container.provider import adapt_provider
 from titanspan.contracts.container import Container as ContainerContract
 
 if TYPE_CHECKING:
@@ -44,9 +46,7 @@ class Container(ContainerContract):
             providers: Native providers used to build the dependency graph.
             context: Application-scoped values available to providers.
         """
-        self._providers = [
-            cast("_ResolverProvider", provider) for provider in providers
-        ]
+        self._providers = [adapt_provider(provider) for provider in providers]
         self._base_context = dict(context or {})
         self._context: dict[object, object] = {}
         self._bindings: dict[object, Binding] = {}
@@ -86,7 +86,7 @@ class Container(ContainerContract):
             This container for fluent application composition.
         """
         self._ensure_mutable()
-        self._providers.append(cast("_ResolverProvider", provider))
+        self._providers.append(adapt_provider(provider))
         self._rebuild_native()
         return self
 
@@ -241,10 +241,18 @@ class Container(ContainerContract):
             abstract: Key to inspect.
 
         Returns:
-            Whether a binding or context value exists for the key.
+            Whether the resolver has a factory or context value for the key.
         """
-        key = self._canonical(abstract)
-        return key in self._bindings or key in self._base_context
+        canonical = self._canonical(abstract)
+        if canonical in self._bindings or canonical in self._base_context:
+            return True
+        key = _DependencyKey(canonical, "")
+        registry = self._native.registry
+        while registry is not None:
+            if registry.get_factory(key) is not None:
+                return True
+            registry = registry.child_registry
+        return False
 
     def resolved(self, abstract: object) -> bool:
         """Determine whether an abstract key has been resolved.

@@ -46,7 +46,9 @@ def test_database_service_provider_resolves_request_session() -> None:
             One marker indicating successful dependency resolution.
         """
         assert isinstance(session, DatabaseSession)
-        assert DB.database() is not None
+        assert await DB.database() is not None
+        async with DB.session() as facade_session:
+            assert isinstance(facade_session, DatabaseSession)
         return {"available": True}
 
     with TestClient(kernel.asgi) as client:

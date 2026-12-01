@@ -135,7 +135,6 @@ async def test_repository_delegates_cache_operations() -> None:
             return ANSWER
 
         assert await repository.remember_forever("forever", callback) == ANSWER
-        assert await repository.sear("searched", callback) == ANSWER
         assert await repository.flush()
     finally:
         await repository.close()

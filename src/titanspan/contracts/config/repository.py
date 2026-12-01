@@ -1,6 +1,6 @@
 """Define the synchronous configuration repository contract.
 
-This boundary is documented in the owning module.
+Configuration lookups support nested paths using dot notation.
 """
 
 from __future__ import annotations
@@ -14,24 +14,19 @@ if TYPE_CHECKING:
 
 
 @runtime_checkable
-class Repository(BaseRepository, Protocol):
+class ConfigRepository(BaseRepository[bool], Protocol):
     """Define typed access to application configuration values.
 
-    This boundary is documented in the owning module.
+    Configuration lookups support nested paths using dot notation.
     """
-
-    def has(self, key: str) -> bool:
-        """Determine if the specified configuration key exists.
-
-        This boundary is documented in the owning module.
-        """
-        ...
 
     @overload
     def get(self, key: str, default: object = None) -> object:
         """Describe scalar configuration lookup.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
@@ -43,7 +38,9 @@ class Repository(BaseRepository, Protocol):
     ) -> dict[str, object]:
         """Describe sequence configuration lookup.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
@@ -51,7 +48,8 @@ class Repository(BaseRepository, Protocol):
     def get(self, key: Mapping[str, object]) -> dict[str, object]:
         """Describe mapping configuration lookup.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
@@ -62,14 +60,17 @@ class Repository(BaseRepository, Protocol):
     ) -> object:
         """Get one or more configuration values.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
     def all(self) -> dict[str, object]:
         """Get all configuration items.
 
-        This boundary is documented in the owning module.
+        Returns:
+            The configuration values as a mapping.
         """
         ...
 
@@ -77,7 +78,9 @@ class Repository(BaseRepository, Protocol):
     def set(self, key: str, value: object = None) -> None:
         """Describe setting one configuration value.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            value: Value supplied to the operation.
         """
         ...
 
@@ -85,7 +88,8 @@ class Repository(BaseRepository, Protocol):
     def set(self, key: Mapping[str, object]) -> None:
         """Describe setting several configuration values.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
@@ -96,49 +100,63 @@ class Repository(BaseRepository, Protocol):
     ) -> None:
         """Set one or more configuration values.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            value: Value supplied to the operation.
         """
         ...
 
     def prepend(self, key: str, value: object) -> None:
         """Insert a value at the start of a configuration list.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            value: Value supplied to the operation.
         """
         ...
 
     def push(self, key: str, value: object) -> None:
         """Insert a value at the end of a configuration list.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            value: Value supplied to the operation.
         """
         ...
 
     def string(self, key: str, default: str | None = None) -> str:
         """Get a configuration value of type ``str``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
     def integer(self, key: str, default: int | None = None) -> int:
         """Get a configuration value of type ``int``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
     def float(self, key: str, default: float | None = None) -> float:
         """Get a configuration value of type ``float``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
     def boolean(self, key: str, default: bool | None = None) -> bool:
         """Get a configuration value of type ``bool``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
@@ -149,7 +167,9 @@ class Repository(BaseRepository, Protocol):
     ) -> list[object]:
         """Get a configuration value of type ``list``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
@@ -160,37 +180,44 @@ class Repository(BaseRepository, Protocol):
     ) -> dict[str, object]:
         """Get a configuration value of type ``dict``.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            default: Fallback returned when the key is absent.
         """
         ...
 
     def __contains__(self, key: object) -> bool:
         """Determine if a configuration key exists.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
     def __getitem__(self, key: str) -> object:
         """Get the specified configuration value.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
     def __setitem__(self, key: str, value: object) -> None:
         """Set the specified configuration value.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
+            value: Value supplied to the operation.
         """
         ...
 
     def __delitem__(self, key: str) -> None:
         """Delete the specified configuration value.
 
-        This boundary is documented in the owning module.
+        Args:
+            key: Key used to look up the value.
         """
         ...
 
 
-__all__ = ["Repository"]
+__all__ = ["ConfigRepository"]

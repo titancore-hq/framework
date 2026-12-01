@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-class RouteServiceProvider(Provider):
+class RoutingServiceProvider(Provider):
     """Register one application router through the application container.
 
     The HTTP kernel asks this provider to discover ``routes/api.py`` before it
@@ -62,4 +62,4 @@ class RouteServiceProvider(Provider):
         return self._router
 
 
-__all__ = ["RouteServiceProvider"]
+__all__ = ["RoutingServiceProvider"]

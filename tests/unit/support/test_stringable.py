@@ -240,7 +240,6 @@ def test_stringable_exposes_string_predicates_and_native_results() -> None:
     assert value.doesnt_end_with("Django")
     assert value.is_("Titan*")
     assert value.is_match(r"Framework$")
-    assert value.test(r"^Titan")
     assert value.is_ascii()
     assert Stringable('{"enabled": true}').is_json()
     assert Stringable("https://example.com").is_url()

@@ -15,10 +15,11 @@ class Env(MappingRepository):
     _value_label = "Environment variable"
 
     @staticmethod
-    def normalise(value: str) -> object:
+    def normalize(value: str) -> object:
         """Convert reserved environment values to Python values.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            value: Value supplied to the operation.
         """
         match value.lower():
             case "true" | "(true)":

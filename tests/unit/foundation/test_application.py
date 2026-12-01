@@ -87,6 +87,38 @@ def test_application_runs_external_bootstrappers_in_order() -> None:
     assert not hasattr(application, "set_context")
 
 
+def test_application_rejects_recursive_bootstrap_and_can_retry() -> None:
+    """Reject recursive bootstrap before a second sequence can run.
+
+    A failed attempt leaves the application available for a later retry.
+    """
+    application = Application()
+    calls: list[tuple[str, bool]] = []
+    retry = RecordingBootstrapper("retry", calls)
+
+    class RecursiveBootstrapper:
+        """Attempt to run another sequence during bootstrap.
+
+        The nested sequence uses the same application.
+        """
+
+        def bootstrap(self, app: ApplicationContract) -> None:
+            """Try to bootstrap the application again.
+
+            Args:
+                app: Application whose sequence is already running.
+            """
+            app.bootstrap_with((retry,))
+
+    with pytest.raises(ApplicationLifecycleError, match="already running"):
+        application.bootstrap_with((RecursiveBootstrapper,))
+
+    assert calls == []
+    assert not application.has_been_bootstrapped()
+    application.bootstrap_with((retry,))
+    assert calls == [("retry", False)]
+
+
 def test_application_repositories_are_bound_during_bootstrap(
     tmp_path: Path,
 ) -> None:
@@ -226,6 +258,22 @@ async def test_termination_runs_callbacks_after_a_failure() -> None:
         await application.shutdown()
     await application.shutdown()
     assert calls == [True]
+
+
+@pytest.mark.anyio
+async def test_nested_application_lifetimes_restore_facade_owner() -> None:
+    """Bind facades to the application that owns each async context.
+
+    Entering another application temporarily replaces the owner.
+    """
+    outer = Application()
+    inner = Application()
+
+    async with outer:
+        assert App.application() is outer
+        async with inner:
+            assert App.application() is inner
+        assert App.application() is outer
 
 
 @pytest.mark.anyio

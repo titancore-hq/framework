@@ -1,10 +1,9 @@
 """Expose foundation contracts.
 
-This declaration defines a documented Titanspan boundary.
+Compose application services and framework lifecycle hooks.
 """
 
 from titanspan.contracts.foundation.application import Application
 from titanspan.contracts.foundation.exception_handler import ExceptionHandler
-from titanspan.contracts.foundation.http import ApplicationHost
 
-__all__ = ["Application", "ApplicationHost", "ExceptionHandler"]
+__all__ = ["Application", "ExceptionHandler"]

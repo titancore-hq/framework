@@ -5,9 +5,10 @@ The facade delegates every operation to the bootstrap-owned repository.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from titanspan.config import Repository
+from titanspan.facades.app import App
 from titanspan.facades.mapping_repository import MappingRepositoryFacade
 
 
@@ -29,12 +30,24 @@ class Config(MappingRepositoryFacade):
         cls._repository = repository
 
     @classmethod
+    def clear_repository(cls, repository: Repository) -> None:
+        """Release the repository owned by the terminating application.
+
+        A later application can already own the standalone facade.
+        """
+        if cls._repository is repository:
+            cls._repository = None
+
+    @classmethod
     def repository(cls) -> Repository:
         """Return the active repository, creating an empty fallback.
 
         Returns:
             The repository used for subsequent facade operations.
         """
+        application = App.scoped_application()
+        if application is not None:
+            return cast("Repository", application.make(Repository))
         if cls._repository is None:
             cls._repository = Repository()
         return cls._repository

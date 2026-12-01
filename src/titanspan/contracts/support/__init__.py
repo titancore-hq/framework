@@ -1,6 +1,6 @@
 """Expose support contracts.
 
-This declaration defines a documented Titanspan boundary.
+Expose helpers and contracts through explicit package exports.
 """
 
 from titanspan.contracts.support.html_renderable import HtmlRenderable

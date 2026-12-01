@@ -8,6 +8,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from redis.asyncio import Redis
 
 from titanspan.cache import Repository
 
@@ -15,6 +16,28 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 COUNTER_INCREMENT = 2
 REMEMBERED_VALUE = 7
 ALTERNATE_VALUE = 8
+
+
+async def test_increment_migrates_tagged_integers(redis_url: str) -> None:
+    """Increment a value created by an older cache writer.
+
+    Converting the value must preserve its expiration.
+    """
+    prefix = uuid4().hex
+    key = f"{prefix}:legacy"
+    client = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]
+        redis_url,
+    )
+    repository = Repository(redis_url, prefix=prefix)
+    try:
+        await client.set(key, b"j:1", ex=60)
+        assert await repository.increment("legacy") == COUNTER_INCREMENT
+        assert await repository.get("legacy") == COUNTER_INCREMENT
+        assert await client.pttl(key) > 0
+    finally:
+        await repository.flush()
+        await repository.close()
+        await client.aclose()
 
 
 async def test_repository_exposes_cache_operations(
@@ -83,13 +106,18 @@ async def test_flush_treats_namespace_as_literal(redis_url: str) -> None:
     stem = uuid4().hex
     owner = Repository(redis_url, prefix=f"{stem}*")
     neighbor = Repository(redis_url, prefix=f"{stem}-other")
+    nested = Repository(redis_url, prefix=f"{stem}*:nested")
     try:
         await owner.put("key", True)
         await neighbor.put("key", True)
+        await nested.put("key", True)
         await owner.flush()
         assert await owner.missing("key")
         assert await neighbor.has("key")
+        assert await nested.has("key")
     finally:
+        await nested.flush()
+        await nested.close()
         await neighbor.flush()
         await neighbor.close()
         await owner.close()

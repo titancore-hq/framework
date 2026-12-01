@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    RouteAction = Callable[..., object]
-    RouteMiddleware = Callable[..., object]
+    from titanspan.contracts.routing.types import RouteAction, RouteMiddleware
 
 
 @runtime_checkable

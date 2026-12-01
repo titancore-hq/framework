@@ -7,9 +7,7 @@ mutable mappings or lists; they never mutate an immutable input.
 from __future__ import annotations
 
 import json
-import locale
 import random
-import re
 from collections.abc import (
     Callable,
     Hashable,
@@ -20,7 +18,6 @@ from collections.abc import (
     MutableSequence,
     Sequence,
 )
-from decimal import Decimal, InvalidOperation
 from itertools import product
 from typing import TypeGuard, TypeVar, cast
 from urllib.parse import quote, urlencode
@@ -34,160 +31,23 @@ from titanspan.support.exceptions import (
     NoMatchingArrayItemError,
     RandomSelectionError,
 )
+from titanspan.support.sort_order import (
+    SORT_FLAG_CASE,
+    SORT_LOCALE_STRING,
+    SORT_NATURAL,
+    SORT_NUMERIC,
+    SORT_REGULAR,
+    SORT_STRING,
+    SortOrder,
+)
 
 T = TypeVar("T")
 K = TypeVar("K", bound=Hashable)
 V = TypeVar("V")
 Default = TypeVar("Default")
 TWO_SORT_FIELDS = 2
-_SORT_REGULAR = 0
-_SORT_NUMERIC = 1
-_SORT_STRING = 2
-_SORT_LOCALE_STRING = 5
-_SORT_NATURAL = 6
-_SORT_FLAG_CASE = 8
 type MutableArray[K: Hashable, V] = MutableMapping[K, V] | MutableSequence[V]
 type ArrayData = dict[Hashable, object] | list[object]
-
-
-def _natural_sort_value(value: str, case_sensitive: bool) -> str:
-    """Normalize a string into a natural, numerically aware key.
-
-    Args:
-        value: The input text.
-        case_sensitive: Whether letter case affects the result.
-
-    Returns:
-        A stable string key with digit runs ordered by numeric magnitude.
-    """
-    normalized: list[str] = []
-    for segment in re.split(r"(\d+)", value):
-        if segment.isdecimal():
-            normalized.append(f"0{len(segment):020d}{segment}")
-        else:
-            text = segment if case_sensitive else segment.casefold()
-            normalized.append(f"1{text}")
-    return "".join(normalized)
-
-
-def _decimal_sort_value(value: object) -> Decimal:
-    """Convert a value to a finite decimal sort key.
-
-    Args:
-        value: The source value.
-
-    Returns:
-        Its decimal value, or zero for invalid and non-finite inputs.
-    """
-    text = ("1" if value else "0") if isinstance(value, bool) else str(value)
-    try:
-        result = Decimal(text)
-    except InvalidOperation:
-        return Decimal(0)
-    return result if result.is_finite() else Decimal(0)
-
-
-def _text_sort_value(
-    value: object,
-    mode: int,
-    case_sensitive: bool,
-) -> str:
-    """Convert a value to the selected string ordering key.
-
-    Args:
-        value: The source value.
-        mode: The configured string sorting mode.
-        case_sensitive: Whether letter case affects the result.
-
-    Returns:
-        A normalized string sort key.
-    """
-    text = str(value)
-    if mode == _SORT_LOCALE_STRING:
-        return locale.strxfrm(text)
-    if mode == _SORT_NATURAL:
-        return _natural_sort_value(text, case_sensitive)
-    return text if case_sensitive else text.casefold()
-
-
-def _sort_representation(
-    value: object,
-    options: int,
-) -> tuple[int, Decimal | str]:
-    """Return a comparable category and normalized sort value.
-
-    Args:
-        value: The value to normalize.
-        options: A sort mode and its flags.
-
-    Returns:
-        A stable category and typed payload pair.
-    """
-    mode = options & ~_SORT_FLAG_CASE
-    case_sensitive = not bool(options & _SORT_FLAG_CASE)
-    if mode == _SORT_NUMERIC:
-        return 0, _decimal_sort_value(value)
-    if mode in (_SORT_STRING, _SORT_LOCALE_STRING, _SORT_NATURAL):
-        return 1, _text_sort_value(value, mode, case_sensitive)
-    if value is None:
-        return 4, ""
-    if isinstance(value, (bool, int, float, Decimal)):
-        decimal_value = _decimal_sort_value(value)
-        if decimal_value.is_finite():
-            return 0, decimal_value
-    if isinstance(value, str):
-        return 1, value
-    if isinstance(value, bytes):
-        return 2, value.hex()
-    return 3, repr(value)
-
-
-class _SortOrder:
-    """Provide deterministic ordering for heterogeneous Python values.
-
-    Numeric, string, byte, missing, and other values occupy stable type
-    categories. This avoids coercive comparisons while supporting Python
-    collections that mix otherwise incomparable values.
-    """
-
-    def __init__(
-        self,
-        value: object,
-        descending: bool,
-        options: int = _SORT_REGULAR,
-    ) -> None:
-        """Create an ordering key for one value.
-
-        Args:
-            value: The value used as a sort key.
-            descending: Whether the key sorts in reverse order.
-            options: A sort mode and case flag.
-        """
-        self.descending = descending
-        self.category, self.value = _sort_representation(value, options)
-
-    def __lt__(self, other: _SortOrder, /) -> bool:
-        """Compare two sort keys using category and normalized values.
-
-        Args:
-            other: The other normalized sort key.
-
-        Returns:
-            Whether this key sorts before ``other``.
-        """
-        if self.category != other.category:
-            result = self.category < other.category
-            return not result if self.descending else result
-        match self.value, other.value:
-            case Decimal() as left, Decimal() as right:
-                result = left < right
-            case str() as left, str() as right:
-                result = left < right
-            case _:
-                return False
-        if self.value == other.value:
-            return False
-        return not result if self.descending else result
 
 
 def _is_sort_pair(value: object) -> TypeGuard[tuple[object, object]]:
@@ -206,15 +66,7 @@ def _is_sort_pair(value: object) -> TypeGuard[tuple[object, object]]:
     return len(pair) == TWO_SORT_FIELDS
 
 
-class _Missing:
-    """Represent missing data separately from a stored ``None`` value.
-
-    A dedicated sentinel preserves the distinction between an absent key
-    and a key whose value is explicitly ``None``.
-    """
-
-
-_MISSING = _Missing()
+_MISSING = object()
 _OMITTED = object()
 
 
@@ -684,7 +536,7 @@ def _sort_array(
     items = _items(array)
     for criterion, reverse in reversed(_sort_criteria(callback, descending)):
         items.sort(
-            key=lambda item: _SortOrder(
+            key=lambda item: SortOrder(
                 _resolve_sort_value(item[1], criterion),
                 reverse,
             )
@@ -703,12 +555,12 @@ class Arr:
     directly, reflecting Python's ordinary reference semantics.
     """
 
-    SORT_REGULAR = _SORT_REGULAR
-    SORT_NUMERIC = _SORT_NUMERIC
-    SORT_STRING = _SORT_STRING
-    SORT_LOCALE_STRING = _SORT_LOCALE_STRING
-    SORT_NATURAL = _SORT_NATURAL
-    SORT_FLAG_CASE = _SORT_FLAG_CASE
+    SORT_REGULAR = SORT_REGULAR
+    SORT_NUMERIC = SORT_NUMERIC
+    SORT_STRING = SORT_STRING
+    SORT_LOCALE_STRING = SORT_LOCALE_STRING
+    SORT_NATURAL = SORT_NATURAL
+    SORT_FLAG_CASE = SORT_FLAG_CASE
 
     @staticmethod
     def accessible(value: object) -> bool:
@@ -1825,7 +1677,7 @@ class Arr:
     @staticmethod
     def sort_recursive(
         array: Mapping[K, object] | Sequence[object],
-        options: int = _SORT_REGULAR,
+        options: int = SORT_REGULAR,
         descending: bool = False,
     ) -> dict[Hashable, object] | list[object]:
         """Recursively sort nested mappings and lists.
@@ -1848,7 +1700,7 @@ class Arr:
             return dict(
                 sorted(
                     mapped.items(),
-                    key=lambda item: _SortOrder(
+                    key=lambda item: SortOrder(
                         item[0],
                         descending,
                         options,
@@ -1863,13 +1715,13 @@ class Arr:
                 values.append(value)
         return sorted(
             values,
-            key=lambda value: _SortOrder(value, descending, options),
+            key=lambda value: SortOrder(value, descending, options),
         )
 
     @staticmethod
     def sort_recursive_desc(
         array: Mapping[K, object] | Sequence[object],
-        options: int = _SORT_REGULAR,
+        options: int = SORT_REGULAR,
     ) -> dict[Hashable, object] | list[object]:
         """Recursively sort mapping keys and sequence values descending.
 

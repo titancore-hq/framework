@@ -9,11 +9,16 @@ from collections.abc import AsyncIterator  # noqa: TC003
 from typing import TYPE_CHECKING
 
 from titanspan.container import Provider, Scope, provide
+from titanspan.contracts.database import (
+    Database as DatabaseContract,
+)
+from titanspan.contracts.database import (
+    DatabaseSession as SessionContract,
+)
 from titanspan.database.database import Database
 
 # The provider resolver evaluates this annotation at startup.
-from titanspan.database.session import DatabaseSession  # noqa: TC001
-from titanspan.facades import DB
+from titanspan.database.session import DatabaseSession
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import URL
@@ -35,6 +40,8 @@ class DatabaseServiceProvider(Provider):
         """
         super().__init__()
         self._database = Database(url, echo=echo)
+        self.alias_service(Database, DatabaseContract)
+        self.alias_service(DatabaseSession, SessionContract)
 
     @provide(scope=Scope.APP)
     async def database(self) -> AsyncIterator[Database]:
@@ -44,11 +51,9 @@ class DatabaseServiceProvider(Provider):
             Application-scoped database resource.
         """
         try:
-            DB.set_database(self._database)
             yield self._database
         finally:
             await self._database.dispose()
-            DB.set_database(None)
 
     @provide(scope=Scope.REQUEST)
     async def session(

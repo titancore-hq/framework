@@ -5,8 +5,9 @@ The facade delegates environment storage and typed access to ``Env``.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, cast
 
+from titanspan.facades.app import App
 from titanspan.facades.mapping_repository import MappingRepositoryFacade
 from titanspan.support import Env as Environment
 
@@ -29,12 +30,24 @@ class Env(MappingRepositoryFacade):
         cls._repository = repository
 
     @classmethod
+    def clear_repository(cls, repository: Environment) -> None:
+        """Release the repository owned by the terminating application.
+
+        A later application can already own the standalone facade.
+        """
+        if cls._repository is repository:
+            cls._repository = None
+
+    @classmethod
     def repository(cls) -> Environment:
         """Return the active repository, creating an empty fallback.
 
         Returns:
             The repository used for subsequent facade operations.
         """
+        application = App.scoped_application()
+        if application is not None:
+            return cast("Environment", application.make(Environment))
         if cls._repository is None:
             cls._repository = Environment()
         return cls._repository

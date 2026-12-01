@@ -87,6 +87,32 @@ def test_install_routes_is_idempotent_after_freezing() -> None:
     assert len(application.routes) == route_count
 
 
+def test_install_failure_leaves_route_catalog_mutable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Preserve route mutability until the HTTP host accepts the catalog.
+
+    An installation error must leave the declarations editable.
+    """
+    application = FastAPI()
+    router = Router()
+    route = router.get("/status", _handler)
+
+    def reject(_router: object) -> None:
+        """Simulate an HTTP host rejecting an otherwise valid catalog.
+
+        Route compilation itself succeeds before the host raises.
+        """
+        message = "installation failed"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(application, "include_router", reject)
+    with pytest.raises(RuntimeError, match="installation failed"):
+        compiler.install_routes(application, router)
+    route.name("status")
+    assert not router.frozen
+
+
 def test_install_routes_rejects_incomplete_fake_declaration() -> None:
     """Reject a catalog that exposes an endpoint-less declaration.
 

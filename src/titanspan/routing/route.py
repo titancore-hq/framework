@@ -15,12 +15,12 @@ from titanspan.routing.exceptions import (
     RouteRegistrationError,
     RouterFrozenError,
 )
+from titanspan.routing.metadata import join_name
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
-    RouteAction = Callable[..., object]
-    RouteMiddleware = Callable[..., object]
+    from titanspan.contracts.routing.types import RouteAction, RouteMiddleware
 
 
 class RouteDefinition:
@@ -128,7 +128,7 @@ class RouteDefinition:
         if not value:
             raise RouteRegistrationError(ROUTE_NAME_ERROR)
 
-        self._route_name = _join_names(self._name_prefix, value)
+        self._route_name = join_name(self._name_prefix, value)
         return self
 
     def middleware(
@@ -187,22 +187,6 @@ def _normalize_path(path: str) -> str:
         normalized = normalized.rstrip("/")
 
     return normalized
-
-
-def _join_names(prefix: str, name: str) -> str:
-    """Join a group prefix and route name with one period.
-
-    Args:
-        prefix: Name prefix inherited from a route group.
-        name: Route-local name.
-
-    Returns:
-        The combined route name.
-    """
-    if not prefix:
-        return name
-
-    return prefix.rstrip(".") + "." + name.strip(".")
 
 
 __all__ = ["RouteDefinition"]

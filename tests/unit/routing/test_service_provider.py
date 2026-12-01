@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from titanspan.routing import Router, RouteServiceProvider
+from titanspan.routing import Router, RoutingServiceProvider
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,7 +22,7 @@ def test_route_service_provider_reuses_one_router(tmp_path: Path) -> None:
 
     Repeated kernel setup should not duplicate route declarations.
     """
-    provider = RouteServiceProvider(tmp_path)
+    provider = RoutingServiceProvider(tmp_path)
 
     first = provider.load_api_routes()
     second = provider.load_api_routes()

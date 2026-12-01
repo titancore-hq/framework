@@ -6,7 +6,6 @@ This declaration defines a documented Titanspan boundary.
 import logging
 
 import pytest
-from fastapi import HTTPException
 
 from titanspan.foundation.exception_handler import ExceptionHandler
 from titanspan.logging import Logger
@@ -31,21 +30,16 @@ def test_exception_handler_reports_to_the_application_logger(
     assert "broken" in caplog.records[0].message
 
 
-def test_exception_handler_renders_http_and_internal_errors() -> None:
-    """Keep HTTP details while hiding unexpected internal details.
+def test_console_rendering_is_side_effect_free(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Format console errors independently from exception reporting.
 
     This declaration defines a documented Titanspan boundary.
     """
     handler = ExceptionHandler(Logger("render-handler"))
 
-    assert handler.render(HTTPException(404, "missing")) == (
-        404,
-        {"detail": "missing"},
-    )
-    assert handler.render(RuntimeError("secret")) == (
-        500,
-        {"detail": "Internal Server Error"},
-    )
     assert handler.render_for_console(ValueError("console")) == (
         "ValueError: console"
     )
+    assert not caplog.records

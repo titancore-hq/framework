@@ -84,7 +84,9 @@ The HTTP kernel pairs FastAPI's lifespan with the application container. For a
 direct application context, call `bootstrap_with(...)` before `async with
 application`. Access `application.services` only after startup. The delegated
 resolver finalizes resources declared by providers when the application shuts
-down.
+down. Facades use the active application during an HTTP request or an
+`async with application` block. A nested block restores its enclosing owner
+on exit.
 
 The HTTP kernel supplies the default environment and configuration sequence.
 Applications can replace it before the kernel is accessed:
@@ -144,10 +146,12 @@ container registration and resolution, `Config` and `Env` expose the bootstrap
 repositories, and `DB` opens an explicit async database unit of work. They do
 not create a second registry or hide transaction ownership.
 
-The shared exception handler reports unexpected HTTP errors through the
-configured logger and returns a safe internal-server-error response. HTTP
-exceptions keep their status and detail. A future console kernel can reuse the
-same handler's reporting and console-rendering methods.
+The HTTP kernel reports unexpected errors through the shared exception
+handler and sends a generic error response. FastAPI handles expected HTTP
+errors and validation errors. Exception reporting follows the manager's
+current default channel. The logger resolved from `application["logger"]`
+identifies the channel selected during bootstrap. Context added through the
+manager or a logger stays local to the current execution context.
 
 The current foundation does not include application discovery, a custom
 service registry, or component auto-registration. `App` tracks the current

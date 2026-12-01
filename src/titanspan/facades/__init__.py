@@ -1,6 +1,6 @@
 """Expose application facades.
 
-This declaration defines a documented Titanspan boundary.
+Provide short access paths to services in the active application.
 """
 
 from titanspan.facades.app import App

@@ -1,6 +1,6 @@
 """Expose logging contracts.
 
-This declaration defines a documented Titanspan boundary.
+Expose logger and manager names through the package API.
 """
 
 from titanspan.contracts.logging.logger import Logger

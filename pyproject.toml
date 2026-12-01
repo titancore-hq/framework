@@ -201,3 +201,9 @@ forbidden_modules = ["titanspan.foundation"]
 name = "Framework components have no dependency cycles"
 type = "acyclic_siblings"
 ancestors = ["titanspan"]
+# These imports are guarded by TYPE_CHECKING and add no runtime edges.
+ignore_imports = [
+    "titanspan.support.stringable -> titanspan.support.str",
+    "titanspan.contracts.database.session -> titanspan.database.model",
+    "titanspan.contracts.database.session -> titanspan.database.query",
+]

@@ -141,12 +141,12 @@ async def test_cache_facade_forwards_every_repository_operation() -> None:
         assert not await Cache.missing("answer")
         assert await Cache.remember("answer", 1, callback) == ANSWER
         assert await Cache.remember_forever("answer", callback) == ANSWER
-        assert await Cache.sear("answer", callback) == ANSWER
     finally:
         Cache.set_repository(None)
 
 
-def test_cache_facade_requires_an_active_repository() -> None:
+@pytest.mark.anyio
+async def test_cache_facade_requires_an_active_repository() -> None:
     """Fail clearly when Redis has not been composed into the application.
 
     This boundary is documented in the owning module.
@@ -154,4 +154,4 @@ def test_cache_facade_requires_an_active_repository() -> None:
     Cache.set_repository(None)
 
     with pytest.raises(RuntimeError, match="Cache service is not configured"):
-        Cache.repository()
+        await Cache.repository()

@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from titanspan import Application
+from titanspan.container import Provider, Scope, provide
 from titanspan.foundation.http import Kernel
 from titanspan.routing import Router
 
@@ -67,5 +68,66 @@ def test_router_service_is_shared_with_the_kernel(tmp_path: Path) -> None:
     application = Application(base_path=tmp_path)
     kernel = Kernel(application)
 
+    assert application.bound(Router)
     assert isinstance(application.make(Router), Router)
     assert kernel.asgi is kernel.asgi
+
+
+def test_controller_actions_resolve_request_scoped_providers(
+    tmp_path: Path,
+) -> None:
+    """Construct controllers through the same scope as injected endpoints.
+
+    Each HTTP request gets its own controller instance.
+    """
+
+    class Controller:
+        """Track invocations on a request-owned controller.
+
+        A shared controller would accumulate successive requests.
+        """
+
+        calls = 0
+
+        def run(self) -> int:
+            """Return the current instance's invocation count.
+
+            A fresh controller returns one.
+            """
+            self.calls += 1
+            return self.calls
+
+    class ControllerProvider(Provider):
+        """Provide a request-owned controller.
+
+        The native resolver controls instance creation.
+        """
+
+        @provide(scope=Scope.REQUEST)
+        def controller(self) -> Controller:
+            """Create the controller for the current request.
+
+            A subsequent request resolves a fresh instance.
+            """
+            controller = Controller()
+            controller.calls = 10
+            return controller
+
+    class PlainController(Controller):
+        """Provide an unregistered controller for constructor resolution.
+
+        It uses normal instance state without provider initialization.
+        """
+
+    application = Application(tmp_path)
+    application.register(ControllerProvider())
+    assert application.bound(Controller)
+    kernel = Kernel(application)
+    router = cast("Router", application.make(Router))
+    router.get("/count", (Controller, "run"))
+    router.get("/plain", (PlainController, "run"))
+    with TestClient(kernel.asgi) as client:
+        expected = 11
+        assert cast("Client", client).get("/count").json() == expected
+        assert cast("Client", client).get("/plain").json() == 1
+        assert cast("Client", client).get("/count").json() == expected

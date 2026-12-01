@@ -105,7 +105,6 @@ def test_manager_exposes_driver_defaults_context_and_cleanup(
         },
     )
     assert manager.configuration["default"] == "console"
-    assert manager.driver() is manager.channel("console")
     assert manager.get_default_channel() == "console"
     assert manager.set_default_channel("single") is manager
     assert manager.get_default_channel() == "single"
@@ -121,10 +120,34 @@ def test_manager_exposes_driver_defaults_context_and_cleanup(
     manager.flush()
     manager.close()
     manager.close()
-    asyncio.run(manager.aclose())
 
     with pytest.raises(RuntimeError, match="manager is closed"):
         manager.channel()
+
+
+@pytest.mark.anyio
+async def test_manager_context_isolated_between_tasks(tmp_path: Path) -> None:
+    """Keep request values local even when tasks share a cached logger.
+
+    A child inherits existing values and can replace them independently.
+    """
+    manager = LogManager(tmp_path)
+    with_context = manager.with_context({"request": "parent"})
+    logger = with_context.channel()
+
+    async def child() -> dict[str, object]:
+        """Change context inside a child task.
+
+        The cached logger observes values from the current task.
+        """
+        manager.with_context({"request": "child"})
+        return logger.get_context()
+
+    try:
+        assert await asyncio.create_task(child()) == {"request": "child"}
+        assert logger.get_context() == {"request": "parent"}
+    finally:
+        manager.close()
 
 
 def test_manager_rejects_invalid_configuration(tmp_path: Path) -> None:

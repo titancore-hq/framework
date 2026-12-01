@@ -64,17 +64,14 @@ def resolve_action(
 
         The wrapper preserves the selected method's FastAPI signature.
         """
-        instance = resolver(controller)
+        instance = await _await_result(resolver(controller))
         bound = cast("Callable[..., object]", getattr(instance, method_name))
         if inspect.iscoroutinefunction(bound):
             result: object = bound(*args, **kwargs)
         else:
             result = await run_in_threadpool(bound, *args, **kwargs)
 
-        if inspect.isawaitable(result):
-            return await cast("Awaitable[object]", result)
-
-        return result
+        return await _await_result(result)
 
     signature = inspect.signature(target)
     parameters = tuple(signature.parameters.values())
@@ -85,6 +82,16 @@ def resolve_action(
         parameters=parameters,
     )
     return invoke
+
+
+async def _await_result(result: object) -> object:
+    """Normalize synchronous and asynchronous controller operations.
+
+    Both construction and invocation may return an awaitable.
+    """
+    if inspect.isawaitable(result):
+        return await cast("Awaitable[object]", result)
+    return result
 
 
 __all__ = ["resolve_action"]

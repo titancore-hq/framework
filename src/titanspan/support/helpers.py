@@ -1,6 +1,6 @@
 """Provide small shared helpers for fluent support objects.
 
-This declaration defines a documented Titanspan boundary.
+Fluent callbacks preserve the input value for subsequent operations.
 """
 
 from __future__ import annotations
@@ -16,20 +16,24 @@ from titanspan.support.exceptions import AsyncCallbackUsageError
 class HigherOrderTapProxy[T]:
     """Invoke one target method while preserving the target value.
 
-    This declaration defines a documented Titanspan boundary.
+    Fluent callbacks preserve the input value for subsequent operations.
     """
 
     def __init__(self, target: T) -> None:
         """Store the target value for subsequent method calls.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            target: Object whose methods the proxy forwards.
         """
         self._target = target
 
     def call(self, method_name: str, *args: object, **kwargs: object) -> T:
         """Call a named target method and return the original target.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            method_name: Name of the public method to invoke.
+            *args: Positional arguments passed to the method.
+            **kwargs: Keyword arguments passed to the method.
         """
         method = getattr(self._target, method_name, None)
         if not callable(method):
@@ -41,7 +45,8 @@ class HigherOrderTapProxy[T]:
     def __getattr__(self, method_name: str) -> Callable[..., T]:
         """Create a forwarding callable for a public target method.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            method_name: Name of the public method to invoke.
         """
         if method_name.startswith("_"):
             raise AttributeError(method_name)
@@ -49,7 +54,7 @@ class HigherOrderTapProxy[T]:
         def forward(*args: object, **kwargs: object) -> T:
             """Invoke the selected target method.
 
-            This declaration defines a documented Titanspan boundary.
+            Forward arguments and return the original proxied object.
             """
             return self.call(method_name, *args, **kwargs)
 
@@ -59,7 +64,9 @@ class HigherOrderTapProxy[T]:
 def _reject_awaitable(result: object, source: str) -> None:
     """Reject an awaitable returned through synchronous support code.
 
-    This declaration defines a documented Titanspan boundary.
+    Args:
+        result: Result returned by the callback.
+        source: Name of the callback or method that returned the result.
     """
     if inspect.isawaitable(result):
         if inspect.iscoroutine(result):
@@ -70,7 +77,7 @@ def _reject_awaitable(result: object, source: str) -> None:
 def blank(candidate: object) -> bool:
     """Return whether a value is null, whitespace, or empty.
 
-    This declaration defines a documented Titanspan boundary.
+    Whitespace-only text and empty collections count as blank.
     """
     if candidate is None:
         return True
@@ -87,7 +94,9 @@ def tap[T](
 ) -> T | HigherOrderTapProxy[T]:
     """Run a synchronous callback or return a method proxy.
 
-    This declaration defines a documented Titanspan boundary.
+    Args:
+        candidate: Input value to pass to the callback.
+        callback: Callable invoked by the operation.
     """
     if callback is None:
         return HigherOrderTapProxy(candidate)
@@ -98,7 +107,9 @@ def tap[T](
 async def tap_async[T](candidate: T, callback: Callable[[T], object]) -> T:
     """Run a callback and await its result when necessary.
 
-    This declaration defines a documented Titanspan boundary.
+    Args:
+        candidate: Input value to pass to the callback.
+        callback: Callable invoked by the operation.
     """
     result = callback(candidate)
     if inspect.isawaitable(result):

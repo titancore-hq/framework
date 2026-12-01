@@ -120,3 +120,4 @@ def test_container_boundary_exposes_only_framework_names() -> None:
     assert not hasattr(container, "FastapiProvider")
     assert not hasattr(container, "setup_fastapi")
     assert not hasattr(container, "FromContainer")
+    assert not hasattr(Provider(), "provide")

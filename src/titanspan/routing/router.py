@@ -20,12 +20,13 @@ from titanspan.routing.exceptions import (
     RouterFrozenError,
 )
 from titanspan.routing.group import RouteGroupBuilder
+from titanspan.routing.metadata import join_name, join_path
 from titanspan.routing.route import RouteDefinition
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
-    from titanspan.routing.route import RouteAction, RouteMiddleware
+    from titanspan.contracts.routing.types import RouteAction, RouteMiddleware
 
     _Group = tuple[str, str, tuple[RouteMiddleware, ...]]
 
@@ -123,7 +124,7 @@ class Router(RouterContract):
 
         prefix, name_prefix, middleware = self._group_values()
         definition = RouteDefinition(
-            _join_path(prefix, path),
+            join_path(prefix, path),
             tuple(methods),
             action,
             name_prefix=name_prefix,
@@ -364,7 +365,16 @@ class Router(RouterContract):
         An incomplete decorator declaration is rejected before compilation.
         """
         self._ensure_mutable()
+        self.validate()
+        for route in self._routes:
+            route.freeze()
+        self._frozen = True
 
+    def validate(self) -> None:
+        """Reject incomplete or ambiguously named route declarations.
+
+        Validation can run before the HTTP host installs routes.
+        """
         if any(route.action is None for route in self._routes):
             raise RouteRegistrationError(INCOMPLETE_ROUTE_ERROR)
 
@@ -375,10 +385,6 @@ class Router(RouterContract):
         ]
         if len(names) != len(set(names)):
             raise DuplicateRouteError(DUPLICATE_ROUTE_NAME_ERROR)
-
-        for route in self._routes:
-            route.freeze()
-        self._frozen = True
 
     def _group_values(
         self,
@@ -392,8 +398,8 @@ class Router(RouterContract):
         middleware: list[RouteMiddleware] = []
 
         for child_prefix, child_name, child_middleware in self._groups.get():
-            prefix = _join_path(prefix, child_prefix)
-            name_prefix = _join_name(name_prefix, child_name)
+            prefix = join_path(prefix, child_prefix)
+            name_prefix = join_name(name_prefix, child_name)
             middleware.extend(child_middleware)
 
         return prefix, name_prefix, tuple(middleware)
@@ -417,44 +423,6 @@ class Router(RouterContract):
 
             if set(existing.methods).intersection(candidate.methods):
                 raise DuplicateRouteError(DUPLICATE_ROUTE_ERROR)
-
-
-def _join_path(prefix: str, path: str) -> str:
-    """Join route path components without duplicate separators.
-
-    Args:
-        prefix: Group path prefix.
-        path: Route-local path.
-
-    Returns:
-        The combined route path.
-    """
-    if not prefix:
-        return path
-
-    if path == "/":
-        return prefix or "/"
-
-    return f"{prefix.rstrip('/')}/{path.lstrip('/')}"
-
-
-def _join_name(prefix: str, name: str) -> str:
-    """Join route-name components while preserving framework-style dots.
-
-    Args:
-        prefix: Existing route-name prefix.
-        name: Nested group name prefix.
-
-    Returns:
-        The combined route-name prefix.
-    """
-    if not name:
-        return prefix
-
-    if not prefix:
-        return name
-
-    return prefix.rstrip(".") + "." + name.strip(".")
 
 
 __all__ = ["Router"]

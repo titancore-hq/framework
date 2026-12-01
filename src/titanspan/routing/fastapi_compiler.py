@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.responses import Response
 
-    from titanspan.routing.route import RouteMiddleware
+    from titanspan.contracts.routing.types import RouteMiddleware
     from titanspan.routing.router import Router
 
 
@@ -70,8 +70,9 @@ def install_routes(
             if not isinstance(route, APIRoute):
                 raise RouteCompilationError(INVALID_COMPILED_ROUTE_ERROR)
 
-    router.freeze()
+    router.validate()
     application.include_router(compiled)
+    router.freeze()
 
 
 def _route_type(middleware: tuple[RouteMiddleware, ...]) -> type[APIRoute]:

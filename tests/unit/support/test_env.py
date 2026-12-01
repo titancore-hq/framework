@@ -102,7 +102,7 @@ def test_environment_mapping_access_reports_missing_paths() -> None:
         ("plain", "plain"),
     ],
 )
-def test_normalise_converts_reserved_environment_values(
+def test_normalize_converts_reserved_environment_values(
     value: str,
     expected: object,
 ) -> None:
@@ -110,7 +110,7 @@ def test_normalise_converts_reserved_environment_values(
 
     This declaration defines a documented Titanspan boundary.
     """
-    assert Env.normalise(value) == expected
+    assert Env.normalize(value) == expected
 
 
 @pytest.mark.parametrize(

@@ -6,25 +6,32 @@ The application remains focused on composition and lifecycle state.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from operator import attrgetter
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, cast
 
+from dishka.exceptions import NoFactoryError as _NoFactoryError
 from dishka.integrations.fastapi import (
     FastapiProvider as _FastapiProvider,
 )
 from dishka.integrations.fastapi import setup_dishka as _setup_dishka
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
+from titanspan.facades import App
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.exception_handler import ExceptionHandler
-from titanspan.routing import RouteServiceProvider, install_routes
+from titanspan.routing import RoutingServiceProvider, install_routes
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
 
     from dishka import AsyncContainer as _AsyncContainer
+    from starlette.middleware.base import RequestResponseEndpoint
+    from starlette.requests import Request
+    from starlette.responses import Response
 
-    from titanspan.contracts.foundation.http import ApplicationHost
+    from titanspan.foundation.application import Application
 
 
 class Kernel:
@@ -33,16 +40,20 @@ class Kernel:
     The kernel keeps HTTP-specific implementation details out of Application.
     """
 
-    def __init__(self, application: ApplicationHost) -> None:
+    def __init__(self, application: Application) -> None:
         """Create the HTTP host and register its framework provider.
 
         Args:
             application: Application whose lifecycle owns this host.
         """
         self._application = application
+        self._request_scope: ContextVar[_AsyncContainer] = ContextVar(
+            "titanspan_http_request_scope",
+        )
         self._asgi = FastAPI(lifespan=self._lifespan)
+        self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
         self._configured = False
-        self._route_provider = RouteServiceProvider(application.base_path)
+        self._route_provider = RoutingServiceProvider(application.base_path)
         # The kernel registers its framework provider before startup.
         application.register(self._route_provider)
         application.register(_FastapiProvider())
@@ -71,32 +82,72 @@ class Kernel:
         install_routes(
             self._asgi,
             router,
-            resolver=self._application.call,
-        )
-
-        exception_handler = cast(
-            "ExceptionHandler",
-            self._application.make(ExceptionHandler),
+            resolver=self._resolve_controller,
         )
 
         self._asgi.add_exception_handler(
             Exception,
-            exception_handler.handle,
+            self._handle_exception,
         )
 
         _setup_dishka(self._native_container(), self._asgi)
         self._configured = True
+
+    async def _dispatch(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
+        """Run the request with facade resolution bound to this kernel.
+
+        Concurrent hosts keep independent application owners.
+        """
+        scope = cast("_AsyncContainer", request.state.dishka_container)
+        token = self._request_scope.set(scope)
+        try:
+            with App.using(self._application):
+                return await call_next(request)
+        finally:
+            self._request_scope.reset(token)
+
+    async def _resolve_controller(self, controller: object) -> object:
+        """Resolve a route controller from the active request graph.
+
+        Unregistered controller classes retain constructor injection.
+        """
+        try:
+            return await self._request_scope.get().get(controller)
+        except _NoFactoryError as error:
+            if error.path:
+                raise
+        return self._application.call(cast("Callable[..., object]", controller))
+
+    async def _handle_exception(
+        self,
+        _request: object,
+        exception: Exception,
+    ) -> JSONResponse:
+        """Report unexpected failures and return a safe HTTP response.
+
+        FastAPI retains its handling of expected HTTP and validation errors.
+        """
+        handler = cast(
+            "ExceptionHandler",
+            self._application.make(ExceptionHandler),
+        )
+        handler.report(exception)
+        return JSONResponse(
+            {"detail": "Internal Server Error"},
+            status_code=500,
+        )
 
     def _native_container(self) -> _AsyncContainer:
         """Get the current dependency graph for HTTP request scopes.
 
         Pre-startup registration can replace the graph after configuration.
         """
-        resolver = cast(
-            "Callable[[], _AsyncContainer]",
-            attrgetter("_native_container")(self._application),
-        )
-        return resolver()
+        app = self._application
+        return app._native_container()  # type: ignore  # noqa: SLF001
 
     @asynccontextmanager
     async def _lifespan(
@@ -111,13 +162,9 @@ class Kernel:
         Yields:
             Control to the ASGI host while services are available.
         """
-        await self._application.startup()
-        self._asgi.state.dishka_container = self._native_container()
-
-        try:
+        async with self._application:
+            self._asgi.state.dishka_container = self._native_container()
             yield
-        finally:
-            await self._application.shutdown()
 
 
 __all__ = ["Kernel"]

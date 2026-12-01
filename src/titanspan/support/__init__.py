@@ -1,6 +1,6 @@
 """Expose Titanspan's shared support utilities.
 
-This declaration defines a documented Titanspan boundary.
+Expose helpers and contracts through explicit package exports.
 """
 
 from titanspan.support.arr import Arr

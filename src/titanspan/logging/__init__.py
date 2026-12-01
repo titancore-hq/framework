@@ -1,6 +1,6 @@
 """Expose the minimal framework-shaped logging component.
 
-This declaration defines a documented Titanspan boundary.
+Expose logger and manager names through the package API.
 """
 
 from titanspan.logging.logger import Logger

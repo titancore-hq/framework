@@ -26,3 +26,13 @@ The provider owns the repository lifecycle. Memory and workflow checkpoint
 adapters can depend on the `CacheRepository` contract without importing Redis
 client types. PostgreSQL remains the only supported database boundary; cache
 storage is not a database fallback.
+
+Concurrent misses in `remember` may each run the callback. The last completed
+write determines the stored value. `pull` reads and removes a value in one
+Redis operation.
+
+Titanspan escapes colons and percent signs in Redis namespaces. When
+upgrading from an earlier development version, existing entries under
+prefixes containing those characters become cold misses. The previous keys
+keep their existing expirations.
+Entries stored without an expiration remain under their old keys.

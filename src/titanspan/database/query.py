@@ -299,7 +299,8 @@ class Query[ModelT: Model]:
         Returns:
             The first matching instance, or ``None`` when no row matches.
         """
-        statement = self._statement().limit(1)
+        limit = 1 if self._limit is None else min(1, self._limit)
+        statement = self._statement().limit(limit)
         result = await self._session.scalars(statement)
         return result.first()
 
@@ -309,9 +310,9 @@ class Query[ModelT: Model]:
         Returns:
             The number of matching rows, independent of result pagination.
         """
-        statement = select(func.count()).select_from(self._model)
-        if self._conditions:
-            statement = statement.where(and_(*self._conditions))
+        statement = (select(func.count()).select_from(self._model)).where(
+            *self._conditions
+        )
         result = await self._session.scalar(statement)
         return 0 if result is None else int(result)
 
@@ -321,9 +322,9 @@ class Query[ModelT: Model]:
         Returns:
             ``True`` when a matching row exists.
         """
-        statement = select(literal(True)).select_from(self._model).limit(1)
-        if self._conditions:
-            statement = statement.where(and_(*self._conditions))
+        statement = (
+            select(literal(True)).select_from(self._model).limit(1)
+        ).where(*self._conditions)
         return await self._session.scalar(statement) is not None
 
     async def update(self, **values: object) -> int:
@@ -345,9 +346,9 @@ class Query[ModelT: Model]:
             self._column(name)
         self._ensure_unpaginated_write()
         await self._session.flush()
-        statement = update(self._model).values(**values)
-        if self._conditions:
-            statement = statement.where(and_(*self._conditions))
+        statement = (update(self._model).values(**values)).where(
+            *self._conditions
+        )
         result = await self._session.execute(statement)
         # SQLAlchemy types the abstract Result without the DML rowcount API.
         cursor_result = cast("CursorResult[Any]", result)
@@ -361,9 +362,7 @@ class Query[ModelT: Model]:
         """
         self._ensure_unpaginated_write()
         await self._session.flush()
-        statement = delete(self._model)
-        if self._conditions:
-            statement = statement.where(and_(*self._conditions))
+        statement = (delete(self._model)).where(*self._conditions)
         result = await self._session.execute(statement)
         # PostgreSQL DML returns a CursorResult with an affected-row count.
         cursor_result = cast("CursorResult[Any]", result)
@@ -514,9 +513,7 @@ class Query[ModelT: Model]:
         Returns:
             SQLAlchemy's typed SELECT statement for this query.
         """
-        statement = select(self._model)
-        if self._conditions:
-            statement = statement.where(and_(*self._conditions))
+        statement = (select(self._model)).where(*self._conditions)
         if self._loaders:
             statement = statement.options(*self._loaders)
         if self._orderings:

@@ -5,6 +5,16 @@ public release.
 
 ## Unreleased
 
+- Resolve facades and controller providers from the active application scope.
+- Use `RoutingServiceProvider`, `Env.normalize()`, `DB.session()`,
+  `session.query()`, `Log.channel()`, `Cache.remember_forever()`, and
+  `Stringable.is_match()` as the canonical APIs.
+- Await `Cache.repository()` and `DB.database()` to resolve their
+  application-owned resources. Configure Alembic through the concrete
+  database adapter.
+- Isolate Redis namespaces that contain delimiters and keep existing tagged
+  integer values usable as counters.
+
 - Reset the active framework to a minimal application, configuration,
   dependency injection, and FastAPI composition foundation.
 - Archive the previous implementation on

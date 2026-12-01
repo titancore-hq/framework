@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.types import ASGIApp
 
-    from titanspan.routing.route import RouteMiddleware
+    from titanspan.contracts.routing.types import RouteMiddleware
 
 
 def wrap_middleware(

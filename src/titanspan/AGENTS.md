@@ -21,12 +21,23 @@ Keep the HTTP kernel in `foundation/http/kernel.py`; `Application` remains
 HTTP-agnostic and the skeleton owns kernel instantiation.
 
 Keep facade classes in `titanspan.facades` and make them thin proxies over
-application-owned services. The retained facades are `App`, `Config`, `Env`,
-`Log`, `Route`, and `DB`; do not create speculative facade modules.
+application-owned services. The retained facades are `App`, `Cache`, `Config`,
+`Env`, `Log`, `Route`, and `DB`. Use the active application scope for
+facade access during HTTP requests.
 
 Name application service-provider modules `service_provider.py` and concrete
 classes `<Module>ServiceProvider`. Keep `container/provider.py` reserved for
 the generic public provider adapter.
+
+Use module-qualified names for repository contracts, such as
+`ConfigRepository` and `CacheRepository`, and name their implementations
+`Repository` within each module. Routing filenames describe the domain
+object. Role suffixes distinguish `RouteDefinition` and `RouteGroupBuilder`
+from the `Route` facade. Use American spelling in public names.
+
+Use `shutdown()` for application and container lifecycle cleanup. Resource
+owners use `close()`, with the method signature indicating whether callers
+await it. The database integration uses `dispose()` for its engine.
 
 Keep the database split cohesive: `database.py` owns the SQLAlchemy engine and
 Alembic configuration, `session.py` owns model writes and query entry points,

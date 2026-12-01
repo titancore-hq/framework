@@ -6,7 +6,7 @@ HTTP host construction belongs to the application skeleton's HTTP kernel.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Self
 
 from titanspan.config import Repository as ConfigRepository
 from titanspan.container import Container
@@ -17,6 +17,8 @@ from titanspan.support import Env
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
+    from contextlib import AbstractContextManager
+    from types import TracebackType
 
     from titanspan.contracts.foundation.bootstrapper import Bootstrapper
 
@@ -42,7 +44,9 @@ class Application(Container, ApplicationContract):
         self._base_path = root.expanduser().resolve()
         self._environment_file = ".env"
         self._bootstrapped = False
+        self._bootstrapping = False
         self._booted = False
+        self._facade_context: AbstractContextManager[None] | None = None
         self._booting_callbacks: list[Callable[[Self], object]] = []
         self._booted_callbacks: list[Callable[[Self], object]] = []
         self._terminating_callbacks: list[Callable[[Self], object]] = []
@@ -114,7 +118,7 @@ class Application(Container, ApplicationContract):
         Raises:
             ApplicationLifecycleError: If bootstrap or shutdown has begun.
         """
-        if self._bootstrapped or self._closed:
+        if self._bootstrapping or self._bootstrapped or self._closed:
             message = (
                 "The environment file cannot be changed after "
                 "bootstrap or shutdown."
@@ -134,7 +138,10 @@ class Application(Container, ApplicationContract):
 
     def bootstrap_with(
         self,
-        bootstrappers: Iterable[object],
+        bootstrappers: Iterable[
+            Bootstrapper[ApplicationContract]
+            | type[Bootstrapper[ApplicationContract]]
+        ],
     ) -> None:
         """Run an externally supplied bootstrapper sequence once.
 
@@ -142,7 +149,7 @@ class Application(Container, ApplicationContract):
             bootstrappers: Bootstrapper classes or ready instances.
 
         Raises:
-            ApplicationLifecycleError: If the application is already closed.
+            ApplicationLifecycleError: If closed or already bootstrapping.
         """
         if self._closed:
             message = "A closed application cannot be bootstrapped."
@@ -151,18 +158,22 @@ class Application(Container, ApplicationContract):
         if self.has_been_bootstrapped():
             return
 
-        for bootstrapper in bootstrappers:
-            instance = (
-                bootstrapper()
-                if isinstance(bootstrapper, type)
-                else bootstrapper
-            )
-            bootstrapper_instance = cast(
-                "Bootstrapper[Application]",
-                instance,
-            )
-            bootstrapper_instance.bootstrap(self)
-        self._bootstrapped = True
+        if self._bootstrapping:
+            message = "Application bootstrap is already running."
+            raise ApplicationLifecycleError(message)
+
+        self._bootstrapping = True
+        try:
+            for bootstrapper in bootstrappers:
+                instance = (
+                    bootstrapper()
+                    if isinstance(bootstrapper, type)
+                    else bootstrapper
+                )
+                instance.bootstrap(self)
+            self._bootstrapped = True
+        finally:
+            self._bootstrapping = False
 
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.
@@ -231,6 +242,38 @@ class Application(Container, ApplicationContract):
         except BaseException as error:
             await self._close(error)
             raise
+
+    async def __aenter__(self) -> Self:
+        """Start the application and select it for facade resolution.
+
+        The selection also applies to startup callbacks.
+        """
+        scope = App.using(self)
+        scope.__enter__()
+        try:
+            await self.startup()
+        except BaseException:
+            scope.__exit__(None, None, None)
+            raise
+        self._facade_context = scope
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Shut down and restore the enclosing facade owner.
+
+        Cleanup handles application errors while the scope remains selected.
+        """
+        try:
+            await super().__aexit__(exc_type, exc, traceback)
+        finally:
+            if self._facade_context is not None:
+                self._facade_context.__exit__(None, None, None)
+                self._facade_context = None
 
     async def _close(self, exception: BaseException | None) -> None:
         """Finalize application resources from every lifecycle exit.

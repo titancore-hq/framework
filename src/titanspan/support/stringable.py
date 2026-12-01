@@ -8,7 +8,7 @@ Python's standard item access methods.
 from __future__ import annotations
 
 import importlib
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from titanspan.support.conditionable import Conditionable
 from titanspan.support.helpers import blank
@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     import re
     from collections.abc import Callable, Iterable, Mapping
 
+    from titanspan.support.str import Str
+
 
 _INDEX_TYPE_ERROR = "string offsets must be integers"
 _INDEX_RANGE_ERROR = "string offset out of range"
@@ -27,14 +29,14 @@ _INDEX_CHARACTER_ERROR = "replacement must contain one code point"
 _LINE_COUNT_ERROR = "count must be non-negative"
 
 
-def _str() -> type[Any]:
+def _str() -> type[Str]:
     """Resolve the string utility without a static import cycle.
 
     Returns:
         The lazily imported Str utility type.
     """
     module = importlib.import_module("titanspan.support.str")
-    return cast("type[Any]", module.Str)
+    return cast("type[Str]", module.Str)
 
 
 class Stringable(Macroable, Conditionable, Tappable):
@@ -622,17 +624,6 @@ class Stringable(Macroable, Conditionable, Tappable):
             Whether an expression matches.
         """
         return _str().is_match(pattern, self._value)
-
-    def test(self, pattern: str | Iterable[str]) -> bool:
-        """Check whether a regular expression matches the value.
-
-        Args:
-            pattern: One regular expression or an iterable of expressions.
-
-        Returns:
-            Whether an expression matches.
-        """
-        return self.is_match(pattern)
 
     def numbers(self) -> Self:
         """Remove non-decimal characters from the wrapped string.
@@ -1504,7 +1495,7 @@ class Stringable(Macroable, Conditionable, Tappable):
         Returns:
             The selected callback result or this stringable value.
         """
-        return self._when_predicate(self.test(pattern), callback, default)
+        return self._when_predicate(self.is_match(pattern), callback, default)
 
 
 __all__ = ["Stringable"]

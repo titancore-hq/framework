@@ -321,7 +321,7 @@ def test_database_session_exposes_model_and_where_entry_points() -> None:
     raw_session, _ = _session_mock()
     session = DatabaseSession(raw_session)
 
-    assert isinstance(session.model(Article), Query)
+    assert isinstance(session.query(Article), Query)
     assert isinstance(session.where(Article, "title", "Draft"), Query)
 
 

@@ -17,12 +17,9 @@ from titanspan.routing.exceptions import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
+    from titanspan.contracts.routing.types import RouteAction, RouteMiddleware
     from titanspan.routing.group import RouteGroupBuilder
-    from titanspan.routing.route import (
-        RouteAction,
-        RouteDefinition,
-        RouteMiddleware,
-    )
+    from titanspan.routing.route import RouteDefinition
     from titanspan.routing.router import Router
 
 

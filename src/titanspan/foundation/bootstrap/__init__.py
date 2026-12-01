@@ -1,6 +1,6 @@
 """Expose application bootstrap services.
 
-This declaration defines a documented Titanspan boundary.
+Keep the default sequence available for application composition.
 """
 
 from titanspan.foundation.bootstrap.defaults import (

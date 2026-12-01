@@ -39,7 +39,6 @@ def test_log_facade_delegates_channels_context_and_levels(
     try:
         assert Log.manager() is manager
         assert Log.channel() is Log.channel("single")
-        assert Log.driver("single") is manager.channel("single")
         assert Log.stack(("single",), "facade-stack").name == ("facade-stack")
         assert Log.build({"driver": "console"}).name.startswith("on-demand-")
         Log.extend("custom", lambda _config: logging.StreamHandler())

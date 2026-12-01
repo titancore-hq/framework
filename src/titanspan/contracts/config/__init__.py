@@ -1,8 +1,8 @@
 """Expose configuration contracts.
 
-This boundary is documented in the owning module.
+Expose the configuration contract through its module namespace.
 """
 
-from titanspan.contracts.config.repository import Repository
+from titanspan.contracts.config.repository import ConfigRepository
 
-__all__ = ["Repository"]
+__all__ = ["ConfigRepository"]

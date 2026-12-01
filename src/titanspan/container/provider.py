@@ -3,29 +3,60 @@
 Provider declarations use framework-owned names and lifetimes.
 """
 
+from __future__ import annotations
+
+from inspect import getmembers, ismethod
 from typing import TYPE_CHECKING, cast
 
 from dishka import Provider as _ResolverProvider
 from dishka import Scope as _ResolverScope
 
-# The native overload currently exposes partially unknown types.
-from dishka import (
-    provide as _resolver_provide,  # pyright: ignore[reportUnknownVariableType]
-)
-
 from titanspan.container.scope import Scope
-from titanspan.contracts.container.provider_decorator import ProviderDecorator
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from titanspan.contracts.container.provider_decorator import (
+        ProviderDecorator,
+    )
 
-class Provider(_ResolverProvider):
+
+class Provider:
     """Define an application service provider at the public boundary.
 
-    The delegated resolver remains an implementation detail of this base
-    class; applications use the generic provider name and decorator.
+    Registration adapts decorated methods to the delegated resolver.
     """
+
+    def __init__(self) -> None:
+        """Initialize framework-owned service aliases.
+
+        Provider methods are adapted after subclass construction.
+        """
+        self._service_aliases: list[tuple[type, object]] = []
+
+    def alias_service(self, service: type, key: object) -> None:
+        """Expose a provided service through another container key.
+
+        The alias resolves to the same resource and lifetime.
+        """
+        self._service_aliases.append((service, key))
+
+    def _build_native(self) -> _ResolverProvider:
+        """Adapt this declaration to a native resolver provider.
+
+        The resolver owns factory inference, scopes, and resource cleanup.
+        """
+        native = _ResolverProvider()
+        for _, method in getmembers(self, ismethod):
+            scope = getattr(method, "__titanspan_scope__", None)
+            if isinstance(scope, Scope):
+                native.provide(
+                    cast("Callable[..., object]", method),
+                    scope=_RESOLVER_SCOPES[scope],
+                )
+        for service, key in self._service_aliases:
+            native.alias(service, provides=key)
+        return native
 
 
 _RESOLVER_SCOPES = {
@@ -43,11 +74,27 @@ def provide(*, scope: Scope) -> ProviderDecorator:
     Returns:
         A typed provider declaration decorator.
     """
-    provider_factory = cast(
-        "Callable[..., ProviderDecorator]",
-        _resolver_provide,
-    )
-    return provider_factory(scope=_RESOLVER_SCOPES[scope])
+
+    def declare[**P, T](source: Callable[P, T]) -> Callable[P, T]:
+        """Attach a lifetime to the original provider method.
+
+        Preserving the method retains its type annotations for the resolver.
+        """
+        source.__dict__["__titanspan_scope__"] = scope
+        return source
+
+    return declare
+
+
+def adapt_provider(provider: object) -> _ResolverProvider:
+    """Adapt a framework declaration or an internal native integration.
+
+    Native providers enter through framework integration modules only.
+    """
+    if isinstance(provider, Provider):
+        # This join point is the only caller of the private native factory.
+        return provider._build_native()  # type: ignore  # noqa: SLF001
+    return cast("_ResolverProvider", provider)
 
 
 __all__ = ["Provider", "Scope", "provide"]

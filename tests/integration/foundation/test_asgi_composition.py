@@ -16,13 +16,37 @@ if TYPE_CHECKING:
 from tests.integration.foundation.example_provider import ExampleProvider
 from tests.integration.foundation.greeting import Greeting
 
-from titanspan import Application
+from titanspan import Application, Config
 from titanspan.config import Repository as ConfigRepository
 from titanspan.foundation import ApplicationLifecycleError
 from titanspan.foundation.http import FromContainer, Kernel, inject
 
 pytestmark = [pytest.mark.architecture, pytest.mark.integration]
 HTTP_OK = 200
+HTTP_INTERNAL_ERROR = 500
+
+
+def test_http_kernel_hides_unexpected_error_details(tmp_path: Path) -> None:
+    """Return a generic body when an application endpoint raises.
+
+    Internal exception messages belong in application logs.
+    """
+    kernel = Kernel(Application(tmp_path))
+
+    @kernel.asgi.get("/broken")
+    def broken() -> None:
+        """Raise an exception containing a private diagnostic.
+
+        The response must stay independent from that diagnostic.
+        """
+        message = "private diagnostic"
+        raise RuntimeError(message)
+
+    with TestClient(kernel.asgi, raise_server_exceptions=False) as client:
+        response = cast("Client", client).get("/broken")
+
+    assert response.status_code == HTTP_INTERNAL_ERROR
+    assert response.json() == {"detail": "Internal Server Error"}
 
 
 def create_application(tmp_path: Path) -> tuple[Application, Kernel]:
@@ -82,3 +106,40 @@ def test_asgi_requests_resolve_config_and_providers(tmp_path: Path) -> None:
     }
     with pytest.raises(ApplicationLifecycleError):
         _ = application.services
+
+
+def test_http_facades_follow_the_request_application(tmp_path: Path) -> None:
+    """Resolve facade values independently in two HTTP kernels.
+
+    The most recently configured application cannot replace request state.
+    """
+    first, second = (
+        build_facade_host(tmp_path / name, name) for name in ("first", "second")
+    )
+    with (
+        TestClient(first.asgi) as first_client,
+        TestClient(second.asgi) as second_client,
+    ):
+        assert cast("Client", first_client).get("/name").json() == "first"
+        assert cast("Client", second_client).get("/name").json() == "second"
+
+
+def build_facade_host(root: Path, name: str) -> Kernel:
+    """Create a host with a distinct configuration value.
+
+    The route reads its value through the public facade.
+    """
+    config = root / "config"
+    config.mkdir(parents=True)
+    (config / "app.yaml").write_text(f"name: {name}\n", encoding="utf-8")
+    kernel = Kernel(Application(root))
+
+    @kernel.asgi.get("/name")
+    async def read_name() -> str:
+        """Read the request application's configuration name.
+
+        The facade selects the application serving this request.
+        """
+        return Config.string("app.name")
+
+    return kernel

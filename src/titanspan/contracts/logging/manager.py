@@ -1,6 +1,6 @@
 """Define the public logging manager contract.
 
-This declaration defines a documented Titanspan boundary.
+The manager controls channel selection and resource lifetime.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class LogManager(Protocol):
     """Describe channel selection and shared logging operations.
 
-    This declaration defines a documented Titanspan boundary.
+    The manager controls channel selection and resource lifetime.
     """
 
     def log(
@@ -28,21 +28,18 @@ class LogManager(Protocol):
     ) -> None:
         """Write a message through the default channel.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            level: Severity name or numeric logging level.
+            message: Message to write to the configured log destination.
+            context: Fields included with the message or subsequent records.
         """
         ...
 
     def channel(self, name: str | None = None) -> Logger:
         """Return a configured logger channel.
 
-        This declaration defines a documented Titanspan boundary.
-        """
-        ...
-
-    def driver(self, name: str | None = None) -> Logger:
-        """Return a configured logger driver.
-
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            name: Name used to select or register the requested item.
         """
         ...
 
@@ -53,14 +50,17 @@ class LogManager(Protocol):
     ) -> Logger:
         """Build a logger that writes to several channels.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            channels: Channel names included in the stack.
+            name: Name used to select or register the requested item.
         """
         ...
 
     def build(self, configuration: Mapping[str, object]) -> Logger:
         """Build an on-demand logger from channel configuration.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            configuration: Settings for the channel or manager being configured.
         """
         ...
 
@@ -71,49 +71,51 @@ class LogManager(Protocol):
     ) -> Self:
         """Register a custom driver factory.
 
-        This declaration defines a documented Titanspan boundary.
+        Register the custom channel factory with the active manager.
         """
         ...
 
     def with_context(self, context: Mapping[str, object]) -> Self:
         """Add context shared by all channels.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            context: Fields included with the message or subsequent records.
         """
         ...
 
     def without_context(self, *keys: str) -> Self:
         """Remove selected shared context keys.
 
-        This declaration defines a documented Titanspan boundary.
+        Subsequent records omit the previously attached context.
         """
         ...
 
     def get_context(self) -> dict[str, object]:
         """Return a copy of shared channel context.
 
-        This declaration defines a documented Titanspan boundary.
+        Returns:
+            Context fields visible in the current execution context.
         """
         ...
 
     def flush_context(self) -> Self:
         """Remove all shared channel context.
 
-        This declaration defines a documented Titanspan boundary.
+        Context is cleared for the current execution context.
         """
         ...
 
     def flush(self) -> None:
         """Flush all configured channel handlers.
 
-        This declaration defines a documented Titanspan boundary.
+        Buffered output is sent to the configured destinations.
         """
         ...
 
     def close(self) -> None:
         """Close all configured channel handlers.
 
-        This declaration defines a documented Titanspan boundary.
+        Channels managed by this service are released during cleanup.
         """
         ...
 

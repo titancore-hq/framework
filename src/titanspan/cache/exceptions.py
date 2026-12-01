@@ -8,21 +8,21 @@ operational failures rather than cache value errors.
 class CacheError(RuntimeError):
     """Describe a failure in the framework cache boundary.
 
-    This boundary is documented in the owning module.
+    Callers can catch this base class for errors defined by Titanspan.
     """
 
 
 class CacheConfigurationError(CacheError, ValueError):
     """Describe an unsupported Redis URL or invalid cache namespace.
 
-    This boundary is documented in the owning module.
+    The repository raises this before issuing any Redis commands.
     """
 
 
 class CacheSerializationError(CacheError, ValueError):
     """Describe a value that cannot use the safe cache serialization format.
 
-    This boundary is documented in the owning module.
+    The cache codec raises this for unsupported or unreadable values.
     """
 
 

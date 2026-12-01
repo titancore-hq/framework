@@ -3,7 +3,6 @@
 The tests keep facade behavior independent from HTTP and PostgreSQL services.
 """
 
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -190,10 +189,8 @@ def test_app_facade_rejects_calls_without_an_active_application() -> None:
 
 
 @pytest.mark.anyio
-async def test_database_facade_delegates_lifecycle_configuration(
-    tmp_path: Path,
-) -> None:
-    """Expose the configured database and migration boundary through ``DB``.
+async def test_database_facade_delegates_lifecycle_configuration() -> None:
+    """Expose the configured database and session lifecycle through DB.
 
     Creating the adapter does not open a PostgreSQL connection.
     """
@@ -201,19 +198,16 @@ async def test_database_facade_delegates_lifecycle_configuration(
     DB.set_database(database)
 
     try:
-        assert DB.database() is database
-        assert DB.migration_config(script_location=tmp_path).get_main_option(
-            "script_location"
-        ) == str(tmp_path)
+        assert await DB.database() is database
         assert DB.session() is not None
-        assert DB.connection() is not None
         await DB.dispose()
     finally:
         DB.set_database(None)
         await database.dispose()
 
 
-def test_database_facade_requires_an_active_database() -> None:
+@pytest.mark.anyio
+async def test_database_facade_requires_an_active_database() -> None:
     """Fail clearly when database access is requested before registration.
 
     Database configuration remains explicit rather than silently constructing
@@ -222,4 +216,4 @@ def test_database_facade_requires_an_active_database() -> None:
     DB.set_database(None)
 
     with pytest.raises(RuntimeError, match="no active database"):
-        DB.database()
+        await DB.database()

@@ -68,7 +68,7 @@ async with database.session() as session:
     )
 
     nearest = await (
-        session.model(Article)
+        session.query(Article)
         .where("title", "ilike", "%vector%")
         .with_relations("author")
         .nearest_to("embedding", [0.1] * 1536, metric="cosine")

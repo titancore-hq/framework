@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlparse
 
 from redis.asyncio import Redis
+from redis.exceptions import ResponseError
 
 from titanspan.cache.exceptions import (
     CACHE_CLOSED_ERROR,
@@ -44,6 +45,8 @@ if TYPE_CHECKING:
         Mapping,
     )
 
+    from redis.asyncio.client import Pipeline
+
 _JSON_PREFIX = b"j:"
 _BYTES_PREFIX = b"b:"
 _DELETE_BATCH_SIZE = 500
@@ -52,7 +55,7 @@ _DELETE_BATCH_SIZE = 500
 class Repository(RepositoryContract):
     """Expose a namespaced cache repository over redis-py.
 
-    This boundary is documented in the owning module.
+    Redis stores serialized values under one escaped namespace.
     """
 
     def __init__(
@@ -77,6 +80,8 @@ class Repository(RepositoryContract):
             raise CacheConfigurationError(CACHE_REQUIRES_PREFIX_ERROR)
 
         self._prefix = prefix.rstrip(":")
+        # Encode the namespace delimiter to keep nested prefixes independent.
+        self._namespace = self._prefix.replace("%", "%25").replace(":", "%3A")
         redis_from_url = cast(
             "Callable[..., Redis]",
             Redis.from_url,  # pyright: ignore[reportUnknownMemberType]
@@ -91,14 +96,14 @@ class Repository(RepositoryContract):
     def prefix(self) -> str:
         """Return the namespace used by this repository.
 
-        This boundary is documented in the owning module.
+        Return the configured prefix before adding key separators.
         """
         return self._prefix
 
     async def get(self, key: str, default: object = None) -> object:
         """Retrieve one decoded value or return the supplied default.
 
-        This boundary is documented in the owning module.
+        Distinguish an absent key from a stored null value.
         """
         raw = await self._read(key)
         if raw is None:
@@ -108,7 +113,7 @@ class Repository(RepositoryContract):
     async def many(self, keys: Iterable[str]) -> dict[str, object]:
         """Retrieve multiple decoded values with one Redis ``MGET``.
 
-        This boundary is documented in the owning module.
+        Include absent keys in the result with a null value.
         """
         requested = list(keys)
         if not requested:
@@ -131,7 +136,8 @@ class Repository(RepositoryContract):
     ) -> bool:
         """Store one safely encoded value for the requested TTL.
 
-        This boundary is documented in the owning module.
+        A nonpositive TTL removes the key. An omitted TTL stores it
+        indefinitely.
         """
         self._ensure_open()
         encoded = _encode(value)
@@ -157,7 +163,7 @@ class Repository(RepositoryContract):
     ) -> bool:
         """Store multiple values through the repository's ``put`` API.
 
-        This boundary is documented in the owning module.
+        Apply one lifetime to all entries in the supplied mapping.
         """
         for key, value in values.items():
             await self.put(key, value, ttl)
@@ -171,7 +177,7 @@ class Repository(RepositoryContract):
     ) -> bool:
         """Store a value only when the namespaced key does not exist.
 
-        This boundary is documented in the owning module.
+        An existing entry keeps its value and expiration.
         """
         self._ensure_open()
         milliseconds = _ttl_milliseconds(ttl)
@@ -196,17 +202,43 @@ class Repository(RepositoryContract):
     async def increment(self, key: str, value: int = 1) -> int:
         """Increment one integer value using Redis ``INCRBY``.
 
-        This boundary is documented in the owning module.
+        Create a missing counter from zero and return the updated integer.
         """
         _validate_counter(value)
         self._ensure_open()
-        result = await self._redis.incrby(self._key(key), value)
-        return int(result)
+        storage_key = self._key(key)
+        try:
+            return int(await self._redis.incrby(storage_key, value))
+        except ResponseError:
+            return await self._increment_legacy(storage_key, value)
+
+    async def _increment_legacy(self, key: str, value: int) -> int:
+        """Convert tagged integers within a watched Redis transaction.
+
+        Redis retries when another writer changes the key before commit.
+        """
+
+        async def queue(pipe: Pipeline) -> None:
+            """Queue normalization, when required, before incrementing.
+
+            The watch protects both the value and its expiration.
+            """
+            raw = cast("bytes | str | None", await pipe.get(key))
+            pipe.multi()
+            if raw is not None and type(decoded := _decode(raw)) is int:
+                pipe.set(key, decoded, keepttl=True)
+            pipe.incrby(key, value)
+
+        results = cast(
+            "list[object]",
+            await self._redis.transaction(queue, key),
+        )
+        return cast("int", results[-1])
 
     async def decrement(self, key: str, value: int = 1) -> int:
         """Decrement one integer value using Redis ``INCRBY``.
 
-        This boundary is documented in the owning module.
+        Create a missing counter from zero and return the updated integer.
         """
         _validate_counter(value)
         return await self.increment(key, -value)
@@ -214,14 +246,14 @@ class Repository(RepositoryContract):
     async def forever(self, key: str, value: object) -> bool:
         """Store one value without an expiration time.
 
-        This boundary is documented in the owning module.
+        The key remains available until deletion or backend eviction.
         """
         return await self.put(key, value)
 
     async def forget(self, key: str) -> bool:
         """Remove one value and report whether Redis deleted it.
 
-        This boundary is documented in the owning module.
+        Return false when the key was already absent.
         """
         self._ensure_open()
         deleted = await self._redis.delete(self._key(key))
@@ -230,14 +262,14 @@ class Repository(RepositoryContract):
     async def flush(self) -> bool:
         """Delete only keys owned by this repository namespace.
 
-        This boundary is documented in the owning module.
+        Limit removal to the namespace owned by this repository.
         """
         self._ensure_open()
         pending: list[str | bytes] = []
         keys = cast(
             "AsyncIterator[str | bytes]",
             self._redis.scan_iter(  # pyright: ignore[reportUnknownMemberType]
-                match=_namespace_pattern(self._prefix),
+                match=_namespace_pattern(self._namespace),
             ),
         )
         async for key in keys:
@@ -253,7 +285,7 @@ class Repository(RepositoryContract):
     async def pull(self, key: str, default: object = None) -> object:
         """Retrieve one decoded value and delete it.
 
-        This boundary is documented in the owning module.
+        Return the supplied default when the key is absent.
         """
         self._ensure_open()
         raw = await self._redis.getdel(self._key(key))
@@ -262,7 +294,7 @@ class Repository(RepositoryContract):
     async def has(self, key: str) -> bool:
         """Determine whether one namespaced key exists.
 
-        This boundary is documented in the owning module.
+        An existing key can contain a null value.
         """
         self._ensure_open()
         return bool(await self._redis.exists(self._key(key)))
@@ -270,7 +302,7 @@ class Repository(RepositoryContract):
     async def missing(self, key: str) -> bool:
         """Determine whether one namespaced key does not exist.
 
-        This boundary is documented in the owning module.
+        An existing key with a null value is still present.
         """
         return not await self.has(key)
 
@@ -282,7 +314,8 @@ class Repository(RepositoryContract):
     ) -> object:
         """Retrieve a value or compute and store it for the requested TTL.
 
-        This boundary is documented in the owning module.
+        Concurrent misses can each invoke the callback. The final completed
+        write determines the cached value.
         """
         raw = await self._read(key)
         if raw is not None:
@@ -299,21 +332,14 @@ class Repository(RepositoryContract):
     ) -> object:
         """Retrieve a value or compute and store it indefinitely.
 
-        This boundary is documented in the owning module.
+        Compute a missing value without setting an expiration.
         """
         return await self.remember(key, None, callback)
-
-    async def sear(self, key: str, callback: CacheCallback) -> object:
-        """Provide framework's forever-remember alias.
-
-        This boundary is documented in the owning module.
-        """
-        return await self.remember_forever(key, callback)
 
     async def close(self) -> None:
         """Close the Redis client owned by this repository once.
 
-        This boundary is documented in the owning module.
+        Each application owns the lifetime of its cache client.
         """
         if self._closed:
             return
@@ -323,7 +349,7 @@ class Repository(RepositoryContract):
     async def _read(self, key: str) -> bytes | str | None:
         """Read one raw value while preserving Redis's missing result.
 
-        This boundary is documented in the owning module.
+        Keep a backend miss distinct from a serialized null value.
         """
         self._ensure_open()
         value = await self._redis.get(self._key(key))
@@ -332,14 +358,14 @@ class Repository(RepositoryContract):
     def _key(self, key: str) -> str:
         """Build one namespaced Redis key.
 
-        This boundary is documented in the owning module.
+        The escaped namespace ends at the first literal colon.
         """
-        return f"{self._prefix}:{key}"
+        return f"{self._namespace}:{key}"
 
     def _ensure_open(self) -> None:
         """Reject operations after application shutdown.
 
-        This boundary is documented in the owning module.
+        Redis commands must stop after the repository closes.
         """
         if self._closed:
             raise RuntimeError(CACHE_CLOSED_ERROR)
@@ -348,7 +374,7 @@ class Repository(RepositoryContract):
 def _validate_url(url: str) -> None:
     """Validate that the configured URL selects a Redis transport.
 
-    This boundary is documented in the owning module.
+    Accept TCP, TLS, and Unix socket connections.
     """
     scheme = urlparse(url).scheme.lower()
     if scheme not in {"redis", "rediss", "unix"}:
@@ -370,7 +396,7 @@ def _namespace_pattern(prefix: str) -> str:
 def _ttl_milliseconds(ttl: CacheTtl) -> int | None:
     """Convert supported TTL values into Redis milliseconds.
 
-    This boundary is documented in the owning module.
+    Round positive fractional durations up to the next millisecond.
     """
     if ttl is None:
         return None
@@ -392,7 +418,7 @@ def _ttl_milliseconds(ttl: CacheTtl) -> int | None:
 def _validate_counter(value: int) -> None:
     """Require Redis counter increments to be integer values.
 
-    This boundary is documented in the owning module.
+    Reject booleans even though Python treats them as integers.
     """
     if type(value) is bool or type(value) is not int:
         raise TypeError(CACHE_COUNTER_ERROR)
@@ -401,7 +427,7 @@ def _validate_counter(value: int) -> None:
 async def _resolve(callback: CacheCallback) -> object:
     """Resolve a synchronous or asynchronous cache callback.
 
-    This boundary is documented in the owning module.
+    Await asynchronous callbacks and return synchronous values directly.
     """
     value = callback()
     if inspect.isawaitable(value):
@@ -412,7 +438,7 @@ async def _resolve(callback: CacheCallback) -> object:
 def _encode(value: object) -> bytes:
     """Encode Python-native JSON values or raw bytes safely.
 
-    This boundary is documented in the owning module.
+    Tag bytes and JSON while leaving counters usable by Redis.
     """
     if type(value) is int:
         return str(value).encode("ascii")
@@ -433,7 +459,7 @@ def _encode(value: object) -> bytes:
 def _decode(value: bytes | str) -> object:
     """Decode one safe JSON or raw-bytes cache value.
 
-    This boundary is documented in the owning module.
+    Accept tagged payloads and native Redis counter values.
     """
     raw = value.encode("utf-8") if isinstance(value, str) else value
     try:

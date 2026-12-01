@@ -5,10 +5,12 @@ The facade forwards registration and resolution to the application itself.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, ClassVar, Self, TypeVar, overload
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Generator, Mapping
 
     from titanspan.contracts.container import Container
 
@@ -22,6 +24,31 @@ class App:
     """
 
     _application: ClassVar[Container | None] = None
+    _scope: ClassVar[ContextVar[Container | None]] = ContextVar(
+        "titanspan_facade_application",
+        default=None,
+    )
+
+    @classmethod
+    @contextmanager
+    def using(cls, application: Container) -> Generator[None]:
+        """Select the facade owner for the current execution context.
+
+        Nested scopes restore their previous owner when they exit.
+        """
+        token = cls._scope.set(application)
+        try:
+            yield
+        finally:
+            cls._scope.reset(token)
+
+    @classmethod
+    def scoped_application(cls) -> Container | None:
+        """Return the owner established for the current execution context.
+
+        Standalone facade callers may have no explicit scope.
+        """
+        return cls._scope.get()
 
     @classmethod
     def set_application(cls, application: Container | None) -> None:
@@ -52,10 +79,19 @@ class App:
         Raises:
             RuntimeError: If no application has been selected.
         """
-        if cls._application is None:
+        application = cls.current_application()
+        if application is None:
             message = "The App facade has no active application."
             raise RuntimeError(message)
-        return cls._application
+        return application
+
+    @classmethod
+    def current_application(cls) -> Container | None:
+        """Return the explicitly scoped or ambient application.
+
+        A standalone context may have neither.
+        """
+        return cls.scoped_application() or cls._application
 
     @classmethod
     def register(cls, provider: object) -> type[Self]:

@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 
-from titanspan.contracts import Repository
+from titanspan.contracts import ConfigRepository
 
 pytestmark = pytest.mark.unit
 
@@ -153,7 +153,7 @@ def test_repository_protocol_accepts_structural_implementation() -> None:
 
     This declaration defines a documented Titanspan boundary.
     """
-    assert isinstance(FakeRepository(), Repository)
+    assert isinstance(FakeRepository(), ConfigRepository)
 
 
 def test_repository_protocol_rejects_incomplete_objects() -> None:
@@ -161,4 +161,4 @@ def test_repository_protocol_rejects_incomplete_objects() -> None:
 
     This declaration defines a documented Titanspan boundary.
     """
-    assert not isinstance(object(), Repository)
+    assert not isinstance(object(), ConfigRepository)

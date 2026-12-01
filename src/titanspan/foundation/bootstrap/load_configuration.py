@@ -35,18 +35,7 @@ class LoadConfiguration:
             TypeError: If a YAML file does not contain a mapping.
         """
         config = Repository()
-        app.instance(Repository, config)
-        app.alias(Repository, "config")
-        Config.set_repository(config)
-        if hasattr(app, "terminating"):
-            app.terminating(
-                lambda _application: Config.set_repository(None),
-            )
-
         config_path = app.path("config")
-        if not config_path.is_dir():
-            return
-
         for source in sorted(config_path.glob("*.yaml")):
             loaded = safe_load(source.read_text(encoding="utf-8"))
             if loaded is None:
@@ -58,6 +47,14 @@ class LoadConfiguration:
 
             values = cast("Mapping[str, object]", loaded)
             config.set(source.stem, values)
+
+        app.instance(Repository, config)
+        app.alias(Repository, "config")
+        Config.set_repository(config)
+        if hasattr(app, "terminating"):
+            app.terminating(
+                lambda _application: Config.clear_repository(config),
+            )
 
 
 __all__ = ["LoadConfiguration"]

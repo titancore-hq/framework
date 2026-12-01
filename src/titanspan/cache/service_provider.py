@@ -9,16 +9,13 @@ from collections.abc import AsyncIterator  # noqa: TC003
 
 from titanspan.cache.repository import Repository
 from titanspan.container import Provider, Scope, provide
-
-# Provider return types are resolved at runtime.
-from titanspan.contracts.cache import CacheRepository  # noqa: TC001
-from titanspan.facades import Cache
+from titanspan.contracts.cache import CacheRepository
 
 
 class CacheServiceProvider(Provider):
     """Register one Redis cache repository for an application.
 
-    This boundary is documented in the owning module.
+    The container creates and closes the repository in application scope.
     """
 
     def __init__(
@@ -35,6 +32,8 @@ class CacheServiceProvider(Provider):
         """
         super().__init__()
         self._repository = Repository(url, prefix=prefix)
+        self.alias_service(Repository, CacheRepository)
+        self.alias_service(Repository, "cache")
 
     @provide(scope=Scope.APP)
     async def cache(self) -> AsyncIterator[Repository]:
@@ -44,21 +43,9 @@ class CacheServiceProvider(Provider):
             The application-scoped Redis repository.
         """
         try:
-            Cache.set_repository(self._repository)
             yield self._repository
         finally:
-            try:
-                await self._repository.close()
-            finally:
-                Cache.clear_repository(self._repository)
-
-    @provide(scope=Scope.APP)
-    def repository(self, cache: Repository) -> CacheRepository:
-        """Expose the same application resource through its public contract.
-
-        The concrete provider retains ownership of cleanup.
-        """
-        return cache
+            await self._repository.close()
 
 
 __all__ = ["CacheServiceProvider"]

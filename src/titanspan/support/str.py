@@ -15,13 +15,15 @@ import secrets
 import textwrap
 import unicodedata
 import uuid
-from contextvars import ContextVar
-from dataclasses import dataclass
 from string import ascii_letters, digits, punctuation
 from typing import TYPE_CHECKING, ClassVar, cast, overload
 from urllib.parse import urlsplit
 
 from titanspan.support.macroable import Macroable
+from titanspan.support.random_string_state import (
+    RANDOM_STRING_STATE,
+    RandomStringState,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -57,33 +59,6 @@ _LENGTH_CLASS_VALUE_ERROR = (
     "length must be at least the number of enabled character classes"
 )
 _NO_CHARACTER_CLASS_ERROR = "at least one character class must be enabled"
-
-
-@dataclass(frozen=True, slots=True)
-class _RandomStringState:
-    """Store random-string overrides for one execution context.
-
-    Attributes:
-        factory: Optional callback used instead of secure random generation.
-        sequence: Optional immutable values consumed before the fallback.
-        index: Index of the next sequence value in this context.
-        when_missing: Optional callback used after sequence exhaustion.
-
-    Notes:
-        The immutable state is replaced on sequence consumption so copied
-        context variables do not share a mutable counter between tasks.
-    """
-
-    factory: Callable[[int], str] | None = None
-    sequence: tuple[str, ...] | None = None
-    index: int = 0
-    when_missing: Callable[[int], str] | None = None
-
-
-_RANDOM_STRING_STATE: ContextVar[_RandomStringState | None] = ContextVar(
-    "titanspan_support_random_string_state",
-    default=None,
-)
 
 
 def _require_random_string(value: object, error_message: str) -> str:
@@ -269,15 +244,15 @@ class Str(Macroable):
             alphabet. Factory overrides apply only to the current execution
             context and are intended for deterministic tests and integrations.
         """
-        state = _RANDOM_STRING_STATE.get()
+        state = RANDOM_STRING_STATE.get()
         if state is None:
             return Str._secure_random_string(length)
 
         if state.sequence is not None:
             if state.index < len(state.sequence):
                 result = state.sequence[state.index]
-                _RANDOM_STRING_STATE.set(
-                    _RandomStringState(
+                RANDOM_STRING_STATE.set(
+                    RandomStringState(
                         sequence=state.sequence,
                         index=state.index + 1,
                         when_missing=state.when_missing,
@@ -310,11 +285,11 @@ class Str(Macroable):
             tasks.
         """
         if factory is None:
-            _RANDOM_STRING_STATE.set(None)
+            RANDOM_STRING_STATE.set(None)
             return
         if not callable(factory):
             raise TypeError(_RANDOM_FACTORY_TYPE_ERROR)
-        _RANDOM_STRING_STATE.set(_RandomStringState(factory=factory))
+        RANDOM_STRING_STATE.set(RandomStringState(factory=factory))
 
     @staticmethod
     def create_random_strings_using_sequence(
@@ -347,8 +322,8 @@ class Str(Macroable):
             _require_random_string(value, _RANDOM_SEQUENCE_VALUE_ERROR)
             for value in raw_values
         )
-        _RANDOM_STRING_STATE.set(
-            _RandomStringState(
+        RANDOM_STRING_STATE.set(
+            RandomStringState(
                 sequence=tuple(values),
                 when_missing=when_missing,
             )
@@ -361,7 +336,7 @@ class Str(Macroable):
         Notes:
             Other execution contexts retain their own configured factories.
         """
-        _RANDOM_STRING_STATE.set(None)
+        RANDOM_STRING_STATE.set(None)
 
     @staticmethod
     def _secure_random_string(length: int) -> str:

@@ -37,12 +37,13 @@ async def test_cache_provider_binds_repository_and_facade(
     try:
         assert await Cache.put("answer", ANSWER)
         repository = await application.get(Repository)
-        assert Cache.repository() is repository
+        assert await Cache.repository() is repository
         assert await application.get(CacheRepository) is repository
+        assert await application.get("cache") is repository
         assert await repository.get("answer") == ANSWER
         await repository.flush()
     finally:
         await application.shutdown()
 
     with pytest.raises(RuntimeError, match="Cache service is not configured"):
-        Cache.repository()
+        await Cache.repository()

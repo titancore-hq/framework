@@ -1,15 +1,14 @@
 """Expose domain contracts over native dependency boundaries.
 
-This declaration defines a documented Titanspan boundary.
+Import the domain contract for the service being requested.
 """
 
 from titanspan.contracts.cache import CacheRepository
-from titanspan.contracts.config import Repository
+from titanspan.contracts.config import ConfigRepository
 from titanspan.contracts.container import Container
 from titanspan.contracts.database import Database, DatabaseSession
 from titanspan.contracts.foundation import (
     Application,
-    ApplicationHost,
     ExceptionHandler,
 )
 from titanspan.contracts.foundation.bootstrapper import Bootstrapper
@@ -19,9 +18,9 @@ from titanspan.contracts.support import HtmlRenderable
 
 __all__ = [
     "Application",
-    "ApplicationHost",
     "Bootstrapper",
     "CacheRepository",
+    "ConfigRepository",
     "Container",
     "Database",
     "DatabaseSession",
@@ -29,7 +28,6 @@ __all__ = [
     "HtmlRenderable",
     "LogManager",
     "Logger",
-    "Repository",
     "Router",
     "RouterGroupContext",
 ]

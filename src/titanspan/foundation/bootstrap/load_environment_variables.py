@@ -1,6 +1,6 @@
 """Load process and dotenv values into an application repository.
 
-This declaration defines a documented Titanspan boundary.
+Environment values are loaded before application configuration.
 """
 
 from __future__ import annotations
@@ -20,23 +20,15 @@ if TYPE_CHECKING:
 class LoadEnvironmentVariables:
     """Load the application environment variables.
 
-    This declaration defines a documented Titanspan boundary.
+    Environment values are loaded before application configuration.
     """
 
     def bootstrap(self, app: Application) -> None:
         """Load environment variables into the repository.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            app: Application receiving the environment repository.
         """
-        environment = Env()
-        app.instance(Env, environment)
-        app.alias(Env, "env")
-        EnvFacade.set_repository(environment)
-        if hasattr(app, "terminating"):
-            app.terminating(
-                lambda _application: EnvFacade.set_repository(None),
-            )
-
         values = {
             key: value
             for key, value in dotenv_values(app.environment_file_path).items()
@@ -45,9 +37,16 @@ class LoadEnvironmentVariables:
 
         values.update(os.environ)
 
-        environment.set(
-            {key: Env.normalise(value) for key, value in values.items()}
+        environment = Env(
+            {key: Env.normalize(value) for key, value in values.items()}
         )
+        app.instance(Env, environment)
+        app.alias(Env, "env")
+        EnvFacade.set_repository(environment)
+        if hasattr(app, "terminating"):
+            app.terminating(
+                lambda _application: EnvFacade.clear_repository(environment),
+            )
 
 
 __all__ = ["LoadEnvironmentVariables"]

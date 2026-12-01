@@ -14,9 +14,13 @@ from titanspan.database.query import Query
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+from titanspan.contracts.database import (
+    DatabaseSession as DatabaseSessionContract,
+)
 
-class DatabaseSession:
-    """Expose Eloquent-shaped operations over one async session.
+
+class DatabaseSession(DatabaseSessionContract):
+    """Expose model-oriented operations over one async session.
 
     SQLAlchemy retains ownership of identity tracking and unit-of-work
     mechanics; this class only supplies a small fluent application boundary.

@@ -5,7 +5,8 @@ runtime package guidance in [`src/titanspan/AGENTS.md`](../AGENTS.md).
 
 Foundation resolves the application root, exposes provider registration, and
 owns the application lifecycle. The separate HTTP kernel owns the FastAPI
-host and supplies the bootstrap sequence. Do not add a second dependency
+host and supplies the bootstrap sequence. The kernel registers core HTTP
+request adapters. Applications explicitly register other feature providers. Do not add a second dependency
 registry, implicit global application, feature registration, or filesystem
 path validation.
 

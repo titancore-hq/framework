@@ -9,7 +9,9 @@ import pytest
 
 from titanspan import Application
 from titanspan.config import Repository
-from titanspan.contracts.filesystem import FilesystemManager as ManagerContract
+from titanspan.contracts.filesystem import (
+    FilesystemManager as FilesystemManagerContract,
+)
 from titanspan.facades import Storage
 from titanspan.filesystem import FilesystemManager, FilesystemServiceProvider
 
@@ -26,7 +28,7 @@ async def test_storage_provider_and_facade(tmp_path: Path) -> None:
     app.register(FilesystemServiceProvider(tmp_path))
     async with app:
         manager = await app.get(FilesystemManager)
-        assert await app.get(ManagerContract) is manager
+        assert await app.get(FilesystemManagerContract) is manager
         assert await app.get("filesystem") is manager
         assert await Storage.manager() is manager
         disk = await Storage.disk()

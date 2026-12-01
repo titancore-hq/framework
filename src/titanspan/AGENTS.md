@@ -19,9 +19,12 @@ module. Application code uses framework-owned provider, scope, and injection
 names.
 Keep the HTTP kernel in `foundation/http/kernel.py`; `Application` remains
 HTTP-agnostic and the skeleton owns kernel instantiation.
+Alias wrapped upstream HTTP classes with the Base prefix, such as
+BaseRequest and BaseResponse. Public HTTP exports retain framework names.
 
 Keep facade classes in `titanspan.facades` and make them thin proxies over
-application-owned services. The retained facades are `App`, `Cache`, `Config`,
+application-owned services. The retained facades are `App`, `Auth`, `Gate`,
+`Cache`, `Config`,
 `Env`, `Hash`, `Storage`, `Log`, `Route`, and `DB`. Use the active application
 scope for facade access during HTTP requests.
 

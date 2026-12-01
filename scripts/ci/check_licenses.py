@@ -23,6 +23,7 @@ ALLOWED_LICENSES = {
     "Apache Software License",
     "Apache Software License; BSD License",
     "Apache-2.0 AND MIT",
+    "Apache-2.0 OR BSD-3-Clause",
     "BSD License",
     "BSD-2-Clause",
     "MIT-0",

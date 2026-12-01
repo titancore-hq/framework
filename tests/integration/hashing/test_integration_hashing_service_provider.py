@@ -9,7 +9,7 @@ import pytest
 
 from titanspan import Application
 from titanspan.config import Repository
-from titanspan.contracts.hashing import HashManager as ManagerContract
+from titanspan.contracts.hashing import HashManager as HashManagerContract
 from titanspan.facades import Hash
 from titanspan.hashing import HashingServiceProvider, HashManager
 
@@ -28,7 +28,7 @@ async def test_hashing_provider_and_facade(tmp_path: Path) -> None:
     app.register(HashingServiceProvider())
     async with app:
         manager = await app.get(HashManager)
-        assert await app.get(ManagerContract) is manager
+        assert await app.get(HashManagerContract) is manager
         assert await app.get("hash") is manager
         assert await Hash.manager() is manager
         assert await Hash.driver() is manager.driver()

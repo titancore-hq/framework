@@ -5,6 +5,18 @@ public release.
 
 ## Unreleased
 
+- Standardize contract aliases and exports, explicitly implement database
+  contracts, and consolidate fluent callback validation and proxy ownership.
+
+
+- Add request-scoped HTTP adapters, uploads integrated with storage, and
+  response factories for JSON, downloads, streams, redirects, and empty bodies.
+
+
+- Add JWT authentication, application-owned account providers, scoped API
+  middleware, and authorization gates with abilities and model policies.
+
+
 - Add application-owned hashing and filesystem services, contracts, and
   facades. Hashing supports Argon2id and bcrypt. Disks support local and
   S3-compatible storage, including R2.

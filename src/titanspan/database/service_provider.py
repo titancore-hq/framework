@@ -13,7 +13,7 @@ from titanspan.contracts.database import (
     Database as DatabaseContract,
 )
 from titanspan.contracts.database import (
-    DatabaseSession as SessionContract,
+    DatabaseSession as DatabaseSessionContract,
 )
 from titanspan.database.database import Database
 
@@ -41,7 +41,7 @@ class DatabaseServiceProvider(Provider):
         super().__init__()
         self._database = Database(url, echo=echo)
         self.alias_service(Database, DatabaseContract)
-        self.alias_service(DatabaseSession, SessionContract)
+        self.alias_service(DatabaseSession, DatabaseSessionContract)
 
     @provide(scope=Scope.APP)
     async def database(self) -> AsyncIterator[Database]:

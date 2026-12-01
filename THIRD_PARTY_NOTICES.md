@@ -61,3 +61,6 @@ does not copy or modify their source code; see the upstream
 | urllib3 | 2.8.0 | MIT | [PyPI](https://pypi.org/project/urllib3/2.8.0/) |
 | wrapt | 2.5.2 | BSD-2-Clause | [PyPI](https://pypi.org/project/wrapt/2.5.2/) |
 | yarl | 1.25.1 | Apache-2.0 | [PyPI](https://pypi.org/project/yarl/1.25.1/) |
+| PyJWT | 2.15.1 | MIT | [PyPI](https://pypi.org/project/PyJWT/2.15.1/) |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | [PyPI](https://pypi.org/project/cryptography/50.0.2/) |
+| python-multipart | 0.0.34 | Apache-2.0 | [PyPI](https://pypi.org/project/python-multipart/0.0.34/) |

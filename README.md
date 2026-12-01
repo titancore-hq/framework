@@ -21,8 +21,12 @@ foundation to serve a welcome page and health endpoint.
 The database integration supports PostgreSQL and pgvector only. The cache
 integration supports Redis only and is opt-in through a container provider.
 Dependencies are installed with the standard package, while each application
-opts into database and cache access explicitly. Queues, authentication, AI
-workflows, and data-processing modules remain future work. See
+opts into database and cache access explicitly. Password hashing supports
+Argon2id and bcrypt. Filesystem disks support local and S3-compatible storage.
+API authentication uses JWT bearer tokens with application-owned account
+providers. Authorization uses abilities and model policies. HTTP adapters
+provide request input, uploads, and response factories over Starlette.
+Queues, AI workflows, and data-processing modules remain future work. See
 [ROADMAP.md](ROADMAP.md) for the incremental development plan. The previous
 implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
 `pre-reset-2026-11-29` tag.

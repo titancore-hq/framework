@@ -10,13 +10,13 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import timedelta
 from typing import Protocol
 
-from titanspan.contracts.support.repository import Repository
+from titanspan.contracts.support.repository import Repository as BaseRepository
 
 type CacheTtl = int | float | timedelta | None
 type CacheCallback = Callable[[], object | Awaitable[object]]
 
 
-class CacheRepository(Repository[Awaitable[bool]], Protocol):
+class CacheRepository(BaseRepository[Awaitable[bool]], Protocol):
     """Describe asynchronous cache operations over the repository boundary.
 
     The shared repository base keeps cache services aligned with configuration

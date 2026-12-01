@@ -9,11 +9,13 @@ available or promise delivery dates.
 ## Current foundation
 
 The package provides application paths and lifecycle, a dotted configuration
-repository, Dishka provider composition, a FastAPI application boundary, and a
+repository, container provider composition, a FastAPI application boundary, and a
 PostgreSQL integration using SQLAlchemy, Psycopg 3, pgvector, and Alembic. The
 official application skeleton demonstrates a working welcome and health
 endpoint, configuration, dependency injection, tests, and local development
-commands.
+commands. The framework also provides Redis caching, password hashing,
+local and S3-compatible storage, JWT authentication, authorization gates,
+and HTTP request and response adapters.
 
 ## Next development sequence
 

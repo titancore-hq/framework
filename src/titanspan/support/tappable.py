@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, overload
 
-from titanspan.support.helpers import HigherOrderTapProxy
 from titanspan.support.helpers import tap as tap_value
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from titanspan.support.higher_order_tap_proxy import HigherOrderTapProxy
 
 
 class Tappable:

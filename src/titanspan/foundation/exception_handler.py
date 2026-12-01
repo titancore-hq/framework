@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from titanspan.contracts.foundation import ExceptionHandler as HandlerContract
+from titanspan.contracts.foundation import (
+    ExceptionHandler as ExceptionHandlerContract,
+)
 from titanspan.logging import Logger
 
 if TYPE_CHECKING:
@@ -16,7 +18,7 @@ if TYPE_CHECKING:
     from titanspan.contracts.logging import Logger as LoggerContract
 
 
-class ExceptionHandler(HandlerContract):
+class ExceptionHandler(ExceptionHandlerContract):
     """Provide one exception boundary for HTTP and future console kernels.
 
     A logger selector follows changes to the application default channel.

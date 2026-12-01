@@ -23,6 +23,9 @@ bootstrap, and route-declaration boundaries around those dependencies.
 | `titanspan` | Public exports and framework version. |
 | `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
 | `titanspan.config` | Application-owned dotted configuration repository. |
+| `titanspan.http` | Request, upload, and response adapters over the HTTP host. |
+| `titanspan.auth` | JWT bearer authentication and application account lookup. |
+| `titanspan.authorization` | Application abilities, model policies, and authorization middleware. |
 | `titanspan.hashing` | Password hashing over argon2-cffi and bcrypt. |
 | `titanspan.filesystem` | Local and S3-compatible disks over fsspec and s3fs. |
 | `titanspan.cache` | Redis-backed application cache and lifecycle provider. |

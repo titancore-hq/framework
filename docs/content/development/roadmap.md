@@ -15,7 +15,9 @@ and a PostgreSQL database integration using SQLAlchemy, Psycopg 3, pgvector,
 and Alembic. The official skeleton exercises the application foundation with
 a working HTTP app. Hashing supports Argon2id and bcrypt. Filesystem disks
 support local storage and S3-compatible endpoints, including R2.
-Authentication and authorization are planned for API routes.
+Authentication supports JWT bearer tokens on API routes. Authorization
+uses application-defined abilities and model policies. HTTP adapters expose
+requests, uploads, and response factories over the ASGI host.
 
 ## Development sequence
 

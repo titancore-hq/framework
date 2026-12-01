@@ -18,9 +18,14 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from titanspan.auth.exceptions import AuthenticationError
+from titanspan.authorization.exceptions import AuthorizationError
 from titanspan.facades import App
 from titanspan.foundation.bootstrap import default_bootstrappers
 from titanspan.foundation.exception_handler import ExceptionHandler
+from titanspan.http.exceptions import RequestParsingError
+from titanspan.http.route import HttpRoute
+from titanspan.http.service_provider import HttpServiceProvider
 from titanspan.routing import RoutingServiceProvider, install_routes
 
 if TYPE_CHECKING:
@@ -52,11 +57,13 @@ class Kernel:
         )
         self._asgi = FastAPI(lifespan=self._lifespan)
         self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
+        self._asgi.router.route_class = HttpRoute
         self._configured = False
         self._route_provider = RoutingServiceProvider(application.base_path)
         # The kernel registers its framework provider before startup.
         application.register(self._route_provider)
         application.register(_FastapiProvider())
+        application.register(HttpServiceProvider(application))
 
     @property
     def asgi(self) -> FastAPI:
@@ -85,6 +92,11 @@ class Kernel:
             resolver=self._resolve_controller,
         )
 
+        self._asgi.add_exception_handler(
+            AuthenticationError, self._access_error
+        )
+        self._asgi.add_exception_handler(AuthorizationError, self._access_error)
+        self._asgi.add_exception_handler(RequestParsingError, self._input_error)
         self._asgi.add_exception_handler(
             Exception,
             self._handle_exception,
@@ -121,6 +133,29 @@ class Kernel:
             if error.path:
                 raise
         return self._application.call(cast("Callable[..., object]", controller))
+
+    async def _input_error(
+        self, _request: object, exception: Exception
+    ) -> JSONResponse:
+        """Render structured input errors as API bad requests.
+
+        The response contains no echoed request contents.
+        """
+        return JSONResponse({"detail": str(exception)}, status_code=400)
+
+    async def _access_error(
+        self, _request: object, exception: Exception
+    ) -> JSONResponse:
+        """Render expected API access failures.
+
+        Authentication failures include a bearer challenge.
+        """
+        unauthenticated = isinstance(exception, AuthenticationError)
+        return JSONResponse(
+            {"detail": str(exception)},
+            status_code=401 if unauthenticated else 403,
+            headers={"WWW-Authenticate": "Bearer"} if unauthenticated else None,
+        )
 
     async def _handle_exception(
         self,

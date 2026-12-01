@@ -8,13 +8,15 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import TypeVar, cast, overload
 
-from titanspan.contracts.config import ConfigRepository as RepositoryContract
+from titanspan.contracts.config import (
+    ConfigRepository as ConfigRepositoryContract,
+)
 from titanspan.support.arr import Arr
 
 T = TypeVar("T")
 
 
-class MappingRepository(RepositoryContract):
+class MappingRepository(ConfigRepositoryContract):
     """Manage application configuration with dotted array access.
 
     Configuration sources stay outside this repository. Callers provide a

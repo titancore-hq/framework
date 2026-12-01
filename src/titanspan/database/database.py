@@ -35,8 +35,10 @@ if TYPE_CHECKING:
     from sqlalchemy.engine.interfaces import AdaptedConnection
     from sqlalchemy.pool import ConnectionPoolEntry
 
+from titanspan.contracts.database import Database as DatabaseContract
 
-class Database:
+
+class Database(DatabaseContract):
     """Manage one async PostgreSQL engine and its unit-of-work sessions.
 
     Connections are opened lazily by SQLAlchemy. A session context commits on

@@ -89,7 +89,7 @@ def _non_negative_count(value: object, *, name: str) -> int:
 
 
 class Query[ModelT: Model]:
-    """Build Eloquent-style queries from mapped model fields.
+    """Build fluent queries from mapped model fields.
 
     Builder methods return this query for chaining. Terminal methods execute
     through the request's SQLAlchemy ``AsyncSession``.

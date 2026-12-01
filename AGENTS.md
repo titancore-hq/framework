@@ -55,6 +55,18 @@ default to Argon2id. Filesystem disks support local storage and S3-compatible
 object storage, including R2, through fsspec and s3fs. Keep transport and
 cryptography inside those dependencies.
 
+Authentication uses JWT bearer tokens through PyJWT. Applications implement
+the account retrieval contract and register their provider explicitly.
+Authorization gates delegate decisions to application abilities and policies.
+Keep request identity scoped through context variables. HTTP middleware owns
+bearer header parsing and JSON responses.
+
+The HTTP module adapts Starlette requests, uploads, and response classes.
+Alias wrapped upstream HTTP classes as BaseRequest, BaseResponse, and the
+corresponding Base-prefixed class name. The kernel registers the HTTP
+request provider automatically. Keep body parsing and response transport
+with FastAPI and Starlette.
+
 ## framework-shaped boundaries
 
 - Keep the public API framework-shaped and small. `Application` accepts only
@@ -66,6 +78,9 @@ cryptography inside those dependencies.
 - Keep native resolver classes and HTTP integration objects private to their
   owning container or HTTP integration module. Do not expose native names or
   recreate a public `dependencies.py` adapter module.
+- Use domain-specific contract aliases when aliases are needed, such as
+  HashManagerContract and DatabaseSessionContract. Concrete Repository
+  implementations retain the RepositoryContract alias.
 - Keep one cohesive class per file. Put protocols and interfaces in
   `contracts`, facades in `facades`, and module exceptions in that module's
   single `exceptions.py` file.
@@ -75,6 +90,7 @@ cryptography inside those dependencies.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titanspan.facades` and remain thin proxies. `App`,
+  `Auth`, `Gate`,
   `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, and `DB` are
   the retained facades. Add facades for implemented modules only.
 - Keep database responsibilities split by class: `database.py` owns the

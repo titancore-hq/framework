@@ -2,7 +2,7 @@
 title: PostgreSQL database
 ---
 
-Titanspan provides an async PostgreSQL integration with an Eloquent-style
+Titanspan provides an async PostgreSQL integration with an fluent
 fluent query facade. SQLAlchemy owns model mapping, query compilation,
 identity tracking, and transactions. Psycopg 3 owns driver I/O, pgvector-python
 provides vector types and codecs, and Alembic owns schema migrations.

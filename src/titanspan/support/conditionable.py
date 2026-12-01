@@ -6,15 +6,13 @@ async conditions and callbacks and preserve cancellation propagation.
 
 from __future__ import annotations
 
-import inspect
-from collections.abc import Awaitable, Callable
-from typing import Self, cast
+from collections.abc import Callable
+from typing import Self
 
-from titanspan.support.exceptions import AsyncCallbackUsageError
+from titanspan.support.callbacks import reject_awaitable, resolve_awaitable
 
 type Condition[T] = object | Callable[[T], object]
 type Callback[T] = Callable[[T, object], object]
-type AsyncResult = object | Awaitable[object]
 CONDITION_SOURCE = "condition"
 CALLBACK_SOURCE = "callback"
 
@@ -36,13 +34,7 @@ def _resolve_sync[T](
         TypeError: If the callback returns an awaitable.
     """
     result = condition(target) if callable(condition) else condition
-    if inspect.isawaitable(result):
-        if inspect.iscoroutine(result):
-            result.close()
-        raise AsyncCallbackUsageError(
-            CONDITION_SOURCE,
-            "when_async or unless_async",
-        )
+    reject_awaitable(result, CONDITION_SOURCE, "when_async or unless_async")
     return result
 
 
@@ -58,13 +50,7 @@ def _sync_result(result: object) -> object:
     Raises:
         TypeError: If the callback returned an awaitable.
     """
-    if inspect.isawaitable(result):
-        if inspect.iscoroutine(result):
-            result.close()
-        raise AsyncCallbackUsageError(
-            CALLBACK_SOURCE,
-            "when_async or unless_async",
-        )
+    reject_awaitable(result, CALLBACK_SOURCE, "when_async or unless_async")
     return result
 
 
@@ -82,23 +68,7 @@ async def _resolve_async[T](
         The resolved condition value.
     """
     result = condition(target) if callable(condition) else condition
-    if inspect.isawaitable(result):
-        return await cast("Awaitable[object]", result)
-    return result
-
-
-async def _async_result(result: AsyncResult) -> object:
-    """Await a callback result when required.
-
-    Args:
-        result: A direct value or awaitable callback result.
-
-    Returns:
-        The resolved callback result.
-    """
-    if inspect.isawaitable(result):
-        return await cast("Awaitable[object]", result)
-    return result
+    return await resolve_awaitable(result)
 
 
 class Conditionable:
@@ -185,7 +155,7 @@ class Conditionable:
         selected = callback if resolved else default
         if selected is None:
             return self
-        result = await _async_result(selected(self, resolved))
+        result = await resolve_awaitable(selected(self, resolved))
         return self if result is None else result
 
     async def unless_async(
@@ -208,7 +178,7 @@ class Conditionable:
         selected = default if resolved else callback
         if selected is None:
             return self
-        result = await _async_result(selected(self, resolved))
+        result = await resolve_awaitable(selected(self, resolved))
         return self if result is None else result
 
 

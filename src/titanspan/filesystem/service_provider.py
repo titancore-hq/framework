@@ -9,7 +9,9 @@ from typing import cast
 
 from titanspan.config import Repository
 from titanspan.container import Provider, Scope, provide
-from titanspan.contracts.filesystem import FilesystemManager as ManagerContract
+from titanspan.contracts.filesystem import (
+    FilesystemManager as FilesystemManagerContract,
+)
 from titanspan.filesystem.manager import FilesystemManager
 
 
@@ -28,7 +30,7 @@ class FilesystemServiceProvider(Provider):
         super().__init__()
         self._base_path = Path(base_path)
         self.alias_service(FilesystemManager, "filesystem")
-        self.alias_service(FilesystemManager, ManagerContract)
+        self.alias_service(FilesystemManager, FilesystemManagerContract)
 
     @provide(scope=Scope.APP)
     async def manager(

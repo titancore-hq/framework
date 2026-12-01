@@ -8,7 +8,7 @@ from typing import cast
 
 from titanspan.config import Repository
 from titanspan.container import Provider, Scope, provide
-from titanspan.contracts.hashing import HashManager as ManagerContract
+from titanspan.contracts.hashing import HashManager as HashManagerContract
 from titanspan.hashing.manager import HashManager
 
 
@@ -25,7 +25,7 @@ class HashingServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(HashManager, "hash")
-        self.alias_service(HashManager, ManagerContract)
+        self.alias_service(HashManager, HashManagerContract)
 
     @provide(scope=Scope.APP)
     def manager(self, config: Repository) -> HashManager:

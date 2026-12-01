@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.database_models import Article
+from tests.fixtures.database_models import Article
 
 from titanspan.database import Database, DatabaseSession, Model, Query
 

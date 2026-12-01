@@ -5,7 +5,7 @@ This test exercises the provider boundary without opening a PostgreSQL socket.
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.database_models import Article, Author
+from tests.fixtures.database_models import Article, Author
 
 from titanspan import Application
 from titanspan.database import (

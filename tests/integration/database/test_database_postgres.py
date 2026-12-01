@@ -5,7 +5,7 @@ fluent API for all application-level database operations.
 """
 
 import pytest
-from tests.database_models import Article, Author
+from tests.fixtures.database_models import Article, Author
 
 from titanspan.database import Database
 

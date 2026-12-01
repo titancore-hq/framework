@@ -28,7 +28,8 @@ class LoadEnvironmentVariables:
         This declaration defines a documented Titanspan boundary.
         """
         environment = Env()
-        app.set_context(Env, environment)
+        app.instance(Env, environment)
+        app.alias(Env, "env")
 
         values = {
             key: value

@@ -64,6 +64,26 @@ class Container(ContainerContract):
         self._started = False
         self._closed = False
 
+    def __getitem__(self, abstract: object) -> object:
+        """Resolve a registration through array-style container access.
+
+        Args:
+            abstract: Key whose registration should be resolved.
+
+        Returns:
+            The resolved registration.
+        """
+        return self.make(abstract)
+
+    def __setitem__(self, abstract: object, value: object) -> None:
+        """Register an instance through array-style container access.
+
+        Args:
+            abstract: Key used to retrieve the instance.
+            value: Instance returned for the key.
+        """
+        self.instance(abstract, value)
+
     @property
     def services(self) -> Self:
         """Return this active public services facade.
@@ -369,18 +389,6 @@ class Container(ContainerContract):
         self._resolved.clear()
         self._rebuild_native()
         return self
-
-    def set_context(self, key: object, value: object) -> None:
-        """Set an application-scoped context value.
-
-        Args:
-            key: Context key used by a provider.
-            value: Value made available to providers.
-        """
-        self._ensure_mutable()
-        self._base_context[key] = value
-        if key not in self._bindings:
-            self._context[key] = value
 
     async def startup(self) -> None:
         """Start the native resolver once.

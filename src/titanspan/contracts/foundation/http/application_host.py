@@ -32,6 +32,13 @@ class ApplicationHost(Protocol):
         """
         ...
 
+    def bootstrap(self) -> None:
+        """Prepare application repositories before HTTP integration.
+
+        Bootstrap runs before the native resolver is handed to FastAPI.
+        """
+        ...
+
     async def startup(self) -> None:
         """Start the application lifecycle before serving requests.
 

@@ -85,6 +85,20 @@ def test_singleton_and_instance_share_registered_objects() -> None:
     assert not container.bound("value")
 
 
+def test_array_access_reads_and_registers_instances() -> None:
+    """Expose Laravel-style array access over public registrations.
+
+    Array reads resolve a key and array assignment delegates to instance
+    registration without introducing a separate storage mechanism.
+    """
+    container = Container()
+    value = object()
+
+    container["value"] = value
+
+    assert container["value"] is value
+
+
 def test_conditional_bindings_aliases_and_flush() -> None:
     """Cover conditional registration and alias operations.
 
@@ -166,14 +180,13 @@ def test_make_parameters_and_callback_resolution() -> None:
 
 
 def test_non_callable_binding_and_context_mutation() -> None:
-    """Resolve a literal binding and update an existing context key.
+    """Resolve a literal binding through the public instance API.
 
     Literal values use the application context path rather than a factory.
     """
     container = Container()
     value = object()
-    container.bind("value", value)
-    container.set_context("value", object())
+    container.instance("value", value)
 
     assert container.make("value") is value
 

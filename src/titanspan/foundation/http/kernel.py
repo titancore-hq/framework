@@ -65,6 +65,7 @@ class Kernel:
         if self._configured:
             return
 
+        self._application.bootstrap()
         native_container = cast(
             "Callable[[], AsyncContainer]",
             attrgetter("_native_container")(self._application),

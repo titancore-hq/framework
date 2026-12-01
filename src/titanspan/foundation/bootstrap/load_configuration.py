@@ -34,7 +34,8 @@ class LoadConfiguration:
             TypeError: If a YAML file does not contain a mapping.
         """
         config = Repository()
-        app.set_context(Repository, config)
+        app.instance(Repository, config)
+        app.alias(Repository, "config")
 
         config_path = app.path("config")
         if not config_path.is_dir():

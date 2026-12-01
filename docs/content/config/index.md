@@ -22,11 +22,11 @@ from titanspan import Application
 application = Application()
 application.bootstrap()
 
-assert application.config("app.name") == "Titanspan application"
-assert application.config.boolean("app.debug") is False
+assert application["config"]("app.name") == "Titanspan application"
+assert application["config"].boolean("app.debug") is False
 ```
 
 Environment values are loaded separately by `LoadEnvironmentVariables`, which
-creates and binds `application.env`. Configuration loading does not own
+creates and binds `application["env"]`. Configuration loading does not own
 environment parsing or dependency resolution. Dishka receives both
 repositories through the same native application context as other providers.

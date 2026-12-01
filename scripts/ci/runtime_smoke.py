@@ -29,6 +29,8 @@ from titanspan.foundation.http import Kernel
 if TYPE_CHECKING:
     from httpx2 import Client
 
+    from titanspan.config import Repository
+
 HTTP_OK = 200
 
 
@@ -44,7 +46,8 @@ def main() -> int:
     application = Application(providers=(SmokeProvider(),))
     kernel = Kernel(application)
     application.bootstrap()
-    application.config.set("app.name", "Installed Titanspan")
+    config = cast("Repository", application["config"])
+    config.set("app.name", "Installed Titanspan")
 
     @kernel.asgi.get("/health")
     @inject

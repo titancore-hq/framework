@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 
     from titanspan.contracts.bootstrapper import Bootstrapper
     from titanspan.contracts.container import Container
-    from titanspan.contracts.support.repository import Repository
 
 
 @runtime_checkable
@@ -32,24 +31,22 @@ class Application(Protocol):
         """
         ...
 
-    @property
-    def env(self) -> Repository:
-        """Get the application environment repository.
+    def __getitem__(self, key: object) -> object:
+        """Resolve an application registration through array access.
 
         This declaration defines a documented Titanspan boundary.
         """
         ...
 
-    @property
-    def config(self) -> Repository:
-        """Get the application configuration repository.
+    def instance(self, abstract: object, value: object) -> Self:
+        """Register an application instance through the public container.
 
         This declaration defines a documented Titanspan boundary.
         """
         ...
 
-    def set_context(self, key: object, value: object) -> None:
-        """Bind a value in the native application context.
+    def alias(self, abstract: object, alias: object) -> Self:
+        """Register an alternate application key.
 
         This declaration defines a documented Titanspan boundary.
         """

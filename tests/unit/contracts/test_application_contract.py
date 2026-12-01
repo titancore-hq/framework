@@ -24,8 +24,7 @@ class FakeApplication:
         This declaration defines a documented Titanspan boundary.
         """
         self._base_path = Path("titanspan")
-        self._env = object()
-        self._config = object()
+        self._registrations: dict[object, object] = {}
         self._services = object()
 
     @property
@@ -36,21 +35,42 @@ class FakeApplication:
         """
         return self._base_path
 
-    @property
-    def env(self) -> object:
-        """Return the fake environment repository.
+    def __getitem__(self, key: object) -> object:
+        """Resolve one fake application registration.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            key: Registration key to resolve.
+
+        Returns:
+            The fake registration.
         """
-        return self._env
+        return self._registrations[key]
 
-    @property
-    def config(self) -> object:
-        """Return the fake configuration repository.
+    def instance(self, abstract: object, value: object) -> "FakeApplication":
+        """Register one fake application instance.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            abstract: Registration key.
+            value: Registration value.
+
+        Returns:
+            This fake application for fluent composition.
         """
-        return self._config
+        self._registrations[abstract] = value
+        return self
+
+    def alias(self, abstract: object, alias: object) -> "FakeApplication":
+        """Register one fake alias for an existing registration.
+
+        Args:
+            abstract: Existing registration key.
+            alias: Alternate registration key.
+
+        Returns:
+            This fake application for fluent composition.
+        """
+        self._registrations[alias] = self._registrations[abstract]
+        return self
 
     @property
     def environment_file_path(self) -> Path:
@@ -103,13 +123,6 @@ class FakeApplication:
         """
         del bootstrappers
 
-    def set_context(self, key: object, value: object) -> None:
-        """Provide the native context binding operation.
-
-        This declaration defines a documented Titanspan boundary.
-        """
-        del key, value
-
     async def startup(self) -> None:
         """Provide the asynchronous startup operation.
 
@@ -159,8 +172,8 @@ def test_application_protocol_exposes_expected_public_names() -> None:
 
     assert names == {
         "base_path",
-        "env",
-        "config",
+        "instance",
+        "alias",
         "environment_file_path",
         "services",
         "path",
@@ -168,7 +181,6 @@ def test_application_protocol_exposes_expected_public_names() -> None:
         "has_been_bootstrapped",
         "bootstrap",
         "bootstrap_with",
-        "set_context",
         "startup",
         "shutdown",
     }

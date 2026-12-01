@@ -83,7 +83,6 @@ def test_application_public_methods_use_snake_case() -> None:
         "path",
         "rebind",
         "resolved",
-        "set_context",
         "singleton",
         "singleton_if",
         "bootstrap_with",

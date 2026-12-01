@@ -8,15 +8,15 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from titanspan.config import Repository
 from titanspan.foundation.bootstrap import (
     LoadConfiguration,
     LoadEnvironmentVariables,
 )
-from titanspan.support import Env
 
 if TYPE_CHECKING:
+    from titanspan.config import Repository
     from titanspan.contracts import Application
+    from titanspan.support import Env
 
 pytestmark = pytest.mark.unit
 
@@ -35,28 +35,42 @@ class FakeApplication:
         self.environment_file_path = path
         self._context: dict[object, object] = {}
 
-    @property
-    def env(self) -> Env:
-        """Return the environment repository bound by its bootstrapper.
+    def __getitem__(self, key: object) -> object:
+        """Resolve one repository through array-style access.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            key: Repository key registered by a bootstrapper.
+
+        Returns:
+            The registered repository.
         """
-        return cast("Env", self._context[Env])
+        return self._context[key]
 
-    @property
-    def config(self) -> Repository:
-        """Return the configuration repository bound by its bootstrapper.
+    def instance(self, abstract: object, value: object) -> "FakeApplication":
+        """Register one repository through the public container API.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            abstract: Native repository key.
+            value: Repository instance to register.
+
+        Returns:
+            This fake application for fluent composition.
         """
-        return cast("Repository", self._context[Repository])
+        self._context[abstract] = value
+        return self
 
-    def set_context(self, key: object, value: object) -> None:
-        """Bind one repository in the shared application context.
+    def alias(self, abstract: object, alias: object) -> "FakeApplication":
+        """Register the application-facing alias for a repository.
 
-        This declaration defines a documented Titanspan boundary.
+        Args:
+            abstract: Native repository key.
+            alias: String key used by array-style access.
+
+        Returns:
+            This fake application for fluent composition.
         """
-        self._context[key] = value
+        self._context[alias] = self._context[abstract]
+        return self
 
     def path(self, *parts: str) -> Path:
         """Join trusted parts beneath the fake application root.
@@ -90,9 +104,10 @@ def test_loader_reads_dotenv_values_and_process_overrides(
     application = FakeApplication(environment_file)
     LoadEnvironmentVariables().bootstrap(cast("Application", application))
 
-    assert application.env.string("TITANSPAN_NAME") == "from-process"
-    assert application.env.boolean("TITANSPAN_ENABLED") is True
-    assert application.env.get("TITANSPAN_NULL") is None
+    environment = cast("Env", application["env"])
+    assert environment.string("TITANSPAN_NAME") == "from-process"
+    assert environment.boolean("TITANSPAN_ENABLED") is True
+    assert environment.get("TITANSPAN_NULL") is None
 
 
 def test_loader_ignores_unset_dotenv_entries(tmp_path: Path) -> None:
@@ -106,7 +121,8 @@ def test_loader_ignores_unset_dotenv_entries(tmp_path: Path) -> None:
 
     LoadEnvironmentVariables().bootstrap(cast("Application", application))
 
-    assert not application.env.has("TITANSPAN_UNSET")
+    environment = cast("Env", application["env"])
+    assert not environment.has("TITANSPAN_UNSET")
 
 
 def test_configuration_loader_reads_yaml_groups(tmp_path: Path) -> None:
@@ -124,8 +140,9 @@ def test_configuration_loader_reads_yaml_groups(tmp_path: Path) -> None:
 
     LoadConfiguration().bootstrap(cast("Application", application))
 
-    assert application.config("app.name") == "Titanspan"
-    assert application.config.boolean("app.debug") is False
+    configuration = cast("Repository", application["config"])
+    assert configuration("app.name") == "Titanspan"
+    assert configuration.boolean("app.debug") is False
 
 
 def test_configuration_loader_treats_empty_yaml_as_an_empty_group(
@@ -142,7 +159,8 @@ def test_configuration_loader_treats_empty_yaml_as_an_empty_group(
 
     LoadConfiguration().bootstrap(cast("Application", application))
 
-    assert application.config.dict("app") == {}
+    configuration = cast("Repository", application["config"])
+    assert configuration.dict("app") == {}
 
 
 def test_configuration_loader_rejects_non_mapping_yaml(

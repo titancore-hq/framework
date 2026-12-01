@@ -84,7 +84,8 @@ application.bootstrap_with((LoadConfiguration,))
 ```
 
 Each bootstrapper creates and binds the repositories it owns through the
-application's native context.
+application's public container API. Access them with `application["env"]` and
+`application["config"]`.
 
 The current foundation does not include application discovery, implicit
 global state, a custom service registry, or component auto-registration.

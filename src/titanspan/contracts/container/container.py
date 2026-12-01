@@ -29,6 +29,20 @@ class Container(Protocol):
     Implementations may delegate all construction to a native resolver.
     """
 
+    def __getitem__(self, abstract: object) -> object:
+        """Resolve a registration through array-style container access.
+
+        Array-style access is a shorthand for synchronous resolution.
+        """
+        ...
+
+    def __setitem__(self, abstract: object, value: object) -> None:
+        """Register an instance through array-style container access.
+
+        Array-style assignment is a shorthand for instance registration.
+        """
+        ...
+
     @property
     def services(self) -> Self:
         """Return the active public services facade.

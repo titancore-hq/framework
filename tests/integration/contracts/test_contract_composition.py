@@ -21,4 +21,4 @@ def test_application_and_environment_implement_contracts() -> None:
     application.bootstrap()
 
     assert isinstance(application, ApplicationContract)
-    assert isinstance(application.env, Repository)
+    assert isinstance(application["env"], Repository)

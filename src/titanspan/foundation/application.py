@@ -69,31 +69,26 @@ class Application(Container, ApplicationContract):
         """
         return self._base_path
 
-    @property
-    def env(self) -> Env:
-        """Return the application environment repository.
+    def __getitem__(self, key: object) -> object:
+        """Resolve an application registration through array access.
+
+        Environment and configuration keys are unavailable until their
+        bootstrapters register them through the public container API.
+
+        Args:
+            key: Registration key to resolve.
 
         Returns:
-            The mutable environment repository populated during bootstrap.
-        """
-        environment = self._context.get(Env)
-        if not isinstance(environment, Env):
-            message = "The environment repository is not bootstrapped."
-            raise ApplicationLifecycleError(message)
-        return environment
+            The resolved application registration.
 
-    @property
-    def config(self) -> ConfigRepository:
-        """Return the application configuration repository.
-
-        Returns:
-            The mutable configuration repository populated during bootstrap.
+        Raises:
+            ApplicationLifecycleError: If a built-in repository is requested
+                before bootstrap has registered it.
         """
-        config = self._context.get(ConfigRepository)
-        if not isinstance(config, ConfigRepository):
-            message = "The configuration repository is not bootstrapped."
+        if key in ("env", "config") and not self.bound(key):
+            message = f"The application registration [{key}] is not ready."
             raise ApplicationLifecycleError(message)
-        return config
+        return super().__getitem__(key)
 
     @property
     def environment_file_path(self) -> Path:

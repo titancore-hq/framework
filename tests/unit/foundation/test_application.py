@@ -59,6 +59,7 @@ def test_application_runs_external_bootstrappers_in_order() -> None:
     assert calls == [("environment", True), ("configuration", True)]
     application.bootstrap_with((RecordingBootstrapper("ignored", calls),))
     assert calls == [("environment", True), ("configuration", True)]
+    assert not hasattr(application, "set_context")
 
 
 def test_application_repositories_are_bound_during_bootstrap(
@@ -72,14 +73,14 @@ def test_application_repositories_are_bound_during_bootstrap(
     application = Application(base_path=tmp_path)
 
     with pytest.raises(ApplicationLifecycleError):
-        _ = application.env
+        _ = application["env"]
     with pytest.raises(ApplicationLifecycleError):
-        _ = application.config
+        _ = application["config"]
 
     application.bootstrap()
 
-    assert isinstance(application.env, Env)
-    assert isinstance(application.config, Repository)
+    assert isinstance(application["env"], Env)
+    assert isinstance(application["config"], Repository)
 
 
 def test_application_exposes_environment_file_configuration(

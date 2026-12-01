@@ -4,10 +4,14 @@ This declaration defines a documented Titanspan boundary.
 """
 
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from titanspan import Application
+
+if TYPE_CHECKING:
+    from titanspan.support import Env
 
 pytestmark = [pytest.mark.integration, pytest.mark.architecture]
 
@@ -34,8 +38,9 @@ async def test_application_bootstrap_loads_environment_before_services(
 
     async with application:
         assert application.has_been_bootstrapped()
-        assert application.env.boolean("TITANSPAN_FEATURE") is True
-        assert application.env.string("TITANSPAN_LABEL") == "from-process"
+        environment = cast("Env", application["env"])
+        assert environment.boolean("TITANSPAN_FEATURE") is True
+        assert environment.string("TITANSPAN_LABEL") == "from-process"
         assert application.services is not None
 
 

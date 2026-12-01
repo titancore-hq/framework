@@ -12,13 +12,17 @@ from packaging.requirements import Requirement
 pytestmark = pytest.mark.unit
 RUNTIME_DEPENDENCIES = {
     "alembic",
+    "argon2-cffi",
+    "bcrypt",
     "dishka",
     "fastapi",
+    "fsspec",
     "pgvector",
     "psycopg",
     "python-dotenv",
     "pyyaml",
     "redis",
+    "s3fs",
     "sqlalchemy",
 }
 QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}

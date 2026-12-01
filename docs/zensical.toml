@@ -19,6 +19,8 @@ nav = [
     "foundation/index.md",
     "config/index.md",
     "cache/index.md",
+    "hashing/index.md",
+    "filesystem/index.md",
     "database/index.md",
     "architecture/index.md",
     "testing/index.md",

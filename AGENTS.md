@@ -50,6 +50,11 @@ Cache support is limited to Redis through redis-py. The cache repository owns
 namespacing and value serialization, while Redis owns transport and atomic
 operations. Do not add memory, filesystem, or alternate cache backends.
 
+Hashing delegates password operations to argon2-cffi and bcrypt. New hashes
+default to Argon2id. Filesystem disks support local storage and S3-compatible
+object storage, including R2, through fsspec and s3fs. Keep transport and
+cryptography inside those dependencies.
+
 ## framework-shaped boundaries
 
 - Keep the public API framework-shaped and small. `Application` accepts only
@@ -70,8 +75,8 @@ operations. Do not add memory, filesystem, or alternate cache backends.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titanspan.facades` and remain thin proxies. `App`,
-  `Config`, `Env`, `Log`, `Route`, and `DB` are the retained facades; do not
-  add facades for modules that do not exist.
+  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, and `DB` are
+  the retained facades. Add facades for implemented modules only.
 - Keep database responsibilities split by class: `database.py` owns the
   engine and migrations, `session.py` owns model writes and query entry
   points, and `query.py` owns SQLAlchemy statement building. PostgreSQL,

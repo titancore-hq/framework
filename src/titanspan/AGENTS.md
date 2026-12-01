@@ -22,8 +22,8 @@ HTTP-agnostic and the skeleton owns kernel instantiation.
 
 Keep facade classes in `titanspan.facades` and make them thin proxies over
 application-owned services. The retained facades are `App`, `Cache`, `Config`,
-`Env`, `Log`, `Route`, and `DB`. Use the active application scope for
-facade access during HTTP requests.
+`Env`, `Hash`, `Storage`, `Log`, `Route`, and `DB`. Use the active application
+scope for facade access during HTTP requests.
 
 Name application service-provider modules `service_provider.py` and concrete
 classes `<Module>ServiceProvider`. Keep `container/provider.py` reserved for

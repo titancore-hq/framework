@@ -1,0 +1,48 @@
+"""Compose configured hashing through the application container.
+
+Explicit provider registration activates the module.
+"""
+
+from collections.abc import Mapping
+from typing import cast
+
+from titanspan.config import Repository
+from titanspan.container import Provider, Scope, provide
+from titanspan.contracts.hashing import HashManager as ManagerContract
+from titanspan.hashing.manager import HashManager
+
+
+class HashingServiceProvider(Provider):
+    """Provide one application-owned manager.
+
+    Settings are read after configuration bootstrap.
+    """
+
+    def __init__(self) -> None:
+        """Register the manager alias.
+
+        The container owns manager resolution.
+        """
+        super().__init__()
+        self.alias_service(HashManager, "hash")
+        self.alias_service(HashManager, ManagerContract)
+
+    @provide(scope=Scope.APP)
+    def manager(self, config: Repository) -> HashManager:
+        """Build the configured manager.
+
+        Args:
+            config: Application-owned configuration repository.
+
+        Returns:
+            Application-scoped manager.
+        """
+        values = config.get("hashing", {})
+        if not isinstance(values, Mapping):
+            message = "Hashing configuration must be a mapping."
+            raise TypeError(message)
+        settings = cast("Mapping[str, object]", values)
+        return HashManager(settings)
+
+
+__all__ = ["HashingServiceProvider"]

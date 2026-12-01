@@ -5,6 +5,11 @@ public release.
 
 ## Unreleased
 
+- Add application-owned hashing and filesystem services, contracts, and
+  facades. Hashing supports Argon2id and bcrypt. Disks support local and
+  S3-compatible storage, including R2.
+
+
 - Resolve facades and controller providers from the active application scope.
 - Use `RoutingServiceProvider`, `Env.normalize()`, `DB.session()`,
   `session.query()`, `Log.channel()`, `Cache.remember_forever()`, and

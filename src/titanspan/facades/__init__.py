@@ -8,7 +8,19 @@ from titanspan.facades.cache import Cache
 from titanspan.facades.config import Config
 from titanspan.facades.db import DB
 from titanspan.facades.env import Env
+from titanspan.facades.hash import Hash
 from titanspan.facades.log import Log
 from titanspan.facades.route import Route
+from titanspan.facades.storage import Storage
 
-__all__ = ["DB", "App", "Cache", "Config", "Env", "Log", "Route"]
+__all__ = [
+    "DB",
+    "App",
+    "Cache",
+    "Config",
+    "Env",
+    "Hash",
+    "Log",
+    "Route",
+    "Storage",
+]

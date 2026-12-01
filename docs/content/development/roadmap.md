@@ -13,7 +13,9 @@ The active framework provides application paths and lifecycle, an application
 configuration repository, container providers, a FastAPI application boundary,
 and a PostgreSQL database integration using SQLAlchemy, Psycopg 3, pgvector,
 and Alembic. The official skeleton exercises the application foundation with
-a working HTTP app.
+a working HTTP app. Hashing supports Argon2id and bcrypt. Filesystem disks
+support local storage and S3-compatible endpoints, including R2.
+Authentication and authorization are planned for API routes.
 
 ## Development sequence
 

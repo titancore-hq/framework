@@ -38,3 +38,26 @@ does not copy or modify their source code; see the upstream
 | Starlette | 1.10.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/starlette/1.10.0/) |
 | typing-extensions | 4.16.0 | PSF-2.0 | [PyPI](https://pypi.org/project/typing-extensions/4.16.0/) |
 | typing-inspection | 0.4.5 | MIT | [PyPI](https://pypi.org/project/typing-inspection/0.4.5/) |
+| aiobotocore | 3.10.0 | Apache-2.0 | [PyPI](https://pypi.org/project/aiobotocore/3.10.0/) |
+| aiohappyeyeballs | 2.7.1 | PSF-2.0 | [PyPI](https://pypi.org/project/aiohappyeyeballs/2.7.1/) |
+| aiohttp | 3.14.5 | Apache-2.0 AND MIT | [PyPI](https://pypi.org/project/aiohttp/3.14.5/) |
+| aioitertools | 0.13.0 | MIT | [PyPI](https://pypi.org/project/aioitertools/0.13.0/) |
+| aiosignal | 1.4.0 | Apache 2.0 | [PyPI](https://pypi.org/project/aiosignal/1.4.0/) |
+| argon2-cffi | 25.1.0 | MIT | [PyPI](https://pypi.org/project/argon2-cffi/25.1.0/) |
+| argon2-cffi-bindings | 26.2.0 | MIT | [PyPI](https://pypi.org/project/argon2-cffi-bindings/26.2.0/) |
+| attrs | 26.1.0 | MIT | [PyPI](https://pypi.org/project/attrs/26.1.0/) |
+| bcrypt | 5.0.0 | Apache-2.0 | [PyPI](https://pypi.org/project/bcrypt/5.0.0/) |
+| botocore | 1.43.117 | Apache-2.0 | [PyPI](https://pypi.org/project/botocore/1.43.117/) |
+| cffi | 2.1.1 | MIT-0 | [PyPI](https://pypi.org/project/cffi/2.1.1/) |
+| frozenlist | 1.8.0 | Apache-2.0 | [PyPI](https://pypi.org/project/frozenlist/1.8.0/) |
+| fsspec | 2026.9.0 | BSD-3-Clause | [PyPI](https://pypi.org/project/fsspec/2026.9.0/) |
+| jmespath | 1.1.0 | MIT | [PyPI](https://pypi.org/project/jmespath/1.1.0/) |
+| multidict | 7.2.1 | Apache-2.0 | [PyPI](https://pypi.org/project/multidict/7.2.1/) |
+| propcache | 0.5.4 | Apache-2.0 | [PyPI](https://pypi.org/project/propcache/0.5.4/) |
+| pycparser | 3.12 | BSD-3-Clause | [PyPI](https://pypi.org/project/pycparser/3.12/) |
+| python-dateutil | 2.9.0.post0 | Dual License | [PyPI](https://pypi.org/project/python-dateutil/2.9.0.post0/) |
+| s3fs | 2026.9.0 | BSD | [PyPI](https://pypi.org/project/s3fs/2026.9.0/) |
+| six | 1.17.0 | MIT | [PyPI](https://pypi.org/project/six/1.17.0/) |
+| urllib3 | 2.8.0 | MIT | [PyPI](https://pypi.org/project/urllib3/2.8.0/) |
+| wrapt | 2.5.2 | BSD-2-Clause | [PyPI](https://pypi.org/project/wrapt/2.5.2/) |
+| yarl | 1.25.1 | Apache-2.0 | [PyPI](https://pypi.org/project/yarl/1.25.1/) |

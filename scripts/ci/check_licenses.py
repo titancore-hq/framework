@@ -20,6 +20,13 @@ PINNED_REQUIREMENT_LINE = re.compile(
     r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^;\s\\]+)"
 )
 ALLOWED_LICENSES = {
+    "Apache Software License",
+    "Apache Software License; BSD License",
+    "Apache-2.0 AND MIT",
+    "BSD License",
+    "BSD-2-Clause",
+    "MIT-0",
+    "Python Software Foundation License",
     "Apache-2.0",
     "BSD-3-Clause",
     "LGPL-3.0-only",

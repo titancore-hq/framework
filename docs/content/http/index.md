@@ -114,3 +114,8 @@ Framework routes, included native routers, and direct `kernel.asgi` routes share
 FastAPI's actual request body cache. Host-validated endpoint body arguments
 can be combined with framework request input. Application input validation
 continues to use the host's supported type declarations and Pydantic models.
+
+Use `await request.validate(Schema)` to validate combined input with an
+application Pydantic model. The kernel returns field errors with status 422.
+See [validation](../validation/index.md) for the factory, facade, and model
+constraints.

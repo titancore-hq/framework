@@ -5,6 +5,9 @@ public release.
 
 ## Unreleased
 
+- Add Pydantic validation outcomes, an application factory and facade, and
+  request validation with 422 field error responses.
+
 - Integrate immutable pipelines with application container resolution and a
   facade. Add native asyncio concurrency and thread/process parallel execution.
 - Repair container registration recovery, request scope injection, facade

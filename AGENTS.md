@@ -67,6 +67,11 @@ corresponding Base-prefixed class name. The kernel registers the HTTP
 request provider automatically. Keep body parsing and response transport
 with FastAPI and Starlette.
 
+Validation delegates to Pydantic object models and constraints. Keep the
+factory stateless, protocols in contracts, and field errors in the validation
+module. The HTTP kernel owns 422 responses. Do not add a rule parser or
+validation engine.
+
 Pipelines execute sequential stages and resolve class stages through the
 existing container. Concurrency delegates to asyncio TaskGroup and native
 threads; parallel execution delegates to native thread or spawned process
@@ -97,7 +102,7 @@ second resource registry.
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titanspan.facades` and remain thin proxies. `App`,
   `Auth`, `Gate`,
-  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, and `Parallel` are
+  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, `Parallel`, and `Validator` are
   the retained facades. Add facades for implemented modules only.
 - Keep database responsibilities split by class: `database.py` owns the
   engine and migrations, `session.py` owns model writes and query entry

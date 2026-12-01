@@ -5,7 +5,7 @@ Nested input lookup reuses the shared array support utilities.
 
 from collections.abc import Mapping
 from json import JSONDecodeError
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from starlette.datastructures import UploadFile as BaseUploadedFile
 from starlette.requests import Request as BaseRequest
@@ -16,6 +16,10 @@ from titanspan.contracts.http.types import FilesystemResolver
 from titanspan.http.exceptions import RequestParsingError
 from titanspan.http.uploaded_file import UploadedFile
 from titanspan.support import Arr
+from titanspan.validation.factory import Factory as ValidationFactory
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 
 class Request(RequestContract):
@@ -186,6 +190,22 @@ class Request(RequestContract):
         """
         values = await self.all()
         return values if key is None else Arr.get(values, key, default)
+
+    async def validate(
+        self, schema: "type[BaseModel]", *, strict: bool | None = None
+    ) -> dict[str, object]:
+        """Validate combined input through an application schema.
+
+        Args:
+            schema: Pydantic object model declaring input constraints.
+            strict: Optional override of model coercion behavior.
+
+        Returns:
+            Validated fields and schema defaults.
+        """
+        return ValidationFactory().validate(
+            await self.all(), schema, strict=strict
+        )
 
     async def has(self, key: str) -> bool:
         """Determine whether a field exists, including a null value.

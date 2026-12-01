@@ -8,6 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from pydantic import BaseModel
+
     from titanspan.contracts.auth import Authenticatable
     from titanspan.contracts.http.uploaded_file import UploadedFile
 
@@ -130,6 +132,20 @@ class Request(Protocol):
 
         Returns:
             Input value or the fallback.
+        """
+        ...
+
+    async def validate(
+        self, schema: type[BaseModel], *, strict: bool | None = None
+    ) -> dict[str, object]:
+        """Validate combined input through an application schema.
+
+        Args:
+            schema: Pydantic object model declaring input constraints.
+            strict: Optional override of model coercion behavior.
+
+        Returns:
+            Validated fields and schema defaults.
         """
         ...
 

@@ -31,6 +31,7 @@ Queues, AI workflows, and data-processing modules remain future work. See
 implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
 `pre-reset-2026-11-29` tag.
 
+Pydantic models supply input validation with field errors and API responses.
 Pipelines compose sequential stages through the application container.
 Concurrency runs independent async and I/O jobs; parallel execution uses
 native thread or process pools for I/O and CPU work.

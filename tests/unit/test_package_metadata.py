@@ -19,6 +19,7 @@ RUNTIME_DEPENDENCIES = {
     "fsspec",
     "pgvector",
     "psycopg",
+    "pydantic",
     "pyjwt",
     "python-dotenv",
     "python-multipart",

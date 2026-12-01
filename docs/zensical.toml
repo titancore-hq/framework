@@ -18,6 +18,7 @@ nav = [
   { "Framework foundation" = [
     "foundation/index.md",
     "http/index.md",
+    "validation/index.md",
     "config/index.md",
     "cache/index.md",
     "hashing/index.md",

@@ -17,6 +17,7 @@ from titanspan.facades.parallel import Parallel
 from titanspan.facades.pipeline import Pipeline
 from titanspan.facades.route import Route
 from titanspan.facades.storage import Storage
+from titanspan.facades.validator import Validator
 
 __all__ = [
     "DB",
@@ -33,4 +34,5 @@ __all__ = [
     "Pipeline",
     "Route",
     "Storage",
+    "Validator",
 ]

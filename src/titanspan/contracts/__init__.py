@@ -22,6 +22,8 @@ from titanspan.contracts.logging import Logger, LogManager
 from titanspan.contracts.parallel import ParallelManager
 from titanspan.contracts.routing import Router, RouterGroupContext
 from titanspan.contracts.support import HtmlRenderable
+from titanspan.contracts.validation import Factory as ValidationFactory
+from titanspan.contracts.validation import Validator
 
 __all__ = [
     "Ability",
@@ -50,4 +52,6 @@ __all__ = [
     "RouterGroupContext",
     "UploadedFile",
     "UserProvider",
+    "ValidationFactory",
+    "Validator",
 ]

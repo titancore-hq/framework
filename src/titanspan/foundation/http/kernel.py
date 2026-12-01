@@ -28,6 +28,7 @@ from titanspan.http.context import request_context
 from titanspan.http.exceptions import RequestParsingError
 from titanspan.http.service_provider import HttpServiceProvider
 from titanspan.routing import RoutingServiceProvider, install_routes
+from titanspan.validation.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -117,6 +118,9 @@ class Kernel:
         self._asgi.add_exception_handler(AuthorizationError, self._access_error)
         self._asgi.add_exception_handler(RequestParsingError, self._input_error)
         self._asgi.add_exception_handler(
+            ValidationError, self._validation_error
+        )
+        self._asgi.add_exception_handler(
             Exception,
             self._handle_exception,
         )
@@ -156,6 +160,19 @@ class Kernel:
         The response contains no echoed request contents.
         """
         return JSONResponse({"detail": str(exception)}, status_code=400)
+
+    async def _validation_error(
+        self, _request: object, exception: Exception
+    ) -> JSONResponse:
+        """Render expected schema failures with field messages.
+
+        Rejected input values and native error metadata are omitted.
+        """
+        validation = cast("ValidationError", exception)
+        return JSONResponse(
+            {"message": str(validation), "errors": validation.errors()},
+            status_code=422,
+        )
 
     async def _access_error(
         self, _request: object, exception: Exception

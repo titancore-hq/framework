@@ -15,7 +15,7 @@ official application skeleton demonstrates a working welcome and health
 endpoint, configuration, dependency injection, tests, and local development
 commands. The framework also provides Redis caching, password hashing,
 local and S3-compatible storage, JWT authentication, authorization gates,
-and HTTP request and response adapters. Pipelines compose sequential stages.
+HTTP request and response adapters, and Pydantic schema validation. Pipelines compose sequential stages.
 Native asyncio, thread, and process adapters execute independent work.
 
 ## Next development sequence

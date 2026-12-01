@@ -463,7 +463,7 @@ jobs:
       - name: Run portable public API checks
         run: >-
           uv run --locked pytest tests/unit/test_public_api.py
-          tests/unit/test_native_api_names.py -m unit -q
+          tests/unit/test_container_api_names.py -m unit -q
 
   dependency-audit:
     name: "Security: Python dependency audit"

@@ -154,5 +154,11 @@ response = EventStreamResponse(events())
 Use `raw_data` for text without JSON encoding. FastAPI validates event names,
 IDs and retry intervals. Applications own event payloads, authorization and
 resource acquisition. Resources acquired by a generator should be released
-in its `finally` block. The response adds no producer queue or replay store;
-reconnection replay and heartbeat scheduling remain application concerns.
+in its `finally` block. The response waits for each transport send before it
+reads the next event. A proxy or client can still buffer data.
+
+After sending headers, an unhandled source error interrupts the stream. It
+cannot replace the status or send a new JSON error response. An application
+can catch an expected error and emit a final event with safe details. The
+response sets no stream deadline and adds no replay store. Applications own
+stream deadlines, reconnection replay, and heartbeat scheduling.

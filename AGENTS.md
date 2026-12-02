@@ -15,11 +15,11 @@ The runtime exposes `Application`, framework-shaped facades, an
 application-owned configuration repository, a configured dependency resolver,
 and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
 pgvector, and Alembic. `Application` resolves its root, loads environment and
-trusted Python or YAML configuration, and manages the container lifecycle. The application
+YAML configuration, and manages the container lifecycle. The application
 skeleton instantiates the separate HTTP kernel. Database resources integrate
 through an explicit application provider. AI agents and durable workflows delegate to LangChain and LangGraph, with
-Redis checkpoints and existing concurrency services. Queues and dedicated
-data-processing modules remain future work.
+Redis checkpoints and existing concurrency services. Durable queues delegate to Taskiq Redis Streams; application events use
+Blinker. Dedicated data-processing modules remain future work.
 
 Project slogan: **Engineer beyond limits.**
 
@@ -180,9 +180,9 @@ development tools. Do not rewrite Git history or remove historical refs.
 
 ## Application adaptation boundaries
 
-Load trusted `config/*.py` mappings or literal YAML during the existing
-configuration bootstrap. Python files may read the loaded Env repository.
-Keep defaults out of `bootstrap/app.py`; do not implement YAML expressions.
+Load only `config/**/*.yaml` during configuration bootstrap. Declarative
+`!env [NAME, default]` references read the loaded Env repository. Keep class
+references and callbacks in application wiring; never execute config files.
 
 AuthServiceProvider owns guard and gate registration. The generic database
 user provider and abstract User model live in auth; applications supply model
@@ -201,3 +201,12 @@ Schema and Artisan are implemented facades; keep them in `facades`.
 
 Typed embeddings and rank fusion are reusable AI services. Keep product demo
 behavior, prompts, source schemas, filters and citations in applications.
+
+## Queue and event ownership
+
+Taskiq Redis Streams owns job delivery, retries and acknowledgements. Keep
+JSON payloads bounded, result metadata sanitized and native integrations
+private. Register jobs through the canonical container. Blinker owns signal
+registrations; event namespaces and listeners are application-owned. Reuse
+Concurrency and Parallel rather than creating execution engines. Post-commit
+publication must never imply an atomic database-and-broker transaction.

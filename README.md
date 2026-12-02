@@ -99,6 +99,6 @@ projects, please consider citing it:
 ```
 
 The framework also provides a separate Console kernel, environment-aware
-Python configuration, configured ORM account lookup, fluent schema declarations,
+YAML configuration, configured ORM account lookup, fluent schema declarations,
 model factories and seeders. See the Console, Configuration, Authentication
 and Database guides for implemented APIs and their current boundaries.

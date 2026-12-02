@@ -113,21 +113,24 @@ declare their own columns. The base supplies `get_auth_identifier()` and
 `get_auth_password()`. Override `auth_identifier_name` and
 `auth_password_name` when columns differ from `id` and `password`.
 
-In `config/auth.py`, import your model and declare:
+In `config/auth.yaml`, declare data and environment references:
+
+```yaml
+jwt:
+  secret: !env [APP_KEY, ""]
+providers:
+  users:
+    credentials: [email]
+    conditions:
+      active: true
+```
+
+After configuration bootstrap, register the model in application wiring:
 
 ```python
 from app.models.user import User
-from titancore.facades import Env
 
-config = {
-    "jwt": {"secret": Env.string("APP_KEY", "")},
-    "providers": {"users": {
-        "model": User,
-        "credentials": ["email"],
-        "conditions": {"active": True},
-    }},
-    "abilities": {},
-}
+application["config"].set("auth.providers.users.model", User)
 ```
 
 Register `AuthServiceProvider(users=DatabaseUserProvider)` alongside the existing

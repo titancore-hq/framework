@@ -74,3 +74,17 @@ Migration and seed commands are available when the database feature is
 registered. Environment setup preserves existing values and nonempty keys;
 it does not print secrets. Database extension installation, database creation
 and hosted infrastructure provisioning remain operator responsibilities.
+
+## Programmatic calls and workers
+
+Construct the kernel before application startup. Inside an active application,
+`await kernel.call(["command", "argument"])` borrows that lifecycle. Repeated
+calls and native help do not close the application. Nested callbacks may use
+`await Artisan.call([...])`; command input is isolated with context variables.
+Callback injection retains the existing synchronous container call boundary;
+use command classes for async constructor dependencies.
+
+Option arrays such as `{--tag=*}` collect repeated native option values.
+When a queue service is registered, `queue:work` delegates bounded receiving
+to that module. SIGINT and SIGTERM drain the receiver before app shutdown.
+Command discovery, generators and general scheduling are not implemented.

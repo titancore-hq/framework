@@ -43,5 +43,61 @@ class Schema:
         """
         Builder().drop_if_exists(name)
 
+    @staticmethod
+    def has_table(name: str) -> bool:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().has_table(name)
+
+    @staticmethod
+    def get_tables() -> list[str]:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().get_tables()
+
+    @staticmethod
+    def get_column_listing(name: str) -> list[str]:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().get_column_listing(name)
+
+    @staticmethod
+    def has_column(table: str, column: str) -> bool:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().has_column(table, column)
+
+    @staticmethod
+    def rename(source: str, destination: str) -> None:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().rename(source, destination)
+
+    @staticmethod
+    def rename_column(table: str, source: str, destination: str) -> None:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().rename_column(table, source, destination)
+
+    @staticmethod
+    def drop(name: str) -> None:
+        """Delegate the schema operation to the active native migration.
+
+        Trusted table and column identifiers remain application-owned.
+        """
+        return Builder().drop(name)
+
 
 __all__ = ["Schema"]

@@ -204,3 +204,27 @@ existing container. Seed data, idempotency and transaction policy remain
 application-owned. Configure `database.seeder` with the registered root class
 for the Console `db:seed` command. This API does not serialize or execute
 untrusted seed definitions.
+
+## Factories and schema inspection
+
+Factories expose a native Faker instance through `factory.faker`. States may
+be mappings or callbacks receiving the accumulated attributes.
+`after_making()` runs before persistence; `after_creating()` runs after commit.
+Native ORM relationships support `for_(parent, relationship)` and
+`has(related_factory, relationship)`. SQLAlchemy owns relationship cascades.
+`Model.factory()` resolves `database.factories.<model_name>_factory` and
+validates the conventional `<ModelName>Factory` against the selected model.
+
+Schema supports `has_table`, `has_column`, `get_tables`,
+`get_column_listing`, `rename`, `rename_column` and `drop` through native
+inspection and operations. `Seeder.call_once()` avoids repeated successful
+calls within that seeder instance.
+
+A `Migration` class may group `up()` and `down()` methods; expose their bound
+methods as the revision's `upgrade` and `downgrade` callbacks. Alembic retains
+revision declarations and execution. Invocation metadata is recorded through
+its public version callback inside the native PostgreSQL transaction.
+`Migrator.rollback_batch()` and `migrate:rollback` without a positive step
+reverse the last invocation's revisions in a linear history. Explicit
+`--step=N` retains native revision-step rollback. Branched histories require
+explicit native targets. No separate migration engine is introduced.

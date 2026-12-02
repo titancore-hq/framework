@@ -26,7 +26,14 @@ def configure_signature(parser: ArgumentParser, signature: str) -> None:
                 f"-{'-' if len(name) > 1 else ''}{name}"
                 for name in token[2:].split("|")
             ]
-            if separator:
+            if separator and default == "*":
+                parser.add_argument(
+                    *flags,
+                    action="append",
+                    default=[],
+                    help=description or None,
+                )
+            elif separator:
                 parser.add_argument(
                     *flags, default=default or None, help=description or None
                 )

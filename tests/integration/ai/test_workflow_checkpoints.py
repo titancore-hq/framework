@@ -183,3 +183,44 @@ async def test_conditional_workflow_streams_application_events(
     finally:
         await manager.close()
         await cache.close()
+
+
+async def test_retention_and_owned_thread_deletion(
+    checkpoint_redis_url: str,
+) -> None:
+    """Delete a selected thread without flushing another application.
+
+    Args:
+        checkpoint_redis_url: Real Redis JSON and search service.
+    """
+    first_cache = Repository(checkpoint_redis_url, prefix=uuid4().hex)
+    second_cache = Repository(checkpoint_redis_url, prefix=uuid4().hex)
+    first = AIManager({"checkpoints": {"ttl_minutes": 5}}, cache=first_cache)
+    second = AIManager(cache=second_cache)
+
+    def identity(state: ReportState) -> ReportState:
+        """Retain supplied application values.
+
+        Args:
+            state: Application-owned state.
+
+        Returns:
+            Unchanged state.
+        """
+        return state
+
+    workflow = first.workflow("retention", ReportState).step("save", identity)
+    other = second.workflow("retention", ReportState).step("save", identity)
+    try:
+        await workflow.run({"value": 1}, thread_id="same")
+        await other.run({"value": 2}, thread_id="same")
+        await workflow.forget(thread_id="same")
+        assert (await workflow.state(thread_id="same")).values is None
+        assert (await other.state(thread_id="same")).values == {"value": 2}
+        await first_cache.put("alive", True)
+        assert await first_cache.get("alive") is True
+    finally:
+        await first.close()
+        await second.close()
+        await first_cache.close()
+        await second_cache.close()

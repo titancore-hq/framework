@@ -17,10 +17,11 @@ commands. The framework also provides Redis caching, password hashing,
 local and S3-compatible storage, JWT authentication, authorization gates,
 HTTP request and response adapters, and Pydantic schema validation. Pipelines compose sequential stages.
 Native asyncio, thread, and process adapters execute independent work.
+Events use application-local native signals. Durable JSON queues delegate
+workers, retries and pending delivery to Taskiq Redis Streams.
 Console commands share application lifecycle and expose migration, seeding
 and environment setup. Schema declarations, model factories and seeders
-delegate execution to SQLAlchemy and Alembic. Trusted Python configuration
-files can read environment values during bootstrap.
+delegate execution to SQLAlchemy and Alembic. YAML environment references read the bootstrapped Env repository.
 AI agents support OpenAI and Anthropic, structured output, tools, and streamed
 text. Workflows delegate graph execution and durable Redis checkpoints to
 LangGraph. Public conversation history reuses those checkpoints.

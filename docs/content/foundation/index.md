@@ -170,3 +170,16 @@ bootstrap, container, exception handler and shutdown behavior. It loads
 `routes/console.py`; HTTP loads only `routes/api.py`. The application contract
 extends the container contract, so every application supports the same
 registration and resolution boundary without repeated interface declarations.
+
+## Explicit garbage collection
+
+Application shutdown requests one full native collection after owned service
+finalizers and facade cleanup. Repeated shutdown does not collect again.
+Requests, job dispatch and streaming chunks do not force collection.
+
+Developers may call `collect_garbage(generation=2)` from `titancore.support`
+after releasing a large batch. The helper delegates to Python's collector,
+returns its object count and skips overlapping calls through the helper.
+Automatic GC and thresholds remain unchanged. Call outside collector callbacks.
+It does not close resources, free reachable objects, or promise lower resident
+memory. Profile a workload before adding explicit collections to its hot path.

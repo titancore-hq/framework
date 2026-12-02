@@ -311,6 +311,21 @@ class Workflow[StateT](WorkflowContract[StateT]):
         )
         return cast("StateT", result)
 
+    async def forget(self, *, thread_id: str) -> None:
+        """Delete this workflow's selected durable thread.
+
+        Args:
+            thread_id: Authorized application-owned execution identifier.
+
+        Notes:
+            Stop active executions before deleting their checkpoints.
+        """
+        saver = await self._resources.checkpoints.get()
+        config = self._config(thread_id)
+        await saver.adelete_thread(
+            str(config.get("configurable", {})["thread_id"])
+        )
+
     async def state(self, *, thread_id: str) -> WorkflowState[StateT]:
         """Read a checkpoint projection without exposing engine state objects.
 

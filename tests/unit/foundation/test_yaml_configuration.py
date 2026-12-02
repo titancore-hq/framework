@@ -1,6 +1,6 @@
-"""Verify native configuration participates in the existing bootstrap.
+"""Verify YAML configuration participates in the existing bootstrap.
 
-Trusted executable mappings consume the already loaded environment repository.
+Declarative references consume the loaded environment repository.
 """
 
 from pathlib import Path
@@ -16,7 +16,7 @@ from titancore.foundation.bootstrap import default_bootstrappers
 pytestmark = pytest.mark.unit
 
 
-def test_python_configuration_reads_loaded_environment(
+def test_yaml_configuration_reads_loaded_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Apply dotenv defaults and process precedence in discovered files.
@@ -28,9 +28,8 @@ def test_python_configuration_reads_loaded_environment(
     (tmp_path / "config/nested").mkdir(parents=True)
     (tmp_path / ".env").write_text("EXAMPLE_NAME=dotenv\n")
     monkeypatch.setenv("EXAMPLE_NAME", "process")
-    (tmp_path / "config/app.py").write_text(
-        "from titancore.facades import Env\n"
-        'config = {"name": Env.get("EXAMPLE_NAME", "default")}\n'
+    (tmp_path / "config/app.yaml").write_text(
+        "name: !env [EXAMPLE_NAME, default]\n"
     )
     (tmp_path / "config/nested/service.yaml").write_text("enabled: true\n")
     application = Application(tmp_path)
@@ -40,39 +39,24 @@ def test_python_configuration_reads_loaded_environment(
     assert config.boolean("nested.service.enabled")
 
 
-@pytest.mark.parametrize("content", ["config = []\n", "value = {}\n"])
-def test_python_configuration_rejects_invalid_mapping(
-    tmp_path: Path, content: str
-) -> None:
-    """Require an explicit mapping and reject ambiguous file groups.
+def test_python_configuration_is_not_executed(tmp_path: Path) -> None:
+    """Ignore executable files in the configuration directory.
 
     Args:
-        tmp_path: Isolated root.
-        content: Invalid executable configuration.
+        tmp_path: Isolated application root.
     """
     (tmp_path / "config").mkdir()
-    (tmp_path / "config/app.py").write_text(content)
-    with pytest.raises(TypeError, match="must contain a map"):
-        Application(tmp_path).bootstrap_with(default_bootstrappers())
-
-
-def test_configuration_rejects_duplicate_group(tmp_path: Path) -> None:
-    """Reject competing file formats instead of silently replacing defaults.
-
-    Args:
-        tmp_path: Isolated root.
-    """
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config/app.py").write_text("config = {}\n")
-    (tmp_path / "config/app.yaml").write_text("name: duplicate\n")
-    with pytest.raises(ValueError, match="Duplicate configuration group"):
-        Application(tmp_path).bootstrap_with(default_bootstrappers())
+    (tmp_path / "config/app.py").write_text("raise RuntimeError\n")
+    application = Application(tmp_path)
+    application.bootstrap_with(default_bootstrappers())
+    config = cast("Repository", application.make(Repository))
+    assert not config.has("app")
 
 
 def test_configuration_scopes_environment_to_bootstrapping_application(
     tmp_path: Path,
 ) -> None:
-    """Isolate executable config from an enclosing application's facade scope.
+    """Isolate YAML references from an enclosing application's facade scope.
 
     Args:
         tmp_path: Root containing two independent applications.
@@ -82,9 +66,8 @@ def test_configuration_scopes_environment_to_bootstrapping_application(
         root = tmp_path / name
         (root / "config").mkdir(parents=True)
         (root / ".env").write_text(f"BOOTSTRAP_NAME={name}\n")
-        (root / "config/app.py").write_text(
-            "from titancore.facades import Env\n"
-            'config = {"name": Env.get("BOOTSTRAP_NAME")}\n'
+        (root / "config/app.yaml").write_text(
+            "name: !env [BOOTSTRAP_NAME, unknown]\n"
         )
         application = Application(root)
         if applications:

@@ -8,7 +8,7 @@ from typing import cast
 
 from alembic import op
 from alembic.operations import Operations
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint, inspect
 
 from titancore.database.schema.blueprint import Blueprint
 
@@ -110,6 +110,71 @@ class Builder:
                 postgresql_using=using or "btree",
                 postgresql_ops=dict(operators),
             )
+
+    def has_table(self, name: str) -> bool:
+        """Inspect whether a table exists in the selected PostgreSQL schema.
+
+        Args:
+            name: Trusted table identifier.
+        """
+        return inspect(self._operations.get_bind()).has_table(name)
+
+    def get_tables(self) -> list[str]:
+        """List tables through the native schema inspector.
+
+        Returns:
+            Table names visible in the selected schema.
+        """
+        return inspect(self._operations.get_bind()).get_table_names()
+
+    def get_column_listing(self, name: str) -> list[str]:
+        """List native table column identifiers.
+
+        Args:
+            name: Trusted table identifier.
+        """
+        return [
+            column["name"]
+            for column in inspect(self._operations.get_bind()).get_columns(name)
+        ]
+
+    def has_column(self, table: str, column: str) -> bool:
+        """Inspect whether a table contains a column.
+
+        Args:
+            table: Trusted table identifier.
+            column: Trusted column identifier.
+        """
+        return column in self.get_column_listing(table)
+
+    def rename(self, source: str, destination: str) -> None:
+        """Rename a table through native Alembic operations.
+
+        Args:
+            source: Existing table identifier.
+            destination: New table identifier.
+        """
+        self._operations.rename_table(source, destination)
+
+    def rename_column(self, table: str, source: str, destination: str) -> None:
+        """Rename a column through native Alembic operations.
+
+        Args:
+            table: Existing table identifier.
+            source: Existing column identifier.
+            destination: New column identifier.
+        """
+        self._operations.alter_column(
+            table, source, new_column_name=destination
+        )
+
+    def drop(self, name: str) -> None:
+        """Drop an existing table through native DDL.
+
+        Args:
+            name: Existing table identifier.
+        """
+        self._operations.drop_table(name)
 
     def drop_if_exists(self, name: str) -> None:
         """Drop a table through the native IF EXISTS operation.

@@ -3,16 +3,25 @@
 The existing database session owns writes and transaction boundaries.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
 from copy import copy
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
-from titancore.contracts.database import Database as DatabaseContract
+from faker import Faker
+
+from titancore.contracts.database.factory import Factory as FactoryContract
 from titancore.database.model import Model
+from titancore.support.callbacks import resolve_awaitable
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from titancore.contracts.database import Database as DatabaseContract
 
 
-class Factory[ModelT: Model](ABC):
+class Factory[ModelT: Model](FactoryContract[ModelT], ABC):
     """Build independent models from application-owned definitions.
 
     State and count methods return clones and never alter shared definitions.
@@ -25,8 +34,15 @@ class Factory[ModelT: Model](ABC):
 
         Application subclasses provide only their model and definition.
         """
+        self.faker = Faker()
+        self._after_making: tuple[Callable[[ModelT], None], ...] = ()
+        self._after_creating: tuple[Callable[[ModelT], object], ...] = ()
         self._count: int | None = None
-        self._states: tuple[Mapping[str, object], ...] = ()
+        self._states: tuple[
+            Mapping[str, object]
+            | Callable[[dict[str, object]], Mapping[str, object]],
+            ...,
+        ] = ()
 
     @abstractmethod
     def definition(self) -> dict[str, object]:
@@ -50,15 +66,65 @@ class Factory[ModelT: Model](ABC):
         result._count = count  # noqa: SLF001
         return result
 
-    def state(self, attributes: Mapping[str, object]) -> Self:
+    def state(
+        self,
+        attributes: Mapping[str, object]
+        | Callable[[dict[str, object]], Mapping[str, object]],
+    ) -> Self:
         """Append a copied attribute state.
 
         Args:
             attributes: State applied after the definition.
         """
         result = copy(self)
-        result._states = (*self._states, dict(attributes))  # noqa: SLF001
+        result._states = (  # noqa: SLF001
+            *self._states,
+            attributes if callable(attributes) else dict(attributes),
+        )
         return result
+
+    def after_making(self, callback: Callable[[ModelT], None]) -> Self:
+        """Append a synchronous callback after native model construction.
+
+        Args:
+            callback: Application model customization callback.
+        """
+        result = copy(self)
+        result._after_making = (*self._after_making, callback)  # noqa: SLF001
+        return result
+
+    def after_creating(self, callback: Callable[[ModelT], object]) -> Self:
+        """Append a sync or async callback after persistence commits.
+
+        Args:
+            callback: Application callback over the committed model.
+        """
+        result = copy(self)
+        result._after_creating = (  # noqa: SLF001
+            *self._after_creating,
+            callback,
+        )
+        return result
+
+    def for_(self, parent: Model, relationship: str) -> Self:
+        """Assign an existing parent through a native ORM relationship.
+
+        Args:
+            parent: Related application model.
+            relationship: Mapped relationship attribute.
+        """
+        return self.state({relationship: parent})
+
+    def has[RelatedT: Model](
+        self, factory: FactoryContract[RelatedT], relationship: str
+    ) -> Self:
+        """Build fresh related objects using native ORM cascade persistence.
+
+        Args:
+            factory: Related model factory and count declaration.
+            relationship: Mapped relationship attribute.
+        """
+        return self.state(lambda _values: {relationship: factory.make()})
 
     def make(
         self, attributes: Mapping[str, object] | None = None
@@ -74,6 +140,9 @@ class Factory[ModelT: Model](ABC):
         models = [
             self.model(**values) for values in self._attributes(attributes)
         ]
+        for model in models:
+            for callback in self._after_making:
+                callback(model)
         return models[0] if self._count is None else models
 
     def _attributes(
@@ -91,7 +160,7 @@ class Factory[ModelT: Model](ABC):
         for _index in range(1 if self._count is None else self._count):
             values = dict(self.definition())
             for state in self._states:
-                values.update(state)
+                values.update(state(dict(values)) if callable(state) else state)
             values.update(attributes or {})
             results.append(values)
         return results
@@ -110,11 +179,13 @@ class Factory[ModelT: Model](ABC):
         Returns:
             Committed native model objects.
         """
+        constructed = self.make(attributes)
+        models = constructed if isinstance(constructed, list) else [constructed]
         async with database.session() as session:
-            saved = [
-                await session.create(self.model, **values)
-                for values in self._attributes(attributes)
-            ]
+            saved = [await session.insert(model) for model in models]
+        for model in saved:
+            for callback in self._after_creating:
+                await resolve_awaitable(callback(model))
         return saved[0] if self._count is None else saved
 
 

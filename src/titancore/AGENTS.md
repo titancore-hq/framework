@@ -53,9 +53,9 @@ package. Add focused tests for lifecycle and dependency boundaries.
 
 ## Application adaptation boundaries
 
-Load trusted `config/*.py` mappings or literal YAML during the existing
-configuration bootstrap. Python files may read the loaded Env repository.
-Keep defaults out of `bootstrap/app.py`; do not implement YAML expressions.
+Load only `config/**/*.yaml` during configuration bootstrap. Declarative
+`!env [NAME, default]` references read the loaded Env repository. Keep class
+references and callbacks in application wiring; never execute config files.
 
 AuthServiceProvider owns guard and gate registration. The generic database
 user provider and abstract User model live in auth; applications supply model
@@ -74,3 +74,12 @@ Schema and Artisan are implemented facades; keep them in `facades`.
 
 Typed embeddings and rank fusion are reusable AI services. Keep product demo
 behavior, prompts, source schemas, filters and citations in applications.
+
+## Queue and event ownership
+
+Taskiq Redis Streams owns job delivery, retries and acknowledgements. Keep
+JSON payloads bounded, result metadata sanitized and native integrations
+private. Register jobs through the canonical container. Blinker owns signal
+registrations; event namespaces and listeners are application-owned. Reuse
+Concurrency and Parallel rather than creating execution engines. Post-commit
+publication must never imply an atomic database-and-broker transaction.

@@ -42,3 +42,17 @@ def test_signature_array_and_default_arguments() -> None:
     parser = ArgumentParser()
     configure_signature(parser, "sample {name=Guest} {tags*}")
     assert parser.parse_args(["Ada", "a", "b"]).tags == ["a", "b"]
+
+
+def test_option_array() -> None:
+    """Accumulate repeated option values using native argparse actions.
+
+    Each invocation receives an independent list default.
+    """
+    parser = ArgumentParser()
+    configure_signature(parser, "sample {--tag=*}")
+    assert parser.parse_args(["--tag", "one", "--tag", "two"]).tag == [
+        "one",
+        "two",
+    ]
+    assert parser.parse_args([]).tag == []

@@ -12,11 +12,11 @@ from titancore.foundation.bootstrap import (
     LoadConfiguration,
     LoadEnvironmentVariables,
 )
+from titancore.support import Env
 
 if TYPE_CHECKING:
     from titancore.config import Repository
     from titancore.contracts import Application
-    from titancore.support import Env
 
 pytestmark = pytest.mark.unit
 
@@ -33,7 +33,7 @@ class FakeApplication:
         This declaration defines a documented Titancore boundary.
         """
         self.environment_file_path = path
-        self._context: dict[object, object] = {}
+        self._context: dict[object, object] = {Env: Env()}
 
     def __getitem__(self, key: object) -> object:
         """Resolve one repository through array-style access.
@@ -45,6 +45,17 @@ class FakeApplication:
             The registered repository.
         """
         return self._context[key]
+
+    def make(self, key: object) -> object:
+        """Resolve a previously bound bootstrap repository.
+
+        Args:
+            key: Registered repository class or alias.
+
+        Returns:
+            The repository belonging to this application.
+        """
+        return self[key]
 
     def instance(self, abstract: object, value: object) -> "FakeApplication":
         """Register one repository through the public container API.

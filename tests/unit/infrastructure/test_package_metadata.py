@@ -14,8 +14,10 @@ RUNTIME_DEPENDENCIES = {
     "alembic",
     "argon2-cffi",
     "bcrypt",
+    "blinker",
     "dishka",
     "fastapi",
+    "faker",
     "fsspec",
     "httpx2",
     "langchain",
@@ -35,6 +37,8 @@ RUNTIME_DEPENDENCIES = {
     "redis",
     "s3fs",
     "sqlalchemy",
+    "taskiq",
+    "taskiq-redis",
 }
 QUALITY_TOOLS = {"pytest", "pyright", "ruff"}
 

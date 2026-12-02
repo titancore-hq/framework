@@ -4,6 +4,8 @@ Checkpoints use independent persistent keys rather than cache TTLs or flushes.
 """
 
 from asyncio import Lock
+from collections.abc import Mapping
+from math import isfinite
 from typing import cast
 from urllib.parse import quote
 
@@ -16,6 +18,7 @@ from titancore.ai.exceptions import (
     AIError,
 )
 from titancore.cache.repository import Repository
+from titancore.config import Repository as ConfigRepository
 
 
 class RedisCheckpointer:
@@ -24,12 +27,37 @@ class RedisCheckpointer:
     The cache repository retains connection-pool ownership.
     """
 
-    def __init__(self, cache: Repository | None) -> None:
+    def __init__(
+        self,
+        cache: Repository | None,
+        configuration: Mapping[str, object] | None = None,
+    ) -> None:
         """Retain the application cache without connecting to Redis.
 
         Args:
             cache: Redis repository owning the borrowed connection pool.
+            configuration: Optional native retention policy.
         """
+        settings = ConfigRepository(configuration or {})
+        ttl = settings.get("checkpoints.ttl_minutes")
+        if ttl is not None and (
+            isinstance(ttl, bool)
+            or not isinstance(ttl, (int, float))
+            or ttl <= 0
+            or not isfinite(ttl)
+        ):
+            message = "Checkpoint retention must be positive minutes."
+            raise ValueError(message)
+        self._ttl = (
+            {
+                "default_ttl": ttl,
+                "refresh_on_read": settings.boolean(
+                    "checkpoints.refresh_on_read", False
+                ),
+            }
+            if ttl is not None
+            else None
+        )
         self._cache = cache
         self._saver: AsyncRedisSaver | None = None
         self._lock = Lock()
@@ -61,6 +89,7 @@ class RedisCheckpointer:
                 # Cache escaping cannot produce the reserved %40ai namespace.
                 saver = AsyncRedisSaver(
                     redis_client=client,
+                    ttl=self._ttl,
                     checkpoint_prefix=f"%40ai:checkpoint:{namespace}",
                     checkpoint_write_prefix=(
                         f"%40ai:checkpoint-write:{namespace}"

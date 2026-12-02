@@ -19,7 +19,7 @@ class RootSeeder(Seeder):
 
         The base seeder owns container resolution.
         """
-        await self.call(RecordSeeder)
+        await self.call_once(RecordSeeder)
 
 
 __all__ = ["RootSeeder"]

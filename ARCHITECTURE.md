@@ -84,7 +84,7 @@ RedisJSON and RediSearch on database zero. Checkpoint namespaces stay separate
 from ordinary cache flushes. Application prompts, policies, and business
 records remain application concerns.
 
-Background queues, dedicated data-processing APIs, and RAG/MCP integrations
+Dedicated data-processing APIs and additional RAG/MCP integrations
 remain planned. The framework supplies no replacement engines for them.
 
 ## Application lifecycle
@@ -92,7 +92,7 @@ remain planned. The framework supplies no replacement engines for them.
 Application construction resolves a trusted base path and creates an empty
 application container. The application skeleton registers providers and
 instantiates the HTTP kernel. The kernel supplies the bootstrap sequence,
-which loads dotenv and trusted Python or YAML mappings. ASGI lifespan startup enters the
+which loads dotenv and YAML mappings. ASGI lifespan startup enters the
 container. Shutdown closes it so the resolver can finalize owned resources.
 The application can also be managed with an asynchronous context manager
 after an explicit `bootstrap_with` call.
@@ -118,3 +118,17 @@ writes. Seeders compose registered data declarations through the same
 container. Auth owns generic model lookup and gate provisioning. Product
 models, eligibility rules, prompts, demo data and source policies remain in
 applications. Native SDK embeddings and generic rank fusion belong to AI.
+
+## Durable jobs and events
+
+Events adapt Blinker signals through application-local namespaces. Queue
+providers register application jobs in the canonical container and delegate
+transport to Taskiq Redis Streams. Workers construct their own application
+resources. Native receivers bound concurrency and prefetch, and unsafe
+result metadata is removed before JSON persistence. Database post-commit
+callbacks publish after successful commit; they are not an atomic outbox.
+
+Alembic remains authoritative for applied revisions. Invocation batch metadata
+is recorded in the same PostgreSQL transaction through its public version
+callback. Last-batch rollback currently requires a linear revision history;
+explicit native revision rollback remains available.

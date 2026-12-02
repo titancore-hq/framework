@@ -12,6 +12,8 @@ from titancore.database.model import Model
 from titancore.database.query import Query
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from titancore.contracts.database import (
@@ -33,6 +35,28 @@ class DatabaseSession(DatabaseSessionContract):
             session: SQLAlchemy session whose lifecycle is managed externally.
         """
         self._session = session
+        self._commit_callbacks: list[Callable[[], Awaitable[object]]] = []
+
+    def after_commit(self, callback: Callable[[], Awaitable[object]]) -> None:
+        """Defer publication until this unit of work has committed.
+
+        Args:
+            callback: Async operation executed only after successful commit.
+
+        Notes:
+            Callback failure cannot undo committed data. Durable atomic
+            publication requires an application outbox transaction.
+        """
+        self._commit_callbacks.append(callback)
+
+    async def _committed(self) -> None:
+        """Run callbacks after the native transaction and connection close.
+
+        Callbacks are discarded after their single delivery attempt.
+        """
+        callbacks, self._commit_callbacks = self._commit_callbacks, []
+        for callback in callbacks:
+            await callback()
 
     def query[ModelT: Model](self, model: type[ModelT]) -> Query[ModelT]:
         """Start a fluent query for a mapped model.
@@ -77,7 +101,17 @@ class DatabaseSession(DatabaseSessionContract):
         Returns:
             The persisted-in-transaction model instance.
         """
-        instance = model(**values)
+        return await self.insert(model(**values))
+
+    async def insert[ModelT: Model](self, instance: ModelT) -> ModelT:
+        """Insert an already constructed model without merge semantics.
+
+        Args:
+            instance: New native model, including configured relationships.
+
+        Returns:
+            Flushed-in-transaction model instance.
+        """
         self._session.add(instance)
         await self._session.flush()
         return instance

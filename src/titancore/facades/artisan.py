@@ -3,7 +3,7 @@
 The facade owns no command or dependency registry.
 """
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import ClassVar
@@ -37,6 +37,22 @@ class Artisan:
             yield
         finally:
             cls._kernel.reset(token)
+
+    @classmethod
+    async def call(cls, arguments: Sequence[str]) -> int:
+        """Invoke another command in the selected application kernel.
+
+        Args:
+            arguments: Native command name and argument sequence.
+
+        Returns:
+            The nested command's exit status.
+        """
+        kernel = cls._kernel.get()
+        if kernel is None:
+            message = "Programmatic commands require an active kernel."
+            raise RuntimeError(message)
+        return await kernel.call(arguments)
 
     @classmethod
     def command(cls, name: str, callback: Callable[..., object]) -> None:

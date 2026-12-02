@@ -5,6 +5,13 @@ public release.
 
 ## Unreleased
 
+- Load YAML-only configuration with explicit environment references.
+- Add application events, Redis job dispatch, bounded workers and finite JSON
+  results. Keep native claim-lock recovery limitations explicit.
+- Add migration invocation batches, factory callbacks and relationships,
+  schema inspection, programmatic Console calls and worker signal cleanup.
+- Expose native garbage collection and collect once after application cleanup.
+
 - Add Pydantic validation outcomes, an application factory and facade, and
   request validation with 422 field error responses.
 

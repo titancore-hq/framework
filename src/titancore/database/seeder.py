@@ -26,6 +26,7 @@ class Seeder(ABC):
             container: Application-owned service container.
         """
         self._container = container
+        self._called: set[type[Seeder]] = set()
 
     @abstractmethod
     async def run(self) -> object:
@@ -43,6 +44,17 @@ class Seeder(ABC):
         """
         for seeder in seeders:
             await (await self._container.get(seeder)).run()
+
+    async def call_once(self, *seeders: type[Seeder]) -> None:
+        """Run each selected seeder once after successful completion.
+
+        Args:
+            seeders: Registered application seeder classes.
+        """
+        for seeder in seeders:
+            if seeder not in self._called:
+                await self.call(seeder)
+                self._called.add(seeder)
 
 
 __all__ = ["Seeder"]

@@ -37,9 +37,17 @@ async def test_migrate_factory_rollback_and_reapply(
         )
         assert isinstance(accounts, list)
         assert all(account.id > 0 for account in accounts)
-        single = await AccountFactory().create(database)
+        created: list[int] = []
+        single = (
+            await AccountFactory()
+            .after_making(lambda account: setattr(account, "active", True))
+            .after_creating(lambda account: created.append(account.id))
+            .create(database)
+        )
         assert isinstance(single, MaintenanceAccount)
         assert single.id > 0
+        assert single.active
+        assert created == [single.id]
         with pytest.raises(IntegrityError):
             await (
                 AccountFactory()
@@ -73,5 +81,29 @@ async def test_migrate_factory_rollback_and_reapply(
             await migrator.rollback(0)
         await migrator.rollback(EXPECTED_ACCOUNTS)
         assert await migrator.status() == ()
+        await migrator.rollback_batch()
+    finally:
+        await database.dispose()
+
+
+async def test_native_invocation_batches(isolated_postgres_url: str) -> None:
+    """Reverse only revisions applied by the last successful invocation.
+
+    Args:
+        isolated_postgres_url: Owned PostgreSQL schema URL.
+    """
+    database = Database(isolated_postgres_url)
+    migrator = Migrator(database, MIGRATIONS)
+    try:
+        await migrator.migrate("feature_1")
+        await migrator.migrate()
+        await migrator.rollback_batch()
+        assert await migrator.status() == ("feature_1",)
+        await migrator.rollback_batch()
+        assert await migrator.status() == ()
+        await migrator.migrate()
+        await migrator.rollback_batch()
+        assert await migrator.status() == ()
+        await migrator.rollback_batch()
     finally:
         await database.dispose()

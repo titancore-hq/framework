@@ -55,8 +55,8 @@ class Resources:
             selected = container.make(Env)
             if isinstance(selected, Env):
                 environment = selected
+        self.checkpoints = RedisCheckpointer(cache, configuration)
         self.models = ModelFactory(configuration, environment)
-        self.checkpoints = RedisCheckpointer(cache)
         self.concurrency = (
             concurrency if concurrency is not None else ConcurrencyManager()
         )

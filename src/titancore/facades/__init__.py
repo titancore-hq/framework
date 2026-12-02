@@ -12,11 +12,13 @@ from titancore.facades.concurrency import Concurrency
 from titancore.facades.config import Config
 from titancore.facades.db import DB
 from titancore.facades.env import Env
+from titancore.facades.event import Event
 from titancore.facades.gate import Gate
 from titancore.facades.hash import Hash
 from titancore.facades.log import Log
 from titancore.facades.parallel import Parallel
 from titancore.facades.pipeline import Pipeline
+from titancore.facades.queue import Queue
 from titancore.facades.route import Route
 from titancore.facades.schema import Schema
 from titancore.facades.storage import Storage
@@ -32,11 +34,13 @@ __all__ = [
     "Concurrency",
     "Config",
     "Env",
+    "Event",
     "Gate",
     "Hash",
     "Log",
     "Parallel",
     "Pipeline",
+    "Queue",
     "Route",
     "Schema",
     "Storage",

@@ -26,7 +26,7 @@ class AccountFactory(Factory[MaintenanceAccount]):
         """
         return {
             "email": uuid4().hex + "@example.test",
-            "password": "encoded",
+            "password": "encoded",  # pragma: allowlist secret
             "active": False,
         }
 

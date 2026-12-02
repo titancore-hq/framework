@@ -19,6 +19,7 @@ from titancore.support.exceptions import (
     NoMatchingArrayItemError,
     RandomSelectionError,
 )
+from titancore.support.helpers import collect_garbage
 from titancore.support.html_string import HtmlString
 from titancore.support.macroable import Macroable
 from titancore.support.str import Str
@@ -45,4 +46,5 @@ __all__ = [
     "Str",
     "Stringable",
     "Tappable",
+    "collect_garbage",
 ]

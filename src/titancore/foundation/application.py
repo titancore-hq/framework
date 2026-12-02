@@ -14,6 +14,7 @@ from titancore.contracts import Application as ApplicationContract
 from titancore.facades import App
 from titancore.foundation.exceptions import ApplicationLifecycleError
 from titancore.support import Env
+from titancore.support.helpers import collect_garbage
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -46,6 +47,7 @@ class Application(Container, ApplicationContract):
         self._bootstrapped = False
         self._bootstrapping = False
         self._booted = False
+        self._shutdown_collected = False
         self._facade_context: AbstractContextManager[None] | None = None
         self._booting_callbacks: list[Callable[[Self], object]] = []
         self._booted_callbacks: list[Callable[[Self], object]] = []
@@ -295,6 +297,9 @@ class Application(Container, ApplicationContract):
         finally:
             self._booted = False
             App.clear_application(self)
+            if not self._shutdown_collected:
+                self._shutdown_collected = True
+                collect_garbage()
         if failures:
             message = "Application termination failed."
             raise BaseExceptionGroup(message, failures)

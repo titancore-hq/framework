@@ -8,6 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from titancore.database.model import Model
     from titancore.database.query import Query
 
@@ -18,6 +20,14 @@ class DatabaseSession(Protocol):
 
     The caller can query and mutate mapped models within this unit of work.
     """
+
+    def after_commit(self, callback: Callable[[], Awaitable[object]]) -> None:
+        """Schedule an async callback after successful transaction commit.
+
+        Args:
+            callback: Async publication attempted after connection release.
+        """
+        ...
 
     def query[ModelT: Model](self, model: type[ModelT]) -> Query[ModelT]:
         """Start a fluent query for a mapped model.
@@ -61,6 +71,14 @@ class DatabaseSession(Protocol):
 
         Returns:
             The persisted-in-transaction model instance.
+        """
+        ...
+
+    async def insert[ModelT: Model](self, instance: ModelT) -> ModelT:
+        """Insert a constructed model without replacing existing identities.
+
+        Args:
+            instance: New native application model.
         """
         ...
 

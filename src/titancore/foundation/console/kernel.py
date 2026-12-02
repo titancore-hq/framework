@@ -20,6 +20,7 @@ from titancore.console.commands import (
     MigrateStatusCommand,
     SeedCommand,
 )
+from titancore.console.commands.queue_work import QueueWorkCommand
 from titancore.console.signature import configure_signature
 from titancore.container import Provider, Scope
 from titancore.contracts.console import Kernel as KernelContract
@@ -27,6 +28,7 @@ from titancore.contracts.foundation import ExceptionHandler
 from titancore.database import Database
 from titancore.facades.artisan import Artisan
 from titancore.foundation.bootstrap import default_bootstrappers
+from titancore.queue import QueueManager
 from titancore.support.callbacks import resolve_awaitable
 
 
@@ -57,6 +59,8 @@ class Kernel(KernelContract):
                 MigrateStatusCommand,
                 SeedCommand,
             )
+        if application.bound(QueueManager):
+            self.commands(QueueWorkCommand)
         source = application.path("routes/console.py")
         if source.is_file():
             with Artisan.using(self):
@@ -93,32 +97,34 @@ class Kernel(KernelContract):
         configure_signature(parser, name)
         parser.set_defaults(_console_action=callback)
 
-    async def run(self, arguments: Sequence[str] | None = None) -> int:
-        """Parse arguments and execute within the application lifecycle.
+    async def call(self, arguments: Sequence[str] | None = None) -> int:
+        """Execute within a borrowed active application lifecycle.
 
         Args:
-            arguments: Arguments without the executable name.
+            arguments: Native command arguments without the executable name.
 
         Returns:
-            Native parser, command, or error exit status.
+            Command, usage or safe failure exit status.
         """
+        application = self._application
+        if not application.is_booted():
+            message = "Programmatic commands require an active application."
+            raise RuntimeError(message)
         try:
             parsed = self._parser.parse_args(arguments)
         except SystemExit as error:
-            await self._application.shutdown()
             return int(error.code or 0)
-        application = self._application
         handler = cast("ExceptionHandler", application.make(ExceptionHandler))
         try:
-            async with application:
-                try:
-                    action: object = vars(parsed)["_console_action"]
-                    if isinstance(action, type) and issubclass(action, Command):
-                        command = await application.get(action)
-                        command.set_input(parsed)
-                        result = command.handle()
-                    else:
-                        result = application.call(
+            with Artisan.using(self):
+                action: object = vars(parsed)["_console_action"]
+                if isinstance(action, type) and issubclass(action, Command):
+                    command = await application.get(action)
+                    with command.using_input(parsed):
+                        result = await resolve_awaitable(command.handle())
+                else:
+                    result = await resolve_awaitable(
+                        application.call(
                             cast("Callable[..., object]", action),
                             {
                                 key: value
@@ -127,15 +133,35 @@ class Kernel(KernelContract):
                                 not in {"_console_action", "_console_command"}
                             },
                         )
-                    resolved = await resolve_awaitable(result)
-                    return int(resolved) if isinstance(resolved, int) else 0
-                except Exception as error:
-                    handler.report(error)
-                    sys.stderr.write(handler.render_for_console(error) + "\n")
-                    return 1
-
+                    )
+            return int(result) if isinstance(result, int) else 0
         except Exception as error:
-            # Startup or shutdown may already have closed the logging service.
+            handler.report(error)
+            sys.stderr.write(handler.render_for_console(error) + "\n")
+            return 1
+
+    async def run(self, arguments: Sequence[str] | None = None) -> int:
+        """Run a standalone invocation or borrow an already active app.
+
+        Args:
+            arguments: Arguments without the executable name.
+
+        Returns:
+            Native parser, command, or safe error exit status.
+        """
+        application = self._application
+        if application.is_booted():
+            return await self.call(arguments)
+        try:
+            self._parser.parse_args(arguments)
+        except SystemExit as error:
+            await application.shutdown()
+            return int(error.code or 0)
+        handler = cast("ExceptionHandler", application.make(ExceptionHandler))
+        try:
+            async with application:
+                return await self.call(arguments)
+        except Exception as error:
             sys.stderr.write(handler.render_for_console(error) + "\n")
             return 1
 

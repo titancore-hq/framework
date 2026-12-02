@@ -6,7 +6,9 @@ Applications provide behavior; the kernel owns dependency and app lifecycle.
 import sys
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from getpass import getpass
 from typing import ClassVar
 
@@ -18,6 +20,10 @@ class Command(ABC):
 
     Names use colon-separated module actions; argparse owns option syntax.
     """
+
+    _input: ClassVar[ContextVar[Namespace | None]] = ContextVar(
+        "titancore_command_input", default=None
+    )
 
     signature: ClassVar[str]
     description: ClassVar[str] = ""
@@ -37,7 +43,23 @@ class Command(ABC):
         Args:
             arguments: Native parser result supplied by the kernel.
         """
-        self._input = arguments
+        self._input.set(arguments)
+
+    @contextmanager
+    def using_input(self, arguments: Namespace) -> Generator[None]:
+        """Scope input to one nested or concurrent invocation.
+
+        Args:
+            arguments: Native parser result for this call.
+
+        Yields:
+            Control with isolated command input.
+        """
+        token = self._input.set(arguments)
+        try:
+            yield
+        finally:
+            self._input.reset(token)
 
     def argument(self, name: str) -> object:
         """Read one named positional value.
@@ -48,7 +70,11 @@ class Command(ABC):
         Returns:
             The native parsed value.
         """
-        return getattr(self._input, name.replace("-", "_"))
+        values = self._input.get()
+        if values is None:
+            message = "Command input is unavailable outside invocation."
+            raise RuntimeError(message)
+        return getattr(values, name.replace("-", "_"))
 
     def option(self, name: str) -> object:
         """Read one named option value.

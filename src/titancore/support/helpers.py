@@ -5,11 +5,39 @@ Fluent callbacks preserve the input value for subsequent operations.
 
 from __future__ import annotations
 
+import gc
 import numbers
 from collections.abc import Callable, Sized
+from threading import Lock
 
 from titancore.support.callbacks import reject_awaitable, resolve_awaitable
 from titancore.support.higher_order_tap_proxy import HigherOrderTapProxy
+
+_collection_lock = Lock()
+
+
+def collect_garbage(generation: int = 2) -> int:
+    """Collect unreachable cycles at an explicit application boundary.
+
+    Args:
+        generation: Native generation; two requests a full collection.
+
+    Returns:
+        Native collected-object count, or zero when this helper is already
+        collecting. Automatic collection and thresholds remain unchanged.
+
+    Notes:
+        Call after releasing owned resources or a measured batch boundary,
+        outside collector callbacks. This does not close resources, free
+        reachable objects, or guarantee a reduction in resident memory.
+    """
+    # Python defines recursive collection as undefined; skip overlapping calls.
+    if not _collection_lock.acquire(blocking=False):
+        return 0
+    try:
+        return gc.collect(generation)
+    finally:
+        _collection_lock.release()
 
 
 def blank(candidate: object) -> bool:
@@ -53,4 +81,10 @@ async def tap_async[T](candidate: T, callback: Callable[[T], object]) -> T:
     return candidate
 
 
-__all__ = ["HigherOrderTapProxy", "blank", "tap", "tap_async"]
+__all__ = [
+    "HigherOrderTapProxy",
+    "blank",
+    "collect_garbage",
+    "tap",
+    "tap_async",
+]

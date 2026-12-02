@@ -47,6 +47,18 @@ ALLOWED_LICENSES = {
 
 # This exact upstream MIT text is reviewed; changed text still fails closed.
 _REVIEWED_LICENSE_TEXT = {
+    # Reviewed shipped MIT text; unknown metadata alone never passes.
+    (
+        "taskiq-dependencies",
+        "b666e365f319ac88939220e3dd894a1c"  # pragma: allowlist secret
+        "8219e7b1f1dc8286b1a3657b12e4e11a",  # pragma: allowlist secret
+    ): "MIT",
+    # Reviewed shipped MIT text; unknown metadata alone never passes.
+    (
+        "taskiq-redis",
+        "78a25584d45a62cf8f85bb7975bd7a73"  # pragma: allowlist secret
+        "5b158567efe4a4761ac647441033f233",  # pragma: allowlist secret
+    ): "MIT",
     # rank-bm25 0.2.2 declares this spelling and ships Apache-2.0 LICENSE text.
     (
         "rank-bm25",
@@ -157,7 +169,16 @@ def validate_license_inventory(
             errors.append("license report contains an invalid package record")
             continue
         normalized = _normalize_package_name(name)
-        observed[normalized] = license_name.strip()
+        observed_license = license_name.strip()
+        license_text = mapping.get("LicenseText") if mapping else None
+        if observed_license.casefold() in {"unknown", "unknown license"} and (
+            isinstance(license_text, str)
+        ):
+            digest = sha256(license_text.strip().encode("utf-8")).hexdigest()
+            observed_license = _REVIEWED_LICENSE_TEXT.get(
+                (normalized, digest), observed_license
+            )
+        observed[normalized] = observed_license
 
     rows: list[tuple[str, str]] = []
     errors.extend(
@@ -244,6 +265,8 @@ def main() -> int:
             pip_licenses,
             "--from=mixed",
             "--format=json",
+            "--with-license-file",
+            "--no-license-path",
             "--packages",
             *sorted(packages),
         ]

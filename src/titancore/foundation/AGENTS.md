@@ -29,9 +29,9 @@ and use constructor injection for their application services.
 
 ## Application adaptation boundaries
 
-Load trusted `config/*.py` mappings or literal YAML during the existing
-configuration bootstrap. Python files may read the loaded Env repository.
-Keep defaults out of `bootstrap/app.py`; do not implement YAML expressions.
+Load only `config/**/*.yaml` during configuration bootstrap. Declarative
+`!env [NAME, default]` references read the loaded Env repository. Keep class
+references and callbacks in application wiring; never execute config files.
 
 AuthServiceProvider owns guard and gate registration. The generic database
 user provider and abstract User model live in auth; applications supply model

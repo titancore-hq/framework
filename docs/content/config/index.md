@@ -5,7 +5,7 @@ title: Configuration
 Titancore keeps configuration in a small repository created by the
 `LoadConfiguration` bootstrapper. The repository provides framework-style
 dotted access while the bootstrapper loads trusted YAML files from the
-application's `config/` directory. Trusted Python mappings are also supported.
+application's `config/` directory. Python configuration is not loaded.
 
 For example, `config/app.yaml` can contain:
 
@@ -45,25 +45,25 @@ both repositories through the same application context as other providers.
 
 ## Environment-aware files
 
-For defaults that depend on environment values, use `config/app.py`:
+For values that depend on the environment, use explicit YAML references:
 
-```python
-from titancore.facades import Env
-
-config = {
-    "name": Env.string("APP_NAME", "My application"),
-    "environment": Env.string("APP_ENV", "production"),
-}
+```yaml
+name: !env [APP_NAME, My application]
+debug: !env [APP_DEBUG, false]
+workers: !env [APP_WORKERS, 8]
 ```
 
 The environment bootstrap runs first. Process variables override dotenv
-values. The configuration bootstrap evaluates each trusted Python file once
-per application and imports its `config` mapping into the same repository.
-Nested paths become dotted groups. A Python and YAML file cannot define the
-same group; duplicate or invalid groups fail explicitly. Python configuration
-is executable trusted application code, not an input format for remote data.
+values. Each reference reads that application's Env repository and falls back
+to its scalar default when absent. The default determines the resolved type:
+string, boolean, integer or float. A null default preserves the Env value.
+Invalid conversions fail bootstrap rather than silently changing the value.
 
-The composition root only creates the application, supplies bootstrappers and
-registers providers. It does not repeat settings or overwrite file defaults.
-YAML remains literal; there is no expression evaluator or automatic config
-cache. Repository changes after bootstrap remain explicit application actions.
+Only `.yaml` files are discovered. Nested paths become dotted groups; empty
+files produce empty groups and non-mapping roots fail. PyYAML's safe loader
+rejects Python object tags. There is no expression evaluation, automatic
+importing, implicit interpolation or configuration cache.
+
+Keep model classes, seeders and callbacks in application wiring. Register
+these references in the application-owned repository after YAML bootstrap,
+before resolving their services. Configuration defaults stay in YAML.

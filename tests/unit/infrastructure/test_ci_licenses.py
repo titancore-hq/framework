@@ -4,7 +4,7 @@ The audit must match the locked runtime dependency set exactly.
 """
 
 import json
-from importlib.metadata import metadata
+from importlib.metadata import distribution, metadata
 
 import pytest
 from scripts.ci.check_licenses import (
@@ -184,3 +184,46 @@ def test_rank_bm25_license_alias_is_package_scoped() -> None:
         expected_packages={"unreviewed"},
     )
     assert any("unreviewed license" in error for error in other_errors)
+
+
+@pytest.mark.parametrize(
+    ("package", "filename"),
+    [
+        ("taskiq-redis", "licenses/LICENSE"),
+        ("taskiq-dependencies", "LICENSE"),
+    ],
+)
+def test_reviewed_shipped_license_text(package: str, filename: str) -> None:
+    """Accept exact reviewed license files when package metadata is unknown.
+
+    Args:
+        package: Distribution with incomplete license-name metadata.
+        filename: Shipped MIT license file relative to its metadata directory.
+    """
+    text = distribution(package).read_text(filename)
+    assert isinstance(text, str)
+    payload = json.dumps(
+        [{"Name": package, "License": "UNKNOWN", "LicenseText": text}]
+    )
+    rows, errors = validate_license_inventory(
+        payload, expected_packages={package}
+    )
+    assert rows == [(package, "MIT")]
+    assert errors == []
+    for name, license_text in [
+        ("unreviewed-package", text),
+        (package, text + "modified"),
+    ]:
+        _rows, errors = validate_license_inventory(
+            json.dumps(
+                [
+                    {
+                        "Name": name,
+                        "License": "UNKNOWN",
+                        "LicenseText": license_text,
+                    }
+                ]
+            ),
+            expected_packages={name},
+        )
+        assert any("unknown license" in error for error in errors)

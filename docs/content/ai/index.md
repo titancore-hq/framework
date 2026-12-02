@@ -133,3 +133,17 @@ It returns original objects with native scores; combine independent ranks
 with the fusion helper rather than comparing unrelated score scales.
 Run index construction and ranking through the framework parallel service
 when called from asynchronous request or workflow code.
+
+## Checkpoint retention
+
+Set `ai.checkpoints.ttl_minutes` to a positive number to delegate expiry to
+the native Redis saver. Optional `refresh_on_read` refreshes that retention
+on access. Omit retention to keep the existing persistent behavior. Cache
+flush does not remove checkpoints. `await workflow.forget(thread_id=...)`
+deletes the selected workflow thread through the native saver; stop active
+runs before deletion. Applications own authorization for thread identifiers.
+
+Workflow restart and explicit resume remain native LangGraph behavior.
+Application jobs can rebuild their registered workflow and resume it through
+the durable queue module. An abandoned HTTP response does not automatically
+create a recovery job or replay its SSE events.

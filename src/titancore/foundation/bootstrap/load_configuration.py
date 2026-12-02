@@ -6,24 +6,23 @@ Bootstrap discovers trusted file groups and delegates repository access.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from runpy import run_path
 from typing import TYPE_CHECKING, cast
 
-from yaml import safe_load
-
 from titancore.config import Repository
+from titancore.config.yaml_loader import YamlLoader
 from titancore.contracts.config import ConfigRepository
-from titancore.facades import App, Config
+from titancore.facades import Config
+from titancore.support import Env
 
 if TYPE_CHECKING:
     from titancore.contracts import Application
 
 
 class LoadConfiguration:
-    """Load native Python and YAML groups during application bootstrap.
+    """Load YAML groups during application bootstrap.
 
     Each file becomes a dotted repository group named after its relative
-    path. Python files export a ``config`` mapping; YAML remains literal.
+    path. Environment references read the bootstrapped Env repository.
     The repository remains responsible for access and mutation;
     this bootstrap owns only file discovery and parsing.
     """
@@ -39,30 +38,23 @@ class LoadConfiguration:
         """
         config = Repository()
         config_path = app.path("config")
-        groups: set[str] = set()
         for source in sorted(config_path.rglob("*")):
             if (
                 not source.is_file()
-                or source.suffix not in {".py", ".yaml"}
+                or source.suffix != ".yaml"
                 or source.name.startswith("_")
             ):
                 continue
             group = ".".join(
                 source.relative_to(config_path).with_suffix("").parts
             )
-            if group in groups:
-                message = f"Duplicate configuration group '{group}'."
-                raise ValueError(message)
-            groups.add(group)
-            with App.using(app):
-                loaded = (
-                    run_path(str(source)).get("config")
-                    if source.suffix == ".py"
-                    else safe_load(source.read_text(encoding="utf-8"))
-                )
-            if source.suffix == ".py" and loaded is None:
-                message = f"Configuration file '{source}' must contain a map."
-                raise TypeError(message)
+            loader = YamlLoader(
+                source.read_text(encoding="utf-8"), cast("Env", app.make(Env))
+            )
+            try:
+                loaded: object = loader.get_single_data()
+            finally:
+                loader.dispose()
             if loaded is None:
                 loaded = {}
 

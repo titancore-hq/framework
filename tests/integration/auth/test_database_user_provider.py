@@ -66,7 +66,7 @@ async def test_database_accounts_apply_trusted_eligibility(
         match = await provider.retrieve_by_credentials(
             {
                 "email": active.email,
-                "password": "excluded",
+                "password": "excluded",  # pragma: allowlist secret
             }
         )
         assert match is not None

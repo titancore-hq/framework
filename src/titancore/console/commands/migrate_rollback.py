@@ -14,7 +14,7 @@ class MigrateRollbackCommand(MigrateCommand):
     The command changes only the selected application's migration history.
     """
 
-    signature: ClassVar[str] = "migrate:rollback {--step=1}"
+    signature: ClassVar[str] = "migrate:rollback {--step=0}"
     description: ClassVar[str] = "Roll back application migrations."
 
     async def handle(self) -> int:
@@ -23,7 +23,11 @@ class MigrateRollbackCommand(MigrateCommand):
         Returns:
             Successful process exit status.
         """
-        await self.migrator.rollback(int(str(self.option("step"))))
+        steps = int(str(self.option("step")))
+        if steps == 0:
+            await self.migrator.rollback_batch()
+        else:
+            await self.migrator.rollback(steps)
         return 0
 
 

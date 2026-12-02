@@ -1,34 +1,18 @@
-"""Run a small FastAPI application composed by Titancore.
+"""Compose the example API application and its separate HTTP kernel.
 
-The example delegates routes to FastAPI and service resolution to the
-application container.
+API declarations live in routes/api.py and use framework service resolution.
 """
 
 from pathlib import Path
 
-from example_service_provider import ExampleServiceProvider
-from greeting_service import GreetingService
+from service_provider import ExampleServiceProvider
 
 from titancore import Application
-from titancore.foundation.http import Kernel, inject
+from titancore.foundation.http import Kernel
 
 application = Application(Path(__file__).resolve().parent)
 application.register(ExampleServiceProvider())
 kernel = Kernel(application)
 app = kernel.asgi
 
-
-@app.get("/")
-@inject
-async def welcome(
-    greeting: GreetingService,
-) -> dict[str, str]:
-    """Return the welcome message through a real ASGI endpoint.
-
-    Args:
-        greeting: Service resolved by the application container.
-
-    Returns:
-        A JSON welcome response.
-    """
-    return {"message": greeting.message()}
+__all__ = ["app", "application", "kernel"]

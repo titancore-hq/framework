@@ -54,13 +54,16 @@ lifecycle with ASGI startup and shutdown. Request injection uses the supported
 FastAPI integration:
 
 ```python
+from titancore.facades import Route
 from titancore.foundation.http import inject
 
 
-@kernel.asgi.get("/welcome")
 @inject
 async def welcome(service: GreetingService) -> dict[str, str]:
     return {"message": service.message()}
+
+
+Route.get("/greeting", welcome)
 ```
 
 FastAPI and Starlette own route matching, request parsing, response handling,

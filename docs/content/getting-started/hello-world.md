@@ -75,7 +75,7 @@ creating the kernel:
 ```python
 from pathlib import Path
 
-from example_service_provider import ExampleServiceProvider
+from service_provider import ExampleServiceProvider
 
 from titancore import Application
 from titancore.foundation.http import Kernel
@@ -86,19 +86,22 @@ kernel = Kernel(application)
 app = kernel.asgi
 ```
 
-The example also exposes `/` through a function action. Plain service
-annotations use the existing request resolver:
+The same `routes/api.py` file also exposes `/` through a function action.
+Plain service annotations use the existing request resolver:
 
 ```python
 from greeting_service import GreetingService
 
+from titancore.facades import Route
 from titancore.foundation.http import inject
 
 
-@app.get("/")
 @inject
 async def welcome(service: GreetingService) -> dict[str, str]:
     return {"message": service.message()}
+
+
+Route.get("/", welcome)
 ```
 
 FastAPI retains parsing for query values and Pydantic request bodies. Native

@@ -79,8 +79,13 @@ and hosted infrastructure provisioning remain operator responsibilities.
 
 Construct the kernel before application startup. Inside an active application,
 `await kernel.call(["command", "argument"])` borrows that lifecycle. Repeated
-calls and native help do not close the application. Nested callbacks may use
-`await Artisan.call([...])`; command input is isolated with context variables.
+calls and native help do not close the application. Nested callbacks can call
+`await Artisan.call('app:welcome "Ada Lovelace" --shout')`. Command input is
+isolated with context variables. Quoted strings are split into arguments
+without shell expansion or execution. Pass a sequence when values come from
+user input or contain literal backslashes. Invalid quoting is a usage error
+with exit status 2.
+
 Callback injection retains the existing synchronous container call boundary;
 use command classes for async constructor dependencies.
 

@@ -16,6 +16,7 @@ from titancore import Application
 from titancore.config import Repository
 from titancore.container import Provider, Scope
 from titancore.database import Database, DatabaseServiceProvider
+from titancore.facades import Artisan
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.foundation.console import Kernel
 
@@ -127,3 +128,50 @@ async def test_invalid_root_seeder_is_a_console_error(
     application.bootstrap_with(default_bootstrappers())
     application.register(DatabaseServiceProvider(isolated_postgres_url))
     assert await Kernel(application).run(["db:seed"]) == 1
+
+
+async def test_programmatic_command_string(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Parse quoted command strings without starting a shell.
+
+    Args:
+        tmp_path: Owned application root.
+        capsys: Native parser error output.
+    """
+    application = Application(tmp_path)
+    kernel = Kernel(application)
+    seen: list[str] = []
+    command_status = 7
+    usage_error = 2
+
+    def record(name: str) -> int:
+        """Record the argument supplied by the native parser.
+
+        Args:
+            name: Parsed argument. Shell characters remain literal.
+
+        Returns:
+            A distinct exit status from the nested command.
+        """
+        seen.append(name)
+        return command_status
+
+    async def outer() -> int:
+        """Invoke one nested command with quoted argument text.
+
+        Returns:
+            The nested command exit status.
+        """
+        return await Artisan.call('record "Ada Lovelace; echo ignored"')
+
+    kernel.command("record {name}", record)
+    kernel.command("outer", outer)
+    async with application:
+        assert await kernel.call("outer") == command_status
+        assert seen == ["Ada Lovelace; echo ignored"]
+        assert await kernel.call('record "unclosed') == usage_error
+        assert "No closing quotation" in capsys.readouterr().err
+        assert await kernel.call(["record", "Literal arg"]) == command_status
+        assert seen[-1] == "Literal arg"
+    assert await Kernel(Application(tmp_path)).run("--help") == 0

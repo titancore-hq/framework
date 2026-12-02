@@ -22,19 +22,19 @@ class Kernel(Protocol):
         """
         ...
 
-    async def call(self, arguments: Sequence[str] | None = None) -> int:
+    async def call(self, arguments: str | Sequence[str] | None = None) -> int:
         """Execute a command inside an already active application.
 
         Args:
-            arguments: Native command arguments.
+            arguments: Command text or native command arguments.
         """
         ...
 
-    async def run(self, arguments: Sequence[str] | None = None) -> int:
+    async def run(self, arguments: str | Sequence[str] | None = None) -> int:
         """Execute a selected console command.
 
         Args:
-            arguments: Command line arguments without the executable name.
+            arguments: Command text or arguments without the executable name.
         """
         ...
 

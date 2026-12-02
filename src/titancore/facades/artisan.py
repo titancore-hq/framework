@@ -39,11 +39,11 @@ class Artisan:
             cls._kernel.reset(token)
 
     @classmethod
-    async def call(cls, arguments: Sequence[str]) -> int:
+    async def call(cls, arguments: str | Sequence[str]) -> int:
         """Invoke another command in the selected application kernel.
 
         Args:
-            arguments: Native command name and argument sequence.
+            arguments: Command text or a native argument sequence.
 
         Returns:
             The nested command's exit status.

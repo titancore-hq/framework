@@ -17,7 +17,8 @@ and an async PostgreSQL database integration using SQLAlchemy, Psycopg 3,
 pgvector, and Alembic. `Application` resolves its root, loads environment and
 YAML configuration, and manages the container lifecycle. The application
 skeleton instantiates the separate HTTP kernel. Database resources integrate
-through an explicit application provider. Queues, AI workflows, and
+through an explicit application provider. AI agents and durable workflows delegate to LangChain and LangGraph, with
+Redis checkpoints and existing concurrency services. Queues and dedicated
 data-processing modules remain future work.
 
 Project slogan: **Engineer beyond limits.**
@@ -101,9 +102,9 @@ second resource registry.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
 - Facades belong in `titancore.facades` and remain thin proxies. `App`,
-  `Auth`, `Gate`,
-  `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, `Parallel`, and `Validator` are
-  the retained facades. Add facades for implemented modules only.
+  `Auth`, `Gate`, `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`,
+  `DB`, `Pipeline`, `Concurrency`, `Parallel`, `Validator`, and `AI` are the
+  retained facades. Add facades for implemented modules only.
 - Keep database responsibilities split by class: `database.py` owns the
   engine and migrations, `session.py` owns model writes and query entry
   points, and `query.py` owns SQLAlchemy statement building. PostgreSQL,

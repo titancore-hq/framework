@@ -3,6 +3,8 @@
 Provider failure messages are suppressed before ordinary exception logging.
 """
 
+DUPLICATE_TOOL_MESSAGE = "AI tool names must be unique."
+INVALID_TOOL_MESSAGE = "AI tools require a callable or handle method."
 DATABASE_MESSAGE = "AI checkpoints require Redis database 0."
 CLOSED_MESSAGE = "The AI service is closed."
 CACHE_REQUIRED_MESSAGE = (

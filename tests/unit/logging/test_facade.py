@@ -4,14 +4,30 @@ This declaration defines a documented Titancore boundary.
 """
 
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from titancore.facades import Log
+from titancore.facades import App, Log
 from titancore.logging import LogManager
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def standalone_facade_owner() -> Iterator[None]:
+    """Keep standalone facade tests independent of ambient applications.
+
+    Yields:
+        Control with no selected application, restoring its previous owner.
+    """
+    previous = App.current_application()
+    App.set_application(None)
+    try:
+        yield
+    finally:
+        App.set_application(previous)
 
 
 def test_log_facade_delegates_channels_context_and_levels(

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol, Self
 from pydantic import BaseModel
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterable, Sequence
+    from collections.abc import AsyncIterable, AsyncIterator, Iterable, Sequence
 
     from titancore.contracts.ai.response import Response
 
@@ -77,7 +77,9 @@ class Agent[OutputT](Protocol):
         """
         ...
 
-    def map(self, prompts: Iterable[str]) -> AsyncIterator[Response[OutputT]]:
+    def map(
+        self, prompts: Iterable[str] | AsyncIterable[str]
+    ) -> AsyncIterator[Response[OutputT]]:
         """Process a lazy prompt iterable with bounded framework concurrency.
 
         Args:

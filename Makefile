@@ -63,8 +63,8 @@ architecture-check: ## Enforce the retained package dependency boundary
 	uv run --locked lint-imports
 
 public-api-check: ## Verify public imports and Python API conventions
-	$(PYTEST) tests/unit/test_public_api.py \
-		tests/unit/test_container_api_names.py -m unit -q
+	$(PYTEST) tests/unit/infrastructure/test_public_api.py \
+		tests/unit/container/test_api_names.py -m unit -q
 
 agents-check: ## Validate canonical instructions and development adapters
 	uv run --locked python scripts/check_agent_configs.py
@@ -94,8 +94,8 @@ prose-test: ## Test prose rules and extractors
 unit-test: ## Run unit tests that do not verify the public API separately
 	mkdir -p test-results
 	$(PYTEST) tests/unit \
-		--ignore=tests/unit/test_public_api.py \
-		--ignore=tests/unit/test_container_api_names.py \
+		--ignore=tests/unit/infrastructure/test_public_api.py \
+		--ignore=tests/unit/container/test_api_names.py \
 		-m unit --junitxml=test-results/unit.xml -q
 
 integration-test: ## Run real dependency integration tests

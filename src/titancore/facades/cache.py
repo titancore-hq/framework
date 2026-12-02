@@ -44,10 +44,9 @@ class Cache:
 
         A standalone caller can supply an explicit resource.
         """
-        application = App.scoped_application()
+        application = App.current_application()
         if application is None and cls._repository is not None:
             return cls._repository
-        application = application or App.current_application()
         if application is None or not application.bound(CacheRepository):
             message = CACHE_NOT_CONFIGURED_ERROR
             raise RuntimeError(message)

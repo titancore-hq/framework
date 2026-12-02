@@ -3,9 +3,13 @@
 Pipeline stages and AI tools share the same constructor-resolution rules.
 """
 
-import inspect
+from __future__ import annotations
 
-from titancore.contracts.container import Container
+import inspect
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from titancore.contracts.container import Container
 
 
 def resolve_instance(value: object, container: Container | None) -> object:

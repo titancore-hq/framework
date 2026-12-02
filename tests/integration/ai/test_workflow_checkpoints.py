@@ -3,26 +3,16 @@
 Native Redis checkpoints retain completed steps without a custom scheduler.
 """
 
-from typing import TypedDict
 from uuid import uuid4
 
 import pytest
+from tests.fixtures.report_state import ReportState
 
 from titancore.ai import AIManager
 from titancore.ai.workflows.events import emit
 from titancore.cache import Repository
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
-
-
-class ReportState(TypedDict, total=False):
-    """Describe the application-owned workflow fields.
-
-    Nodes return patches using the same declared state shape.
-    """
-
-    value: int
-    result: int
 
 
 @pytest.mark.parametrize("prefix_kind", ["namespaced", "ai"])

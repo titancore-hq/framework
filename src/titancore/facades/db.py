@@ -40,10 +40,9 @@ class DB:
 
         A standalone caller can supply an explicit resource.
         """
-        application = App.scoped_application()
+        application = App.current_application()
         if application is None and cls._database is not None:
             return cls._database
-        application = application or App.current_application()
         if application is None or not application.bound(Database):
             message = "The DB facade has no active database."
             raise RuntimeError(message)

@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING, cast
 
 from langchain_core.tools import BaseTool, StructuredTool
 
-from titancore.ai.exceptions import AIError
+from titancore.ai.exceptions import (
+    DUPLICATE_TOOL_MESSAGE,
+    INVALID_TOOL_MESSAGE,
+    AIError,
+)
 from titancore.support.resolution import resolve_instance_async
 
 if TYPE_CHECKING:
@@ -49,19 +53,28 @@ class Factory:
             Native tool definitions used only by the agent integration.
         """
         result: list[BaseTool] = []
+        names: set[str] = set()
         for source in tools:
             tool = await resolve_instance_async(source, self._container)
             action = getattr(tool, "handle", tool)
             if not callable(action):
-                message = "AI tools require a callable or handle method."
-                raise AIError(message)
+                raise AIError(INVALID_TOOL_MESSAGE)
             callback = action
+            if not inspect.isroutine(callback) and not isinstance(
+                callback, partial
+            ):
+                callback = callback.__call__
+            # Application callable objects enter native schema inference here.
+            callback = cast("Callable[..., object]", callback)
             asynchronous = inspect.iscoroutinefunction(callback)
             name = (
                 type(tool).__name__
                 if hasattr(tool, "handle")
-                else getattr(callback, "__name__", type(tool).__name__)
+                else getattr(action, "__name__", type(tool).__name__)
             )
+            if name in names:
+                raise AIError(DUPLICATE_TOOL_MESSAGE)
+            names.add(name)
             result.append(
                 StructuredTool.from_function(
                     func=None if asynchronous else callback,

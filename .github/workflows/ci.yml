@@ -472,8 +472,8 @@ jobs:
         run: uv sync --locked --all-groups
       - name: Run portable public API checks
         run: >-
-          uv run --locked pytest tests/unit/test_public_api.py
-          tests/unit/test_container_api_names.py -m unit -q
+          uv run --locked pytest tests/unit/infrastructure/test_public_api.py
+          tests/unit/container/test_api_names.py -m unit -q
 
   dependency-audit:
     name: "Security: Python dependency audit"

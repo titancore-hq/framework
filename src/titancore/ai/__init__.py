@@ -7,6 +7,8 @@ from titancore.ai.agents.agent import Agent
 from titancore.ai.agents.response import Response
 from titancore.ai.exceptions import AIError
 from titancore.ai.manager import AIManager
+from titancore.ai.memory.conversation import Conversation
+from titancore.ai.memory.message import Message
 from titancore.ai.service_provider import AIServiceProvider
 from titancore.ai.workflows.state import WorkflowState
 from titancore.ai.workflows.workflow import Workflow
@@ -16,6 +18,8 @@ __all__ = [
     "AIManager",
     "AIServiceProvider",
     "Agent",
+    "Conversation",
+    "Message",
     "Response",
     "Workflow",
     "WorkflowState",

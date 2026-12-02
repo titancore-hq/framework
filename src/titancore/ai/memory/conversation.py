@@ -9,6 +9,9 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from titancore.ai.checkpoints.configuration import thread_config
 from titancore.ai.memory.message import Message
+from titancore.contracts.ai.conversation import (
+    Conversation as ConversationContract,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -16,7 +19,7 @@ if TYPE_CHECKING:
     from titancore.ai.checkpoints.redis import RedisCheckpointer
 
 
-class Conversation:
+class Conversation(ConversationContract):
     """Read public dialogue without creating a second memory store.
 
     The same thread identity is used by the agent's persistent model context.

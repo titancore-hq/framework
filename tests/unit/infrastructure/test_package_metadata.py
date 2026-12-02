@@ -44,7 +44,7 @@ def test_runtime_dependencies_match_the_framework_scope() -> None:
     The framework does not declare dependencies for removed or planned
     feature modules.
     """
-    project_path = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    project_path = Path(__file__).resolve().parents[3] / "pyproject.toml"
     metadata = tomllib.loads(project_path.read_text(encoding="utf-8"))
     project = metadata["project"]
     runtime_names = {

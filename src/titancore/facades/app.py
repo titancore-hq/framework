@@ -91,7 +91,8 @@ class App:
 
         A standalone context may have neither.
         """
-        return cls.scoped_application() or cls._application
+        scoped = cls.scoped_application()
+        return cls._application if scoped is None else scoped
 
     @classmethod
     def register(cls, provider: object) -> type[Self]:

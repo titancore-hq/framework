@@ -8,16 +8,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Self
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+    from collections.abc import (
+        AsyncIterable,
+        AsyncIterator,
+        Awaitable,
+        Callable,
+        Iterable,
+        Mapping,
+        Sequence,
+    )
 
     from titancore.contracts.ai.types import WorkflowStep
     from titancore.contracts.ai.workflow_state import WorkflowState
 
 
 class Workflow[StateT](Protocol):
-    """Define the public AI workflow boundary.
+    """Define typed workflow construction, execution, and observation.
 
-    Implementations compose existing framework services.
+    Native graph types remain within the implementation boundary.
     """
 
     def step(self, name: str, action: WorkflowStep[StateT]) -> Self:
@@ -26,6 +34,70 @@ class Workflow[StateT](Protocol):
         Args:
             name: Stable step identifier.
             action: Sync or async callback returning state updates.
+
+        Returns:
+            This workflow builder.
+        """
+        ...
+
+    def node(self, name: str, action: WorkflowStep[StateT]) -> Self:
+        """Declare an application node for an explicitly connected graph.
+
+        Args:
+            name: Stable node identifier.
+            action: Sync or async state transformation.
+
+        Returns:
+            This workflow builder.
+        """
+        ...
+
+    def start_at(self, name: str) -> Self:
+        """Select the first node in an explicitly connected graph.
+
+        Args:
+            name: Entry node identifier.
+
+        Returns:
+            This workflow builder.
+        """
+        ...
+
+    def connect(self, source: str | Sequence[str], target: str) -> Self:
+        """Connect nodes with native fan-out or joined fan-in semantics.
+
+        Args:
+            source: Source node or nodes that must all complete.
+            target: Destination node identifier.
+
+        Returns:
+            This workflow builder.
+        """
+        ...
+
+    def branch(
+        self,
+        source: str,
+        condition: Callable[[StateT], str | Awaitable[str]],
+        paths: Mapping[str, str | None],
+    ) -> Self:
+        """Delegate conditional routing to the existing graph engine.
+
+        Args:
+            source: Node whose result selects the next path.
+            condition: Sync or async route label selector.
+            paths: Route labels mapped to nodes or None to finish.
+
+        Returns:
+            This workflow builder.
+        """
+        ...
+
+    def finish_at(self, name: str) -> Self:
+        """Mark a terminal node in an explicitly connected graph.
+
+        Args:
+            name: Node after which execution finishes.
 
         Returns:
             This workflow builder.
@@ -52,7 +124,8 @@ class Workflow[StateT](Protocol):
         ...
 
     def map(
-        self, runs: Iterable[tuple[str, StateT]]
+        self,
+        runs: Iterable[tuple[str, StateT]] | AsyncIterable[tuple[str, StateT]],
     ) -> AsyncIterator[tuple[str, StateT]]:
         """Run a lazy collection of independent durable workflow threads.
 
@@ -117,6 +190,34 @@ class Workflow[StateT](Protocol):
 
         Returns:
             Saved application fields and pending step names.
+        """
+        ...
+
+    def stream(
+        self, data: StateT, *, thread_id: str
+    ) -> AsyncIterator[tuple[str, StateT]]:
+        """Yield application state updates as durable nodes complete.
+
+        Args:
+            data: Initial application state.
+            thread_id: Stable execution identifier.
+
+        Yields:
+            Node identifiers and their application state updates.
+        """
+        ...
+
+    def events(
+        self, data: StateT, *, thread_id: str
+    ) -> AsyncIterator[dict[str, object]]:
+        """Yield explicit application events from running workflow steps.
+
+        Args:
+            data: Initial application state.
+            thread_id: Stable execution identifier.
+
+        Yields:
+            Public events published by application callbacks through emit.
         """
         ...
 

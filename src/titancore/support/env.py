@@ -36,3 +36,6 @@ class Env(MappingRepository):
 
             case _:
                 return value
+
+
+__all__ = ["Env"]

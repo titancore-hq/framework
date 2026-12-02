@@ -39,7 +39,7 @@ def test_ruff_keeps_naming_rules_enabled() -> None:
     The repository's focused lint command repeats these checks without
     accepting inline suppressions.
     """
-    project_root = Path(__file__).resolve().parents[2]
+    project_root = Path(__file__).resolve().parents[3]
     config = tomllib.loads(
         (project_root / "pyproject.toml").read_text(encoding="utf-8")
     )

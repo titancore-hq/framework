@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import inspect
 from contextlib import contextmanager
+from functools import partial
 from typing import TYPE_CHECKING, Self, TypeVar, cast, get_type_hints, overload
 
 from dishka import AsyncContainer as _AsyncContainer
@@ -378,11 +379,23 @@ class Container(ContainerContract):
         """
         values = dict(parameters or {})
         signature = inspect.signature(callback)
-        annotations = get_type_hints(callback)
+        target = callback
+        if inspect.isclass(target):
+            target = target.__init__
+        elif isinstance(target, partial):
+            target = target.func
+        elif not inspect.isroutine(target):
+            target = target.__call__
+        annotations = get_type_hints(target)
         for name, parameter in signature.parameters.items():
             if (
                 name in values
                 or parameter.default is not inspect.Parameter.empty
+                or parameter.kind
+                in (
+                    inspect.Parameter.VAR_POSITIONAL,
+                    inspect.Parameter.VAR_KEYWORD,
+                )
             ):
                 continue
             annotation = annotations.get(name, parameter.annotation)
@@ -394,7 +407,14 @@ class Container(ContainerContract):
             except Exception as error:
                 message = f"Cannot resolve parameter '{name}'."
                 raise TypeError(message) from error
-        return callback(**values)
+        bound = inspect.BoundArguments(signature, values)
+        bound.apply_defaults()
+        extra = {
+            name: value
+            for name, value in values.items()
+            if name not in signature.parameters
+        }
+        return callback(*bound.args, **(bound.kwargs | extra))
 
     def forget_instance(self, abstract: object) -> Self:
         """Forget one instance or singleton registration.

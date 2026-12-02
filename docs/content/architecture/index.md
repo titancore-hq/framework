@@ -60,8 +60,7 @@ with an application requirement demonstrated there.
 
 ## Planned direction
 
-AI workflow orchestration, background work, and data processing are project
-goals, not implemented framework modules. Prefer libraries such as LangGraph,
-Taskiq, Polars, and Apache Arrow when an application requirement justifies
-those integrations. Do not install a future dependency before its capability
-is implemented and verified.
+AI agents and durable workflows compose LangChain, LangGraph, the model SDKs,
+and the framework's existing cache and execution services. Redis checkpoints
+require RedisJSON and RediSearch on database zero. Background queues,
+dedicated data-processing APIs, and RAG/MCP integrations remain planned.

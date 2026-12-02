@@ -77,9 +77,15 @@ group. A future integration must verify its library API and locked version,
 declare runtime dependencies accurately, and prove the integration through
 the official application skeleton.
 
-Possible future integrations include HTTPX for outgoing requests, Taskiq for
-background work, LangGraph for stateful AI workflows, and Polars with Apache
-Arrow for data processing. These remain planned capabilities.
+`titancore.ai` composes LangChain model adapters and LangGraph execution with
+application-owned cache, container, logging, concurrency, and parallel services.
+OpenAI and Anthropic SDKs own provider protocols. Redis checkpoints require
+RedisJSON and RediSearch on database zero. Checkpoint namespaces stay separate
+from ordinary cache flushes. Application prompts, policies, and business
+records remain application concerns.
+
+Background queues, dedicated data-processing APIs, and RAG/MCP integrations
+remain planned. The framework supplies no replacement engines for them.
 
 ## Application lifecycle
 

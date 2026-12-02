@@ -25,7 +25,7 @@ BaseRequest and BaseResponse. Public HTTP exports retain framework names.
 Keep facade classes in `titancore.facades` and make them thin proxies over
 application-owned services. The retained facades are `App`, `Auth`, `Gate`,
 `Cache`, `Config`,
-`Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, `Parallel`, and `Validator`. Use the active application
+`Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, `Parallel`, `Validator`, and `AI`. Use the active application
 scope for facade access during HTTP requests.
 
 Name application service-provider modules `service_provider.py` and concrete

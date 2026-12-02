@@ -40,7 +40,7 @@ class Log:
 
         Resolve the manager owned by the active application.
         """
-        application = App.scoped_application()
+        application = App.current_application()
         if application is not None:
             return cast("LogManager", application.make(LogManager))
         if cls._manager is None:

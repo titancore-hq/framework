@@ -29,11 +29,13 @@ nav = [
     "pipeline/index.md",
     "concurrency/index.md",
     "parallel/index.md",
+    "ai/index.md",
     "architecture/index.md",
     "testing/index.md",
   ] },
   { "Contributors" = [
     "development/agent-workflow.md",
+    "development/standardization-review.md",
     "development/continuous-integration.md",
     "development/glossary.md",
     "development/roadmap.md",

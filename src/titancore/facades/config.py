@@ -46,7 +46,7 @@ class Config(MappingRepositoryFacade):
         Returns:
             The repository used for subsequent facade operations.
         """
-        application = App.scoped_application() or App.current_application()
+        application = App.current_application()
         if application is not None:
             repository = application.make(Repository)
             if repository is None:

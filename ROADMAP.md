@@ -11,12 +11,15 @@ available or promise delivery dates.
 The package provides application paths and lifecycle, a dotted configuration
 repository, container provider composition, a FastAPI application boundary, and a
 PostgreSQL integration using SQLAlchemy, Psycopg 3, pgvector, and Alembic. The
-official application skeleton demonstrates a working welcome and health
-endpoint, configuration, dependency injection, tests, and local development
+official API application skeleton demonstrates readiness and greeting
+endpoints, configuration, dependency injection, tests, and local development
 commands. The framework also provides Redis caching, password hashing,
 local and S3-compatible storage, JWT authentication, authorization gates,
 HTTP request and response adapters, and Pydantic schema validation. Pipelines compose sequential stages.
 Native asyncio, thread, and process adapters execute independent work.
+AI agents support OpenAI and Anthropic, structured output, tools, and streamed
+text. Workflows delegate graph execution and durable Redis checkpoints to
+LangGraph. Public conversation history reuses those checkpoints.
 
 ## Next development sequence
 
@@ -27,6 +30,6 @@ Native asyncio, thread, and process adapters execute independent work.
 4. Add only the framework conventions required to compose that dependency.
 5. Test the behavior in isolation and through the skeleton where applicable.
 
-Agentic workflows, distributed tasks, and data
-processing are project interests. They remain planned until the maintainer
-selects a specific use case and dependency integration.
+Distributed background tasks, dedicated data-processing APIs, and RAG/MCP
+integrations remain future work. Redis persistence, eviction policy, traffic
+limits, and deployment capacity remain application infrastructure concerns.

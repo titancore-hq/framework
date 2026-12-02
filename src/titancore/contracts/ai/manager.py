@@ -6,6 +6,7 @@ Framework implementations retain execution and lifecycle ownership.
 from typing import Protocol
 
 from titancore.contracts.ai.agent import Agent
+from titancore.contracts.ai.conversation import Conversation
 from titancore.contracts.ai.workflow import Workflow
 
 
@@ -23,6 +24,18 @@ class AIManager(Protocol):
 
         Returns:
             A text agent using the configured default provider.
+        """
+        ...
+
+    def conversation(self, name: str, thread_id: str) -> Conversation:
+        """Select the public history for an application conversation.
+
+        Args:
+            name: Stable agent identity.
+            thread_id: Application-owned conversation identifier.
+
+        Returns:
+            A history reader using the existing checkpoints.
         """
         ...
 

@@ -3,7 +3,7 @@
 The facade delegates resource ownership to the application service provider.
 """
 
-from titancore.contracts.ai import Agent, Workflow
+from titancore.contracts.ai import Agent, Conversation, Workflow
 from titancore.contracts.ai import AIManager as AIManagerContract
 from titancore.facades.app import App
 
@@ -34,6 +34,19 @@ class AI:
             Fluent agent builder.
         """
         return (await cls.manager()).agent(name)
+
+    @classmethod
+    async def conversation(cls, name: str, thread_id: str) -> Conversation:
+        """Select conversation history from the application AI service.
+
+        Args:
+            name: Stable agent identity.
+            thread_id: Application-owned conversation identifier.
+
+        Returns:
+            The public conversation history boundary.
+        """
+        return (await cls.manager()).conversation(name, thread_id)
 
     @classmethod
     async def workflow[StateT](

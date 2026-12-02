@@ -17,15 +17,11 @@ from titancore.routing.exceptions import (
     RouteCompilationError,
     RouteRegistrationError,
 )
-from titancore.routing.middleware import wrap_handler
+from titancore.routing.middleware_route import middleware_route
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import Callable
 
-    from starlette.requests import Request
-    from starlette.responses import Response
-
-    from titancore.contracts.routing.types import RouteMiddleware
     from titancore.routing.router import Router
 
 
@@ -62,7 +58,7 @@ def install_routes(
             endpoint,
             methods=list(definition.methods),
             name=definition.route_name,
-            route_class_override=_route_type(definition.middleware_stack),
+            route_class_override=middleware_route(definition.middleware_stack),
         )
 
         if definition.middleware_stack:
@@ -73,33 +69,6 @@ def install_routes(
     router.validate()
     application.include_router(compiled)
     router.freeze()
-
-
-def _route_type(middleware: tuple[RouteMiddleware, ...]) -> type[APIRoute]:
-    """Bind the declared middleware to the FastAPI route handler.
-
-    Included routers can rebuild their ASGI callables from this handler.
-    """
-    if not middleware:
-        return APIRoute
-
-    class MiddlewareRoute(APIRoute):
-        """Supply the middleware chain when FastAPI builds its handler.
-
-        The same chain applies to included and standalone routers.
-        """
-
-        def get_route_handler(
-            self,
-        ) -> Callable[[Request], Coroutine[object, object, Response]]:
-            """Compose middleware around the delegated route handler.
-
-            Returns:
-                Native handler wrapped by the declared middleware.
-            """
-            return wrap_handler(super().get_route_handler(), middleware)
-
-    return MiddlewareRoute
 
 
 __all__ = ["install_routes"]

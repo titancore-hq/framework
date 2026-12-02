@@ -6,3 +6,7 @@ or create a second memory registry. Application session ownership, listings,
 and retained business records belong in application models and policies.
 
 Cross-conversation retrieval memory is not currently implemented.
+
+Public conversation history exposes only user and assistant text through the
+Conversation and Message contracts. Forgetting a conversation deletes its
+native checkpoint history. Keep the facade as a thin manager proxy.

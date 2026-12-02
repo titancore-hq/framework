@@ -1,4 +1,4 @@
-# Titanspan project instructions
+# Titancore project instructions
 
 Set this project rule to **Always** in JetBrains AI Assistant's project rule
 settings. Read the root `AGENTS.md` and nearest scoped `AGENTS.md`; those

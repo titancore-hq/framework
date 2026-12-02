@@ -8,8 +8,8 @@ variables. Pools start lazily and close when the application shuts down.
 ```python
 from functools import partial
 
-from titanspan.facades import Parallel
-from titanspan.parallel import ParallelServiceProvider
+from titancore.facades import Parallel
+from titancore.parallel import ParallelServiceProvider
 
 app.register(ParallelServiceProvider())
 

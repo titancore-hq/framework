@@ -9,7 +9,7 @@ import pytest
 from starlette.datastructures import Headers
 from starlette.datastructures import UploadFile as BaseUploadedFile
 
-from titanspan.http import UploadedFile
+from titancore.http import UploadedFile
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 

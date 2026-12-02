@@ -261,7 +261,8 @@ def _validate_ci_root(root: dict[str, object]) -> list[str]:
     if concurrency is None or concurrency.get("cancel-in-progress") != (
         "${{ github.event_name == 'pull_request' }}"
     ):
-        errors.append("CI concurrency may cancel superseded pull requests only")
+        errors.append(
+            "CI concurrency may cancel superseded pull requests only")
     return errors
 
 
@@ -336,7 +337,8 @@ def _validate_job_matrices(jobs: dict[str, object]) -> list[str]:
         job = _string_mapping(jobs.get(job_id))
         strategy = _string_mapping(job.get("strategy")) if job else None
         matrix = _string_mapping(strategy.get("matrix")) if strategy else None
-        actual_values = _string_list(matrix.get(matrix_key)) if matrix else None
+        actual_values = _string_list(
+            matrix.get(matrix_key)) if matrix else None
         if actual_values is None or tuple(actual_values) != expected_values:
             errors.append(
                 f"job {job_id} matrix must contain {list(expected_values)}"
@@ -387,7 +389,7 @@ def _validate_coverage_job(jobs: dict[str, object]) -> list[str]:
 
     required_tokens = (
         "--include",
-        "src/titanspan/**",
+        "src/titancore/**",
         "--fail-under=95",
         "--markdown-report=diff-coverage.md",
     )
@@ -692,7 +694,8 @@ def validate_repository(root: Path) -> list[str]:
             errors.extend(_validate_timeouts(parsed, path))
             mapping = _string_mapping(parsed)
             permissions = (
-                _string_mapping(mapping.get("permissions")) if mapping else None
+                _string_mapping(mapping.get("permissions")
+                                ) if mapping else None
             )
             if permissions is None or permissions.get("contents") != "read":
                 errors.append(

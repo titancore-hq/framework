@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from titanspan.contracts.container import Container
+from titancore.contracts.container import Container
 
 pytestmark = pytest.mark.unit
 

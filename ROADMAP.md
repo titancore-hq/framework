@@ -1,6 +1,6 @@
 # Roadmap
 
-Titanspan is moving to incremental, maintainer-led development. The previous
+Titancore is moving to incremental, maintainer-led development. The previous
 framework implementation has been preserved on the
 `archive/pre-reset-2026-11-29` branch and `pre-reset-2026-11-29` tag. The
 active roadmap has one development sequence; it does not make future features

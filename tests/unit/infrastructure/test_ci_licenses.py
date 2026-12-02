@@ -4,6 +4,7 @@ The audit must match the locked runtime dependency set exactly.
 """
 
 import json
+from importlib.metadata import metadata
 
 import pytest
 from scripts.ci.check_licenses import (
@@ -23,12 +24,12 @@ def test_runtime_requirement_export_yields_normalized_package_names() -> None:
         "# Generated lock export\n"
         "AnyIO==4.16.0\n"
         "-e .\n"
-        "Titanspan==0.1.0 ; python_version >= '3.12'\n"
+        "Titancore==0.1.0 ; python_version >= '3.12'\n"
     )
 
     assert parse_exported_requirements(requirements) == {
         "anyio",
-        "titanspan",
+        "titancore",
     }
 
 
@@ -141,3 +142,27 @@ def test_license_inventory_rejects_malformed_report() -> None:
     assert rows == []
     assert len(errors) == 1
     assert errors[0].startswith("license report contains invalid JSON:")
+
+
+def test_reviewed_full_license_text_is_exact_and_package_scoped() -> None:
+    """Accept the reviewed tokenizer license without accepting modified text.
+
+    Package metadata sometimes embeds the full license instead of its name.
+    """
+    text = metadata("tiktoken")["License"]
+    assert isinstance(text, str)
+    payload = json.dumps([{"Name": "tiktoken", "License": text}])
+    rows, errors = validate_license_inventory(
+        payload, expected_packages={"tiktoken"}
+    )
+    assert rows == [("tiktoken", "MIT")]
+    assert errors == []
+    for name, license_text in [
+        ("tiktoken", text + "\nAdditional restrictions apply."),
+        ("unreviewed-package", text),
+    ]:
+        payload = json.dumps([{"Name": name, "License": license_text}])
+        _rows, errors = validate_license_inventory(
+            payload, expected_packages={name}
+        )
+        assert any("unreviewed license" in error for error in errors)

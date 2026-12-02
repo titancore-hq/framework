@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from titanspan import Application
+from titancore import Application
 
 pytestmark = pytest.mark.unit
 

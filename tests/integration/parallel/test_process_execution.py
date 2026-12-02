@@ -14,7 +14,7 @@ from tests.fixtures.parallel_tasks import (
     process_pipeline,
 )
 
-from titanspan.parallel.driver import ExecutorDriver
+from titancore.parallel.driver import ExecutorDriver
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 WORKERS = 2

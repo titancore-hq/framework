@@ -2,7 +2,7 @@
 title: Development roadmap
 ---
 
-Titanspan is transitioning from broad framework implementation to
+Titancore is transitioning from broad framework implementation to
 incremental, maintainer-led development. The previous implementation is
 preserved under the `archive/pre-reset-2026-11-29` branch and
 `pre-reset-2026-11-29` tag.

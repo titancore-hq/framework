@@ -1,13 +1,13 @@
 """Verify the small framework-shaped logger facade.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 import logging
 
 import pytest
 
-from titanspan.logging import Logger
+from titancore.logging import Logger
 
 pytestmark = pytest.mark.unit
 LOGGER_ERROR = "failed"
@@ -16,7 +16,7 @@ LOGGER_ERROR = "failed"
 def _raise_logger_error() -> None:
     """Raise one test exception for logger exception handling.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     raise ValueError(LOGGER_ERROR)
 
@@ -26,7 +26,7 @@ def test_logger_writes_level_message_and_context(
 ) -> None:
     """Write a message with the context supplied by the caller.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     logger = Logger("test-logger")
 
@@ -43,7 +43,7 @@ def test_logger_context_can_be_shared_and_removed(
 ) -> None:
     """Preserve framework-style shared context on a logger instance.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     logger = Logger("context-logger").with_context({"app": "demo"})
 
@@ -80,7 +80,7 @@ def test_logger_accepts_numeric_levels_and_exception_context(
 ) -> None:
     """Accept native levels and preserve exception writes.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     logger = Logger("numeric-logger")
 

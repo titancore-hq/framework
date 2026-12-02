@@ -1,6 +1,6 @@
 """Verify framework-shaped facade delegation and lifecycle methods.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 import logging
@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from titanspan.facades import Log
-from titanspan.logging import LogManager
+from titancore.facades import Log
+from titancore.logging import LogManager
 
 pytestmark = pytest.mark.unit
 
@@ -19,7 +19,7 @@ def test_log_facade_delegates_channels_context_and_levels(
 ) -> None:
     """Expose manager operations through the static ``Log`` facade.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(
         tmp_path,
@@ -66,7 +66,7 @@ def test_log_facade_delegates_channels_context_and_levels(
 def test_log_facade_creates_a_console_fallback() -> None:
     """Keep facade calls usable before application bootstrap.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     Log.set_manager(None)
 

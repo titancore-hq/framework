@@ -1,0 +1,51 @@
+"""Define the public AI manager contract.
+
+Framework implementations retain execution and lifecycle ownership.
+"""
+
+from typing import Protocol
+
+from titancore.contracts.ai.agent import Agent
+from titancore.contracts.ai.workflow import Workflow
+
+
+class AIManager(Protocol):
+    """Define the public AI manager boundary.
+
+    Implementations compose existing framework services.
+    """
+
+    def agent(self, name: str = "default") -> Agent[str]:
+        """Create an independent fluent agent configuration.
+
+        Args:
+            name: Stable identity used for persistent conversations.
+
+        Returns:
+            A text agent using the configured default provider.
+        """
+        ...
+
+    def workflow[StateT](
+        self, name: str, schema: type[StateT]
+    ) -> Workflow[StateT]:
+        """Create a named durable workflow builder.
+
+        Args:
+            name: Stable application workflow identity.
+            schema: Application TypedDict state definition.
+
+        Returns:
+            A builder delegating execution to the graph engine.
+        """
+        ...
+
+    async def close(self) -> None:
+        """Release execution adapters without closing borrowed dependencies.
+
+        The application owns the cache connection lifecycle.
+        """
+        ...
+
+
+__all__ = ["AIManager"]

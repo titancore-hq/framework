@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from titanspan import Application
-from titanspan.container import Provider, Scope, provide
-from titanspan.foundation.http import Kernel
-from titanspan.routing import Router
+from titancore import Application
+from titancore.container import Provider, Scope, provide
+from titancore.foundation.http import Kernel
+from titancore.routing import Router
 
 if TYPE_CHECKING:
     from httpx2 import Client
@@ -32,7 +32,7 @@ def test_kernel_discovers_api_routes_and_ignores_console_routes(
     routes = tmp_path / "routes"
     routes.mkdir()
     (routes / "api.py").write_text(
-        "from titanspan.facades import Route\n"
+        "from titancore.facades import Route\n"
         "\n"
         "def status():\n"
         "    return {'status': 'ok'}\n"
@@ -43,7 +43,7 @@ def test_kernel_discovers_api_routes_and_ignores_console_routes(
         encoding="utf-8",
     )
     (routes / "console.py").write_text(
-        "from titanspan.facades import Route\n"
+        "from titancore.facades import Route\n"
         "Route.get('/console-only', lambda: {'status': 'console'})\n",
         encoding="utf-8",
     )

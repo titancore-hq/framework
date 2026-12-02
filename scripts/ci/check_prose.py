@@ -22,15 +22,15 @@ from typing import cast
 ROOT = Path(__file__).resolve().parents[2]
 HARD_RULES = frozenset(
     {
-        "Titanspan.Capitalization",
-        "Titanspan.Terminology",
-        "Titanspan.ProhibitedExpressions",
+        "Titancore.Capitalization",
+        "Titancore.Terminology",
+        "Titancore.ProhibitedExpressions",
     }
 )
 TERMINOLOGY_RULES = frozenset(
     {
-        "Titanspan.Capitalization",
-        "Titanspan.Terminology",
+        "Titancore.Capitalization",
+        "Titancore.Terminology",
     }
 )
 LEGAL_FILES = frozenset({"THIRD_PARTY_NOTICES.md"})
@@ -379,7 +379,7 @@ def _test_invalid_config(executable: str) -> None:
     Raises:
         ProseCheckError: If Vale accepts invalid configuration.
     """
-    with TemporaryDirectory(prefix="titanspan-vale-test-") as directory:
+    with TemporaryDirectory(prefix="titancore-vale-test-") as directory:
         config = Path(directory) / ".vale.ini"
         config.write_text(
             "MinAlertLevel = impossible\n",
@@ -412,7 +412,7 @@ def _run_rule_tests(executable: str) -> None:
         [
             "test",
             "--coverage",
-            ".vale/styles/Titanspan",
+            ".vale/styles/Titancore",
             "tests/prose",
         ],
     )

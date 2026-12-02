@@ -9,5 +9,5 @@ quality purpose, weaken a gate, or bypass branch protections.
 
 Keep the public container boundary free of native resolver names. CI should
 continue to exercise real application-container integration and may provide
-`TITANSPAN_TEST_DATABASE_URL` explicitly; local tests discover the standard
+`TITANCORE_TEST_DATABASE_URL` explicitly; local tests discover the standard
 PostgreSQL socket automatically.

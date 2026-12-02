@@ -2,12 +2,12 @@
 title: Authentication
 ---
 
-Titanspan authenticates API requests with signed JWT bearer tokens through
+Titancore authenticates API requests with signed JWT bearer tokens through
 PyJWT. The guard verifies passwords through the hashing module. Applications
 own account persistence and decide which accounts remain eligible.
 
 Implement `Authenticatable` and `UserProvider` from
-`titanspan.contracts.auth`. Account objects expose
+`titancore.contracts.auth`. Account objects expose
 `get_auth_identifier() -> str` and `get_auth_password() -> str`.
 The password method returns the stored encoded hash.
 
@@ -28,12 +28,12 @@ configuration bootstrap.
 ```python
 from typing import cast
 
-from titanspan.config import Repository
-from titanspan.contracts.auth import UserProvider
-from titanspan.auth import AuthServiceProvider
-from titanspan.authorization import AuthorizationServiceProvider
-from titanspan.facades import Env
-from titanspan.hashing import HashingServiceProvider
+from titancore.config import Repository
+from titancore.contracts.auth import UserProvider
+from titancore.auth import AuthServiceProvider
+from titancore.authorization import AuthorizationServiceProvider
+from titancore.facades import Env
+from titancore.hashing import HashingServiceProvider
 
 config = cast(Repository, app["config"])
 config.set("auth.jwt.secret", Env.get("JWT_SECRET"))
@@ -52,7 +52,7 @@ Save public JWT settings in `config/auth.yaml`.
 ```yaml
 jwt:
   algorithm: HS256
-  issuer: titanspan
+  issuer: titancore
   audience: api
   ttl: 3600
 ```
@@ -66,8 +66,8 @@ not-before time, expiration, and token identifier claims.
 Issue tokens from your own login route.
 
 ```python
-from titanspan.auth.exceptions import AuthenticationError
-from titanspan.facades import Auth, Route
+from titancore.auth.exceptions import AuthenticationError
+from titancore.facades import Auth, Route
 
 async def login(credentials: dict[str, object]) -> dict[str, str]:
     token = await Auth.attempt(credentials)
@@ -85,8 +85,8 @@ a current request user.
 Protect a route or group with `Authenticate()`.
 
 ```python
-from titanspan.auth import Authenticate
-from titanspan.facades import Auth, Route
+from titancore.auth import Authenticate
+from titancore.facades import Auth, Route
 
 async def profile() -> dict[str, str | None]:
     return {"id": await Auth.id()}

@@ -1,4 +1,4 @@
-"""Run a small FastAPI application composed by Titanspan.
+"""Run a small FastAPI application composed by Titancore.
 
 The example delegates routes to FastAPI and service resolution to the
 application container.
@@ -7,8 +7,8 @@ application container.
 from example_provider import ExampleProvider
 from greeting_service import GreetingService
 
-from titanspan import Application
-from titanspan.foundation.http import FromContainer, Kernel, inject
+from titancore import Application
+from titancore.foundation.http import FromContainer, Kernel, inject
 
 application = Application()
 application.register(ExampleProvider())

@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Develop or fix Titanspan behavior with a focused failing regression test before implementation.
+description: Develop or fix Titancore behavior with a focused failing regression test before implementation.
 ---
 
 # Test-driven development

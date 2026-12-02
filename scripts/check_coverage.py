@@ -1,7 +1,7 @@
 """Enforce separate minimum line and branch coverage percentages.
 
 The line threshold is read from coverage.py configuration, while the branch
-threshold is read from the Titanspan quality policy in pyproject.toml.
+threshold is read from the Titancore quality policy in pyproject.toml.
 """
 
 from __future__ import annotations
@@ -177,10 +177,11 @@ def read_coverage_policy(path: Path) -> tuple[float, float]:
 
     coverage = _string_mapping(tool.get("coverage"))
     if coverage is None:
-        raise CoveragePolicyError(path, "missing [tool.coverage] configuration")
+        raise CoveragePolicyError(
+            path, "missing [tool.coverage] configuration")
     report = _string_mapping(coverage.get("report"))
-    titanspan = _string_mapping(tool.get("titanspan"))
-    quality = _string_mapping(titanspan.get("quality")) if titanspan else None
+    titancore = _string_mapping(tool.get("titancore"))
+    quality = _string_mapping(titancore.get("quality")) if titancore else None
     if report is None or quality is None:
         raise CoveragePolicyError(path, "missing coverage threshold settings")
 

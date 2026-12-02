@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: >-
-  If you use Titanspan in your research, publications,
+  If you use Titancore in your research, publications,
   or software projects, please cite it using the metadata
   provided in this file.
 
-title: Titanspan
+title: Titancore
 
 type: software
 
@@ -14,14 +14,14 @@ authors:
     website: 'https://thavarshan.com'
 
 abstract: >-
-  Titanspan is an independent, open-source, async-first
+  Titancore is an independent, open-source, async-first
   Python application framework for building intelligent
   systems at scale. It provides expressive APIs, application
   lifecycle management, dependency integration, stateful
   workflow orchestration, and scalable application
   infrastructure.
 
-repository-code: 'https://github.com/titanspan/framework'
+repository-code: 'https://github.com/titancore/framework'
 
 license: MIT
 

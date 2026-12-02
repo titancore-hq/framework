@@ -1,4 +1,4 @@
-"""Verify Titanspan's small application bootstrap against the container.
+"""Verify Titancore's small application bootstrap against the container.
 
 These tests cover dependency resolution and resource
 cleanup through the installed dependency engine.
@@ -8,8 +8,8 @@ import pytest
 from tests.integration.foundation.managed_resource import ManagedResource
 from tests.integration.foundation.resource_provider import ResourceProvider
 
-from titanspan import Application
-from titanspan.foundation import ApplicationLifecycleError
+from titancore import Application
+from titancore.foundation import ApplicationLifecycleError
 
 
 @pytest.mark.integration

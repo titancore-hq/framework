@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from titanspan.cache import Repository
-from titanspan.cache.exceptions import (
+from titancore.cache import Repository
+from titancore.cache.exceptions import (
     CacheConfigurationError,
     CacheSerializationError,
 )
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from redis.asyncio import Redis
 
-    from titanspan.contracts.cache import CacheTtl
+    from titancore.contracts.cache import CacheTtl
 
 pytestmark = pytest.mark.unit
 ANSWER = 42

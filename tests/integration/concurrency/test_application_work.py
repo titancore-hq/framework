@@ -7,18 +7,18 @@ from functools import partial
 
 import pytest
 
-from titanspan import Application
-from titanspan.concurrency import ConcurrencyManager, ConcurrencyServiceProvider
-from titanspan.config import Repository
-from titanspan.contracts.concurrency import (
+from titancore import Application
+from titancore.concurrency import ConcurrencyManager, ConcurrencyServiceProvider
+from titancore.config import Repository
+from titancore.contracts.concurrency import (
     ConcurrencyManager as ConcurrencyManagerContract,
 )
-from titanspan.contracts.config import ConfigRepository
-from titanspan.contracts.parallel import (
+from titancore.contracts.config import ConfigRepository
+from titancore.contracts.parallel import (
     ParallelManager as ParallelManagerContract,
 )
-from titanspan.facades import Concurrency, Parallel, Pipeline
-from titanspan.parallel import ParallelServiceProvider
+from titancore.facades import Concurrency, Parallel, Pipeline
+from titancore.parallel import ParallelServiceProvider
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

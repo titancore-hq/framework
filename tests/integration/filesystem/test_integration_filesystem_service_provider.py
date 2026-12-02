@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.contracts.filesystem import (
+from titancore import Application
+from titancore.config import Repository
+from titancore.contracts.filesystem import (
     FilesystemManager as FilesystemManagerContract,
 )
-from titanspan.facades import Storage
-from titanspan.filesystem import FilesystemManager, FilesystemServiceProvider
+from titancore.facades import Storage
+from titancore.filesystem import FilesystemManager, FilesystemServiceProvider
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

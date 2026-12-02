@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.contracts.hashing import HashManager as HashManagerContract
-from titanspan.facades import Hash
-from titanspan.hashing import HashingServiceProvider, HashManager
+from titancore import Application
+from titancore.config import Repository
+from titancore.contracts.hashing import HashManager as HashManagerContract
+from titancore.facades import Hash
+from titancore.hashing import HashingServiceProvider, HashManager
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

@@ -2,7 +2,7 @@
 
 The script exports the locked runtime dependency profile, then asks
 ``pip-licenses`` to inspect only those installed packages. Development-only
-    tools do not change the licenses users receive with Titanspan.
+    tools do not change the licenses users receive with Titancore.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+from hashlib import sha256
 from typing import cast
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -35,6 +36,21 @@ ALLOWED_LICENSES = {
     "MIT AND PSF-2.0",
     "MIT License",
     "PSF-2.0",
+    "Mozilla Public License 2.0 (MPL 2.0)",
+    "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+    "MPL-2.0 AND (Apache-2.0 OR MIT)",
+    "Apache-2.0 OR MIT",
+    "Apache-2.0 OR BSD-2-Clause",
+    "Apache-2.0 AND CNRI-Python",
+    "Apache Software License; MIT License",
+}
+
+# This exact upstream MIT text is reviewed; changed text still fails closed.
+_REVIEWED_LICENSE_TEXT = {
+    (
+        "tiktoken",
+        "d197968207e832a8f1b761d4cebec572643eac83fb2c5be70d04b4c76a875753",
+    ): "MIT",
 }
 
 __all__ = [
@@ -146,6 +162,10 @@ def validate_license_inventory(
     )
 
     for package, license_name in sorted(observed.items()):
+        digest = sha256(license_name.encode("utf-8")).hexdigest()
+        license_name = _REVIEWED_LICENSE_TEXT.get(
+            (package, digest), license_name
+        )
         if not license_name or license_name.casefold() in {
             "unknown",
             "unknown license",
@@ -208,7 +228,8 @@ def main() -> int:
         return export.returncode
     packages = parse_exported_requirements(export.stdout)
     if not packages:
-        sys.stderr.write("ERROR: locked runtime dependency profile is empty.\n")
+        sys.stderr.write(
+            "ERROR: locked runtime dependency profile is empty.\n")
         return 1
 
     report = _run_command(

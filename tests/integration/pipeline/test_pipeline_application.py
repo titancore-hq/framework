@@ -5,10 +5,10 @@ The application-owned configuration repository is a real stage dependency.
 
 import pytest
 
-from titanspan.config import Repository
-from titanspan.contracts.config import ConfigRepository
-from titanspan.foundation import Application
-from titanspan.pipeline import Pipeline
+from titancore.config import Repository
+from titancore.contracts.config import ConfigRepository
+from titancore.foundation import Application
+from titancore.pipeline import Pipeline
 
 pytestmark = pytest.mark.integration
 

@@ -9,11 +9,11 @@ from uuid import uuid4
 
 import pytest
 
-from titanspan import Application
-from titanspan.cache import CacheServiceProvider, Repository
-from titanspan.config import Repository as ConfigRepository
-from titanspan.contracts.cache import CacheRepository
-from titanspan.facades import Cache
+from titancore import Application
+from titancore.cache import CacheServiceProvider, Repository
+from titancore.config import Repository as ConfigRepository
+from titancore.contracts.cache import CacheRepository
+from titancore.facades import Cache
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 ANSWER = 42

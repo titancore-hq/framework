@@ -5,8 +5,8 @@ The provider exercises configuration-backed application services.
 
 from tests.integration.foundation.greeting import Greeting
 
-from titanspan.config import Repository as ConfigRepository
-from titanspan.container import Provider, Scope, provide
+from titancore.config import Repository as ConfigRepository
+from titancore.container import Provider, Scope, provide
 
 
 class ExampleProvider(Provider):

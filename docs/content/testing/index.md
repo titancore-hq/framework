@@ -27,7 +27,7 @@ verification, and pre-commit checks.
 - Branch coverage: at least 90%.
 - Changed-source coverage: at least 95%.
 
-These thresholds apply to `src/titanspan`. A test should prove behavior the
+These thresholds apply to `src/titancore`. A test should prove behavior the
 application can use. Do not retain feature tests for removed modules or add
 tests that exist only to increase coverage.
 
@@ -38,10 +38,10 @@ configuration and provider injection through a FastAPI request, then check
 container cleanup at ASGI shutdown. PostgreSQL integration tests apply an
 Alembic migration to pgvector, exercise async Psycopg queries and transactions,
 and resolve a request-scoped database session through FastAPI and the
-application container. Local tests first look for the `titanspan_test`
+application container. Local tests first look for the `titancore_test`
 database on the standard Unix PostgreSQL sockets, so `make test` works without
 an environment variable when a local server is available. Set
-`TITANSPAN_TEST_DATABASE_URL` to override discovery; CI provides the explicit
+`TITANCORE_TEST_DATABASE_URL` to override discovery; CI provides the explicit
 URL for its PostgreSQL service with pgvector enabled.
 
 The skeleton repository tests the complete application use case, including

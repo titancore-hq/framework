@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from titanspan.support import Str, Stringable
+from titancore.support import Str, Stringable
 
 EXPECTED_TEXT_LENGTH = 19
 EXPECTED_REPEATED_WORDS = "ha ha"
@@ -69,13 +69,13 @@ def test_stringable_preserves_native_result_types() -> None:
     Returns:
         None.
     """
-    value = Str.of("Titanspan Framework")
+    value = Str.of("Titancore Framework")
 
     assert value.contains("Framework") is True
     assert value.length() == EXPECTED_TEXT_LENGTH
-    assert value.match(r"Titan\w+").to_string() == "Titanspan"
+    assert value.match(r"Titan\w+").to_string() == "Titancore"
     assert value.to_base64().from_base64().to_string() == (
-        "Titanspan Framework"
+        "Titancore Framework"
     )
 
 
@@ -101,27 +101,27 @@ def test_stringable_conditional_operations_delegate_to_conditionable() -> None:
         None.
     """
     matched = [
-        Stringable("Titanspan").when_contains("Titan", append_marker),
-        Stringable("Titanspan").when_contains_all(
+        Stringable("Titancore").when_contains("Titan", append_marker),
+        Stringable("Titancore").when_contains_all(
             ["Titan", "span"],
             append_marker,
         ),
         Stringable("").when_empty(append_marker),
-        Stringable("Titanspan").when_not_empty(append_marker),
-        Stringable("Titanspan").when_ends_with("span", append_marker),
-        Stringable("Titanspan").when_doesnt_end_with("other", append_marker),
-        Stringable("Titanspan").when_exactly(
-            Stringable("Titanspan"),
+        Stringable("Titancore").when_not_empty(append_marker),
+        Stringable("Titancore").when_ends_with("span", append_marker),
+        Stringable("Titancore").when_doesnt_end_with("other", append_marker),
+        Stringable("Titancore").when_exactly(
+            Stringable("Titancore"),
             append_marker,
         ),
-        Stringable("Titanspan").when_not_exactly("other", append_marker),
-        Stringable("Titanspan").when_is("Titan*", append_marker),
-        Stringable("Titanspan").when_is_ascii(append_marker),
+        Stringable("Titancore").when_not_exactly("other", append_marker),
+        Stringable("Titancore").when_is("Titan*", append_marker),
+        Stringable("Titancore").when_is_ascii(append_marker),
         Stringable(EXPECTED_UUID).when_is_uuid(append_marker),
         Stringable(EXPECTED_ULID).when_is_ulid(append_marker),
-        Stringable("Titanspan").when_starts_with("Titan", append_marker),
-        Stringable("Titanspan").when_doesnt_start_with("other", append_marker),
-        Stringable("Titanspan").when_test("Titan.*", append_marker),
+        Stringable("Titancore").when_starts_with("Titan", append_marker),
+        Stringable("Titancore").when_doesnt_start_with("other", append_marker),
+        Stringable("Titancore").when_test("Titan.*", append_marker),
     ]
 
     assert [
@@ -129,72 +129,72 @@ def test_stringable_conditional_operations_delegate_to_conditionable() -> None:
         for result in matched
         if isinstance(result, Stringable)
     ] == [
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
         "!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
         f"{EXPECTED_UUID}!",
         f"{EXPECTED_ULID}!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
     ]
 
-    fallback = Stringable("Titanspan").when_contains(
+    fallback = Stringable("Titancore").when_contains(
         "missing",
         append_marker,
         append_default,
     )
     assert isinstance(fallback, Stringable)
-    assert fallback.to_string() == "Titanspan?"
+    assert fallback.to_string() == "Titancore?"
     camel_case = [
-        Stringable("Titanspan").when_contains("Titan", append_marker),
-        Stringable("Titanspan").when_contains_all(
+        Stringable("Titancore").when_contains("Titan", append_marker),
+        Stringable("Titancore").when_contains_all(
             ["Titan", "span"],
             append_marker,
         ),
         Stringable("").when_empty(append_marker),
-        Stringable("Titanspan").when_not_empty(append_marker),
-        Stringable("Titanspan").when_ends_with("span", append_marker),
-        Stringable("Titanspan").when_doesnt_end_with("other", append_marker),
-        Stringable("Titanspan").when_exactly(
-            "Titanspan",
+        Stringable("Titancore").when_not_empty(append_marker),
+        Stringable("Titancore").when_ends_with("span", append_marker),
+        Stringable("Titancore").when_doesnt_end_with("other", append_marker),
+        Stringable("Titancore").when_exactly(
+            "Titancore",
             append_marker,
         ),
-        Stringable("Titanspan").when_not_exactly("other", append_marker),
-        Stringable("Titanspan").when_is("Titan*", append_marker),
-        Stringable("Titanspan").when_is_ascii(append_marker),
+        Stringable("Titancore").when_not_exactly("other", append_marker),
+        Stringable("Titancore").when_is("Titan*", append_marker),
+        Stringable("Titancore").when_is_ascii(append_marker),
         Stringable(EXPECTED_UUID).when_is_uuid(append_marker),
         Stringable(EXPECTED_ULID).when_is_ulid(append_marker),
-        Stringable("Titanspan").when_starts_with("Titan", append_marker),
-        Stringable("Titanspan").when_doesnt_start_with(
+        Stringable("Titancore").when_starts_with("Titan", append_marker),
+        Stringable("Titancore").when_doesnt_start_with(
             "other",
             append_marker,
         ),
-        Stringable("Titanspan").when_test("Titan.*", append_marker),
+        Stringable("Titancore").when_test("Titan.*", append_marker),
     ]
     assert [str(result) for result in camel_case] == [
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
         "!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
         f"{EXPECTED_UUID}!",
         f"{EXPECTED_ULID}!",
-        "Titanspan!",
-        "Titanspan!",
-        "Titanspan!",
+        "Titancore!",
+        "Titancore!",
+        "Titancore!",
     ]
 
 
@@ -230,7 +230,7 @@ def test_stringable_exposes_string_predicates_and_native_results() -> None:
     Returns:
         None.
     """
-    value = Stringable("Titanspan Framework")
+    value = Stringable("Titancore Framework")
 
     assert value.contains_all(["Titan", "Framework"])
     assert value.doesnt_contain("Django")
@@ -265,7 +265,8 @@ def test_stringable_handles_padding_search_and_replacements() -> None:
     value = Stringable("a/b/c")
 
     assert value.replace("/", "-").to_string() == "a-b-c"
-    assert value.replace_array("/", ["one", "two"]).to_string() == ("aonebtwoc")
+    assert value.replace_array(
+        "/", ["one", "two"]).to_string() == ("aonebtwoc")
     assert value.replace_first("/", "-").to_string() == "a-b/c"
     assert value.replace_last("/", "-").to_string() == "a/b-c"
     assert value.replace_start("a", "x").to_string() == "x/b/c"
@@ -312,8 +313,9 @@ def test_stringable_handles_unicode_limits_and_whitespace() -> None:
     assert value.word_wrap(7).to_string() == "  one\ntwo\nthree"
     assert Stringable("hello").substr(1, 3).to_string() == "ell"
     assert Stringable("ababa").substr_count("a") == EXPECTED_WORD_COUNT
-    assert Stringable("hello").substr_replace("X", 1, 2).to_string() == ("hXlo")
-    assert Stringable("Titanspan").take(-4).to_string() == "span"
+    assert Stringable("hello").substr_replace(
+        "X", 1, 2).to_string() == ("hXlo")
+    assert Stringable("Titancore").take(-4).to_string() == "span"
 
 
 @pytest.mark.unit
@@ -347,8 +349,8 @@ def test_stringable_formats_and_encodes_strings() -> None:
     assert Stringable("///api").start("/").to_string() == "/api"
     assert Stringable("<value>").unwrap("<", ">").to_string() == "value"
     assert Stringable("value").wrap("<", ">").to_string() == "<value>"
-    encoded = Stringable("Titanspan").to_base64()
-    assert encoded.from_base64().to_string() == "Titanspan"
+    encoded = Stringable("Titancore").to_base64()
+    assert encoded.from_base64().to_string() == "Titancore"
     assert encoded.to_string() == str(encoded)
     assert Stringable("VALUE").to_string() == "VALUE"
     assert Stringable("<b>safe</b>").to_html_string().to_html() == (
@@ -393,7 +395,7 @@ def test_stringable_supports_indexing_and_offset_mutation() -> None:
     Returns:
         None.
     """
-    value = Stringable("Titanspan")
+    value = Stringable("Titancore")
 
     assert value[0] == "T"
     assert value[-4:] == "span"
@@ -401,7 +403,7 @@ def test_stringable_supports_indexing_and_offset_mutation() -> None:
     assert value.offset_exists(-1)
     assert not value.offset_exists(20)
     value[0] = "t"
-    assert str(value) == "titanspan"
+    assert str(value) == "titancore"
     del value[0]
     assert str(value) == "itanspan"
 
@@ -427,7 +429,7 @@ def test_stringable_composes_conditionable_and_macroable_behaviour() -> None:
         return value.append(suffix)
 
     Stringable.macro("appendSuffix", append_suffix)
-    source = Stringable("Titanspan")
+    source = Stringable("Titancore")
     result = source.when(
         lambda current: current.starts_with("Titan"),
         lambda current, _condition: current.call_macro(
@@ -438,7 +440,7 @@ def test_stringable_composes_conditionable_and_macroable_behaviour() -> None:
 
     try:
         assert isinstance(result, Stringable)
-        assert result.to_string() == "Titanspan Framework"
+        assert result.to_string() == "Titancore Framework"
         assert Stringable.has_macro("appendSuffix")
     finally:
         Stringable.flush_macros()

@@ -5,7 +5,7 @@ The protocol documents the trusted markup boundary without owning rendering.
 
 import pytest
 
-from titanspan.contracts import HtmlRenderable
+from titancore.contracts import HtmlRenderable
 
 pytestmark = pytest.mark.unit
 

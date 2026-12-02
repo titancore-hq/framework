@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 import pytest
 from moto.server import ThreadedMotoServer
 
-from titanspan.filesystem import Disk, FilesystemManager
+from titancore.filesystem import Disk, FilesystemManager
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

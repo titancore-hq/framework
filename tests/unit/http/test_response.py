@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from titanspan.http import Response
+from titancore.http import Response
 
 pytestmark = pytest.mark.unit
 HTTP_NO_CONTENT = 204

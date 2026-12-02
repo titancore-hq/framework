@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 if TYPE_CHECKING:
     from httpx2 import Client
 
-from titanspan import Application
-from titanspan.foundation import ApplicationLifecycleError
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.foundation import ApplicationLifecycleError
+from titancore.foundation.http import Kernel
 
 HTTP_OK = 200
 LIFECYCLE_ITERATIONS = 20

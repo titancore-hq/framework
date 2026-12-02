@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4322";
+const testPort = process.env.TITANCORE_DOCS_TEST_PORT ?? "4322";
 const baseURL = `http://127.0.0.1:${testPort}/framework/`;
 
 export default defineConfig({

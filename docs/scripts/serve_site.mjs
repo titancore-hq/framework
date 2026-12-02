@@ -3,10 +3,8 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile, stat } from "node:fs/promises";
 
-const siteRoot = resolve(
-  fileURLToPath(new URL("../site", import.meta.url)),
-);
-const testPort = Number(process.env.TITANSPAN_DOCS_TEST_PORT ?? "4322");
+const siteRoot = resolve(fileURLToPath(new URL("../site", import.meta.url)));
+const testPort = Number(process.env.TITANCORE_DOCS_TEST_PORT ?? "4322");
 const basePath = "/framework";
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -38,10 +36,7 @@ createServer(async (request, response) => {
   }
 
   const pathname = requestUrl.pathname;
-  if (
-    pathname !== basePath &&
-    !pathname.startsWith(`${basePath}/`)
-  ) {
+  if (pathname !== basePath && !pathname.startsWith(`${basePath}/`)) {
     response.writeHead(404).end();
     return;
   }

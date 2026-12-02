@@ -3,7 +3,7 @@ title: Hello World
 ---
 
 The repository includes a minimal FastAPI application composed through
-Titanspan. It registers a service with the application container and resolves
+Titancore. It registers a service with the application container and resolves
 it in a route.
 
 From the framework repository, install dependencies and start the example:
@@ -16,21 +16,21 @@ uv run uvicorn --app-dir examples/hello-world app:app --reload
 Open `http://127.0.0.1:8000/`. The endpoint returns:
 
 ```json
-{"message":"Hello, Titanspan"}
+{"message":"Hello, Titancore"}
 ```
 
 The essential composition is:
 
 ```python
-from titanspan import Application
-from titanspan.container import Provider, Scope, provide
-from titanspan.foundation.http import FromContainer, inject
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.container import Provider, Scope, provide
+from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import Kernel
 
 
 class GreetingService:
     def message(self) -> str:
-        return "Hello, Titanspan"
+        return "Hello, Titancore"
 
 
 class AppProvider(Provider):
@@ -54,9 +54,9 @@ async def welcome(
 ```
 
 FastAPI and Starlette own route registration and ASGI behavior. The configured
-resolver owns dependency resolution and resource scopes. Titanspan pairs the
+resolver owns dependency resolution and resource scopes. Titancore pairs the
 container lifecycle with the ASGI lifespan and supplies the application root.
 
 For an application directory structure, environment configuration, health route,
 container configuration, and tests, see the official
-[application skeleton](https://github.com/titanspan/titanspan).
+[application skeleton](https://github.com/titancore/titancore).

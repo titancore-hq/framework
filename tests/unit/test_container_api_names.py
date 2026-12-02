@@ -12,9 +12,9 @@ from typing import cast
 
 import pytest
 
-from titanspan import Application, ApplicationLifecycleError, container
-from titanspan.container import Provider, Scope, provide
-from titanspan.foundation.http import FromContainer, inject
+from titancore import Application, ApplicationLifecycleError, container
+from titancore.container import Provider, Scope, provide
+from titancore.foundation.http import FromContainer, inject
 
 pytestmark = pytest.mark.unit
 PUBLIC_NAME = re.compile(r"^[a-z][a-z0-9_]*$")

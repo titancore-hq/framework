@@ -9,8 +9,8 @@ application owns the container lifecycle and the resolver owns finalization.
 ## Create an application
 
 ```python
-from titanspan import Application
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.foundation.http import Kernel
 
 application = Application(base_path=".")
 kernel = Kernel(application)
@@ -24,12 +24,12 @@ input.
 
 ## Register services
 
-Declare application services through the Titanspan container package:
+Declare application services through the Titancore container package:
 
 ```python
-from titanspan import Application
-from titanspan.container import Provider, Scope, provide
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.container import Provider, Scope, provide
+from titancore.foundation.http import Kernel
 
 
 class GreetingService:
@@ -54,7 +54,7 @@ lifecycle with ASGI startup and shutdown. Request injection uses the supported
 FastAPI integration:
 
 ```python
-from titanspan.foundation.http import FromContainer, inject
+from titancore.foundation.http import FromContainer, inject
 
 
 @kernel.asgi.get("/welcome")
@@ -64,11 +64,11 @@ async def welcome(service: FromContainer[GreetingService]) -> dict[str, str]:
 ```
 
 FastAPI and Starlette own route matching, request parsing, response handling,
-and ASGI protocol behavior. Titanspan adds only route declaration metadata and
+and ASGI protocol behavior. Titancore adds only route declaration metadata and
 grouping. In `routes/api.py`, use the facade for conventional declarations:
 
 ```python
-from titanspan.facades import Route
+from titancore.facades import Route
 
 
 Route.prefix("/api").group(
@@ -92,8 +92,8 @@ The HTTP kernel supplies the default environment and configuration sequence.
 Applications can replace it before the kernel is accessed:
 
 ```python
-from titanspan import Application
-from titanspan.foundation.bootstrap import LoadConfiguration
+from titancore import Application
+from titancore.foundation.bootstrap import LoadConfiguration
 
 application = Application()
 application.bootstrap_with((LoadConfiguration,))
@@ -135,7 +135,7 @@ Application code can use the facade or resolve the same manager through array
 access:
 
 ```python
-from titanspan.facades import Log
+from titancore.facades import Log
 
 Log.info("job started", {"job": "example"})
 application["log"].channel("single").info("written to disk")

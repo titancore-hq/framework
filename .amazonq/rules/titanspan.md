@@ -1,4 +1,4 @@
-# Titanspan project instructions
+# Titancore project instructions
 
 Read the root `AGENTS.md` and nearest scoped `AGENTS.md` before changing
 files. They are canonical. Keep work focused on the request, prefer proven

@@ -1,6 +1,6 @@
-# Contributing to Titanspan
+# Contributing to Titancore
 
-Titanspan is in early development and is maintained through focused,
+Titancore is in early development and is maintained through focused,
 incremental changes. The official application skeleton is the primary
 consumer of framework APIs.
 

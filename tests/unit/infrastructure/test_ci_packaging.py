@@ -17,13 +17,13 @@ def test_wheel_contains_metadata_typing_and_license() -> None:
     needed for installation and licensing.
     """
     members = [
-        "titanspan/__init__.py",
-        "titanspan/py.typed",
-        "titanspan-1.2.3.dist-info/METADATA",
-        "titanspan-1.2.3.dist-info/licenses/LICENSE",
-        "titanspan-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
+        "titancore/__init__.py",
+        "titancore/py.typed",
+        "titancore-1.2.3.dist-info/METADATA",
+        "titancore-1.2.3.dist-info/licenses/LICENSE",
+        "titancore-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
     ]
-    metadata = "Name: titanspan\nVersion: 1.2.3\nRequires-Python: >=3.12\n"
+    metadata = "Name: titancore\nVersion: 1.2.3\nRequires-Python: >=3.12\n"
 
     assert validate_wheel(members, metadata) == []
 
@@ -35,11 +35,11 @@ def test_wheel_rejects_missing_runtime_contracts_and_agent_files() -> None:
     """
     errors = validate_wheel(
         [
-            "titanspan/__init__.py",
-            "titanspan/AGENTS.md",
-            "titanspan-1.2.3.dist-info/METADATA",
+            "titancore/__init__.py",
+            "titancore/AGENTS.md",
+            "titancore-1.2.3.dist-info/METADATA",
         ],
-        "Name: titanspan\nVersion: 1.2.3\n",
+        "Name: titancore\nVersion: 1.2.3\n",
     )
 
     assert any("py.typed" in error for error in errors)
@@ -54,14 +54,14 @@ def test_wheel_rejects_obsolete_entry_points() -> None:
     """
     errors = validate_wheel(
         [
-            "titanspan/__init__.py",
-            "titanspan/py.typed",
-            "titanspan-1.2.3.dist-info/METADATA",
-            "titanspan-1.2.3.dist-info/entry_points.txt",
-            "titanspan-1.2.3.dist-info/licenses/LICENSE",
-            "titanspan-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
+            "titancore/__init__.py",
+            "titancore/py.typed",
+            "titancore-1.2.3.dist-info/METADATA",
+            "titancore-1.2.3.dist-info/entry_points.txt",
+            "titancore-1.2.3.dist-info/licenses/LICENSE",
+            "titancore-1.2.3.dist-info/licenses/THIRD_PARTY_NOTICES.md",
         ],
-        "Name: titanspan\nVersion: 1.2.3\nRequires-Python: >=3.12\n",
+        "Name: titancore\nVersion: 1.2.3\nRequires-Python: >=3.12\n",
     )
 
     assert any("obsolete entry points" in error for error in errors)
@@ -74,10 +74,10 @@ def test_sdist_contains_build_inputs_without_development_governance() -> None:
     retaining the files needed to rebuild and attribute the package.
     """
     members = [
-        "titanspan-1.2.3/pyproject.toml",
-        "titanspan-1.2.3/src/titanspan/__init__.py",
-        "titanspan-1.2.3/LICENSE",
-        "titanspan-1.2.3/THIRD_PARTY_NOTICES.md",
+        "titancore-1.2.3/pyproject.toml",
+        "titancore-1.2.3/src/titancore/__init__.py",
+        "titancore-1.2.3/LICENSE",
+        "titancore-1.2.3/THIRD_PARTY_NOTICES.md",
     ]
 
     assert validate_sdist(members) == []
@@ -90,9 +90,9 @@ def test_sdist_rejects_repository_instructions_and_missing_license() -> None:
     """
     errors = validate_sdist(
         [
-            "titanspan-1.2.3/pyproject.toml",
-            "titanspan-1.2.3/src/titanspan/__init__.py",
-            "titanspan-1.2.3/src/titanspan/AGENTS.md",
+            "titancore-1.2.3/pyproject.toml",
+            "titancore-1.2.3/src/titancore/__init__.py",
+            "titancore-1.2.3/src/titancore/AGENTS.md",
         ]
     )
 

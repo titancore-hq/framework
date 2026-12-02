@@ -5,11 +5,11 @@ A current application never inherits another application's repositories.
 
 import pytest
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.container.exceptions import ApplicationLifecycleError
-from titanspan.facades import App, Config, Env
-from titanspan.support import Env as Environment
+from titancore import Application
+from titancore.config import Repository
+from titancore.container.exceptions import ApplicationLifecycleError
+from titancore.facades import App, Config, Env
+from titancore.support import Env as Environment
 
 pytestmark = pytest.mark.unit
 

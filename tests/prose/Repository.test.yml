@@ -1,47 +1,47 @@
 - name: warns on passive voice
-  input: "The configuration is loaded by the application."
-  contains: "Titanspan.PassiveVoice"
+  input: 'The configuration is loaded by the application.'
+  contains: 'Titancore.PassiveVoice'
 
 - name: accepts active voice
-  input: "The application loads the configuration."
-  absent: "Titanspan.PassiveVoice"
+  input: 'The application loads the configuration.'
+  absent: 'Titancore.PassiveVoice'
 
 - name: warns on a sentence over 25 words
   input: >-
     This sentence uses enough words to pass the advisory target that the
     technical writing standard sets for descriptive material in framework
     documentation for every implemented component.
-  contains: "Titanspan.SentenceLength"
+  contains: 'Titancore.SentenceLength'
 
 - name: accepts a descriptive sentence at the target
   input: >-
     This sentence stays within the target for descriptive material in the
     framework documentation.
-  absent: "Titanspan.SentenceLength"
+  absent: 'Titancore.SentenceLength'
 
 - name: reports spelling as advisory
-  input: "The term qzxqwrd appears only to verify spelling feedback."
-  contains: "Vale.Spelling"
+  input: 'The term qzxqwrd appears only to verify spelling feedback.'
+  contains: 'Vale.Spelling'
 
 - name: accepts words in the project vocabulary
-  input: "Titanspan integrates with Pydantic and SQLAlchemy."
-  absent: "Vale.Spelling"
+  input: 'Titancore integrates with Pydantic and SQLAlchemy.'
+  absent: 'Vale.Spelling'
 
 - name: suggests simpler word choice
-  input: "Utilize the iterator in order to process records."
-  contains: "Titanspan.WordChoice"
+  input: 'Utilize the iterator in order to process records.'
+  contains: 'Titancore.WordChoice'
 
 - name: accepts preferred word choice
-  input: "Use the iterator to process records."
-  absent: "Titanspan.WordChoice"
+  input: 'Use the iterator to process records.'
+  absent: 'Titancore.WordChoice'
 
 - name: suggests against repeated words
-  input: "Use the same same value."
-  contains: "Vale.Repetition"
+  input: 'Use the same same value.'
+  contains: 'Vale.Repetition'
 
 - name: accepts non-repeated words
-  input: "Use the same value twice."
-  absent: "Vale.Repetition"
+  input: 'Use the same value twice.'
+  absent: 'Vale.Repetition'
 
 - name: skips fenced code and URL targets
   input: |
@@ -53,26 +53,26 @@
 
     [Guide](https://example.invalid/TitanSpan)
   absent:
-    - "Titanspan.Capitalization"
-    - "Titanspan.WordChoice"
-    - "Vale.Spelling"
-    - "Vale.Repetition"
+    - 'Titancore.Capitalization'
+    - 'Titancore.WordChoice'
+    - 'Vale.Spelling'
+    - 'Vale.Repetition'
 
 - name: skips Markdown front matter
   input: |
     ---
-    name: titanspan-architecture
+    name: titancore-architecture
     ---
 
-    The framework uses Titanspan.
-  absent: "Titanspan.Capitalization"
+    The framework uses Titancore.
+  absent: 'Titancore.Capitalization'
 
 - name: reads Python module docstrings
   format: .py
   view: Python
   input: |
     """Describe TitanSpan module behavior."""
-  contains: "Titanspan.Capitalization"
+  contains: 'Titancore.Capitalization'
 
 - name: reads Python class docstrings
   format: .py
@@ -80,7 +80,7 @@
   input: |
     class Example:
         """Describe TitanSpan class behavior."""
-  contains: "Titanspan.Capitalization"
+  contains: 'Titancore.Capitalization'
 
 - name: reads Python function docstrings
   format: .py
@@ -88,7 +88,7 @@
   input: |
     def example() -> None:
         """Describe TitanSpan function behavior."""
-  contains: "Titanspan.Capitalization"
+  contains: 'Titancore.Capitalization'
 
 - name: reads Python async function docstrings
   format: .py
@@ -96,26 +96,26 @@
   input: |
     async def example() -> None:
         """Describe TitanSpan async behavior."""
-  contains: "Titanspan.Capitalization"
+  contains: 'Titancore.Capitalization'
 
 - name: reads Python comments
   format: .py
   view: Python
   input: |
     # Describe TitanSpan behavior.
-  contains: "Titanspan.Capitalization"
+  contains: 'Titancore.Capitalization'
 
 - name: ignores ordinary Python string literals
   format: .py
   view: Python
   input: |
     message = "TitanSpan"
-  absent: "Titanspan.Capitalization"
+  absent: 'Titancore.Capitalization'
 
 - name: flags prohibited words
-  input: "Leverage the container to delve into dependency resolution."
-  contains: "Titanspan.ProhibitedExpressions"
+  input: 'Leverage the container to delve into dependency resolution.'
+  contains: 'Titancore.ProhibitedExpressions'
 
 - name: accepts direct language
-  input: "Use the container to explain dependency resolution."
-  absent: "Titanspan.ProhibitedExpressions"
+  input: 'Use the container to explain dependency resolution.'
+  absent: 'Titancore.ProhibitedExpressions'

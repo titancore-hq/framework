@@ -1,12 +1,12 @@
 name: Performance report
 description: Report a reproducible performance or memory concern.
-title: "performance: "
+title: 'performance: '
 labels: [performance]
 body:
   - type: input
     id: version
     attributes:
-      label: Titanspan and Python versions
+      label: Titancore and Python versions
     validations:
       required: true
   - type: input

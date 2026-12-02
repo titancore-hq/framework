@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.responses import PlainTextResponse
 
-from titanspan.routing.exceptions import RouteCompilationError
-from titanspan.routing.middleware import wrap_middleware
+from titancore.routing.exceptions import RouteCompilationError
+from titancore.routing.middleware import wrap_middleware
 
 if TYPE_CHECKING:
     from collections.abc import Callable

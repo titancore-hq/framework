@@ -1,5 +1,5 @@
 ---
-name: Titanspan repository instructions
+name: Titancore repository instructions
 alwaysApply: true
 ---
 

@@ -12,12 +12,12 @@ import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
-from titanspan import Application
-from titanspan.contracts.http import Request as RequestContract
-from titanspan.filesystem import FilesystemServiceProvider
-from titanspan.foundation.http import FromContainer, Kernel, inject
-from titanspan.http import JsonResponse, Request, Response, UploadedFile
-from titanspan.routing import Router
+from titancore import Application
+from titancore.contracts.http import Request as RequestContract
+from titancore.filesystem import FilesystemServiceProvider
+from titancore.foundation.http import FromContainer, Kernel, inject
+from titancore.http import JsonResponse, Request, Response, UploadedFile
+from titancore.routing import Router
 
 if TYPE_CHECKING:
     from httpx2 import Client

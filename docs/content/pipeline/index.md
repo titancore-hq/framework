@@ -5,7 +5,7 @@ Pipelines transform one value through ordered stages. Builders are immutable:
 use concurrency or parallel execution for independent jobs.
 
 ```python
-from titanspan.pipeline import pipeline
+from titancore.pipeline import pipeline
 
 result = pipeline(10).pipe(lambda value: value * 2).then_return()
 ```
@@ -24,7 +24,7 @@ Continuation stages can short-circuit execution or surround later stages.
 The `Pipeline` facade supplies the current application automatically:
 
 ```python
-from titanspan.facades import Pipeline
+from titancore.facades import Pipeline
 
 result = Pipeline.send(10).pipe(lambda value: value + 1).then_return()
 ```

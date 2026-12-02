@@ -1,6 +1,6 @@
 """Verify foundation application configuration and lifecycle boundaries.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 from pathlib import Path
@@ -8,13 +8,13 @@ from typing import Self
 
 import pytest
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.contracts import Application as ApplicationContract
-from titanspan.facades import App
-from titanspan.foundation import ApplicationLifecycleError
-from titanspan.foundation.bootstrap import default_bootstrappers
-from titanspan.support import Env
+from titancore import Application
+from titancore.config import Repository
+from titancore.contracts import Application as ApplicationContract
+from titancore.facades import App
+from titancore.foundation import ApplicationLifecycleError
+from titancore.foundation.bootstrap import default_bootstrappers
+from titancore.support import Env
 
 pytestmark = pytest.mark.unit
 
@@ -145,7 +145,7 @@ def test_application_exposes_environment_file_configuration(
 ) -> None:
     """Resolve a selected environment file beneath the application root.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     application = Application(base_path=tmp_path)
 
@@ -161,7 +161,7 @@ def test_environment_file_cannot_change_after_bootstrap(
 ) -> None:
     """Reject configuration changes after the bootstrap boundary.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     application = Application(base_path=tmp_path)
     application.bootstrap_with(default_bootstrappers())
@@ -179,7 +179,8 @@ async def test_lifecycle_hooks_run_around_startup_and_shutdown() -> None:
     """
     events: list[tuple[str, bool]] = []
     application = Application()
-    application.booting(lambda app: events.append(("booting", app.is_booted())))
+    application.booting(lambda app: events.append(
+        ("booting", app.is_booted())))
     application.booted(lambda app: events.append(("booted", app.is_booted())))
     application.terminating(
         lambda app: events.append(("terminating", app.is_booted()))
@@ -215,7 +216,7 @@ async def test_booted_hook_runs_immediately_after_startup() -> None:
 async def test_shutdown_makes_application_terminal() -> None:
     """Prevent startup and service access after shutdown.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     application = Application()
     application.instance("audit", object())

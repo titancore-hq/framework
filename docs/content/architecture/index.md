@@ -2,7 +2,7 @@
 title: Architecture
 ---
 
-Titanspan is an async-first application framework for agentic AI, stateful
+Titancore is an async-first application framework for agentic AI, stateful
 workflows, orchestration, and concurrent data processing. It provides
 application conventions and composition over established Python libraries.
 
@@ -16,7 +16,7 @@ application conventions and composition over established Python libraries.
 
 The framework delegates dependency resolution to its configured resolver,
 configuration file parsing to PyYAML, and ASGI hosting and route matching to
-FastAPI and Starlette. Titanspan adds a small route-declaration adapter for
+FastAPI and Starlette. Titancore adds a small route-declaration adapter for
 the conventional `routes/api.py` files. Its PostgreSQL database integration
 delegates ORM behavior and SQL construction to SQLAlchemy, driver I/O to
 Psycopg 3, vector types and codecs to pgvector, and migration execution to
@@ -24,18 +24,18 @@ Alembic.
 
 ## Retained packages
 
-| Package | Responsibility |
-| --- | --- |
-| `titanspan` | Public application, error, and version exports. |
-| `titanspan.foundation` | Application paths, provider composition, and lifecycle. |
-| `titanspan.config` | The bootstrap-created dotted configuration repository. |
-| `titanspan.cache` | Redis-backed application cache and lifecycle provider. |
-| `titanspan.facades` | Thin framework-shaped proxies for retained framework services. |
-| `titanspan.routing` | Route declarations and FastAPI compilation. |
-| `titanspan.container` | framework-shaped container and service declarations. |
-| `titanspan.database` | PostgreSQL sessions, fluent queries, models, and vector support. |
+| Package                | Responsibility                                                   |
+| ---------------------- | ---------------------------------------------------------------- |
+| `titancore`            | Public application, error, and version exports.                  |
+| `titancore.foundation` | Application paths, provider composition, and lifecycle.          |
+| `titancore.config`     | The bootstrap-created dotted configuration repository.           |
+| `titancore.cache`      | Redis-backed application cache and lifecycle provider.           |
+| `titancore.facades`    | Thin framework-shaped proxies for retained framework services.   |
+| `titancore.routing`    | Route declarations and FastAPI compilation.                      |
+| `titancore.container`  | framework-shaped container and service declarations.             |
+| `titancore.database`   | PostgreSQL sessions, fluent queries, models, and vector support. |
 
-FastAPI owns route matching, request handling, and ASGI behavior. Titanspan's
+FastAPI owns route matching, request handling, and ASGI behavior. Titancore's
 route facade owns only declaration metadata and grouping. The configured
 resolver owns dependency graphs, scopes, and provider resources. SQLAlchemy
 owns model mapping, query compilation, identity management, and transaction
@@ -45,8 +45,8 @@ supported cache backend.
 
 ## Application composition
 
-An application creates a `titanspan.Application`, registers providers, and
-instantiates `titanspan.foundation.http.Kernel` for its FastAPI app. The HTTP
+An application creates a `titancore.Application`, registers providers, and
+instantiates `titancore.foundation.http.Kernel` for its FastAPI app. The HTTP
 kernel supplies the bootstrap sequence, which loads dotenv values and YAML
 configuration before its lifespan starts and shuts down the application
 container. Tests cover base-directory resolution,
@@ -54,7 +54,7 @@ configuration loading, provider resolution, request injection, and resource
 cleanup.
 
 The official
-[application skeleton](https://github.com/titanspan/titanspan) is the primary
+[application skeleton](https://github.com/titancore/titancore) is the primary
 consumer and practical example of these APIs. Framework work should begin
 with an application requirement demonstrated there.
 

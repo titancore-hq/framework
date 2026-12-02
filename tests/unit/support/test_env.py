@@ -1,11 +1,11 @@
 """Verify the typed in-memory environment repository.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 import pytest
 
-from titanspan.support import Env
+from titancore.support import Env
 
 pytestmark = pytest.mark.unit
 EXPECTED_ROOT_KEYS = 3
@@ -14,24 +14,24 @@ EXPECTED_ROOT_KEYS = 3
 def test_environment_repository_supports_batch_and_mapping_access() -> None:
     """Read and write scalar and collection values without aliasing all data.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
-    values = Env({"name": "Titanspan", "enabled": True})
+    values = Env({"name": "Titancore", "enabled": True})
 
     assert values.has("name")
     assert values.get("missing", "fallback") == "fallback"
     assert values.get(["name", "missing"], "fallback") == {
-        "name": "Titanspan",
+        "name": "Titancore",
         "missing": "fallback",
     }
     assert values.get({"name": "fallback", "other": 3}) == {
-        "name": "Titanspan",
+        "name": "Titancore",
         "other": 3,
     }
 
     snapshot = values.all()
     snapshot["name"] = "changed"
-    assert values.string("name") == "Titanspan"
+    assert values.string("name") == "Titancore"
 
 
 def test_environment_repository_supports_nested_and_magic_access() -> None:
@@ -40,9 +40,9 @@ def test_environment_repository_supports_nested_and_magic_access() -> None:
     Environment values retain ordinary flat-key behavior while supporting the
     same dotted and magic access used by the configuration repository.
     """
-    values = Env({"app": {"name": "Titanspan"}, "items": []})
+    values = Env({"app": {"name": "Titancore"}, "items": []})
 
-    assert values("app.name") == "Titanspan"
+    assert values("app.name") == "Titancore"
     values.set("app.debug", False)
     values.push("items", "last")
     values.prepend("items", "first")
@@ -61,7 +61,7 @@ def test_environment_repository_supports_nested_and_magic_access() -> None:
 def test_environment_repository_preserves_none_and_list_mutations() -> None:
     """Distinguish explicit null values and validate list mutations.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     values = Env({"nullable": None})
 
@@ -108,7 +108,7 @@ def test_normalize_converts_reserved_environment_values(
 ) -> None:
     """Normalize dotenv sentinels while preserving ordinary text.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     assert Env.normalize(value) == expected
 
@@ -130,7 +130,7 @@ def test_typed_accessors_reject_wrong_exact_types(
 ) -> None:
     """Reject values that do not have the requested built-in type.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     values = Env({"value": value})
 
@@ -141,7 +141,7 @@ def test_typed_accessors_reject_wrong_exact_types(
 def test_typed_accessors_raise_for_missing_values_without_defaults() -> None:
     """Require an explicit default for missing typed values.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     with pytest.raises(KeyError):
         Env().integer("missing")

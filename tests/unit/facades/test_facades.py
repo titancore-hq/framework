@@ -7,11 +7,11 @@ from typing import cast
 
 import pytest
 
-from titanspan.config import Repository as ConfigRepository
-from titanspan.container import Container, Provider
-from titanspan.database import Database
-from titanspan.facades import DB, App, Config, Env
-from titanspan.support import Env as EnvironmentRepository
+from titancore.config import Repository as ConfigRepository
+from titancore.container import Container, Provider
+from titancore.database import Database
+from titancore.facades import DB, App, Config, Env
+from titancore.support import Env as EnvironmentRepository
 
 pytestmark = pytest.mark.unit
 FLOAT_VALUE = 1.5
@@ -24,7 +24,7 @@ def test_repository_facades_delegate_to_owned_repositories() -> None:
     """
     config = ConfigRepository(
         {
-            "app": {"name": "Titanspan"},
+            "app": {"name": "Titancore"},
             "values": {
                 "integer": 1,
                 "float": FLOAT_VALUE,
@@ -51,12 +51,12 @@ def test_repository_facades_delegate_to_owned_repositories() -> None:
 
     try:
         assert Config.repository() is config
-        assert Config.get("app.name") == "Titanspan"
+        assert Config.get("app.name") == "Titancore"
         assert Config.has("app.name")
         Config.set("app.debug", True)
         assert Config.boolean("app.debug") is True
         assert Config.get(["app.name", "missing"], "fallback") == {
-            "app.name": "Titanspan",
+            "app.name": "Titancore",
             "missing": "fallback",
         }
         assert Config.get({"missing": "fallback"}) == {
@@ -67,7 +67,7 @@ def test_repository_facades_delegate_to_owned_repositories() -> None:
         Config.push("values.list", "two")
         config_values = cast("dict[str, object]", Config.all()["values"])
         assert config_values["added"] == "value"
-        assert Config.string("app.name") == "Titanspan"
+        assert Config.string("app.name") == "Titancore"
         assert Config.integer("values.integer") == 1
         assert Config.float("values.float") == FLOAT_VALUE
         assert Config.list("values.list") == ["zero", "one", "two"]

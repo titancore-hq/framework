@@ -31,8 +31,8 @@ REQUIRED_SKILL_SECTIONS = (
 )
 
 SCOPED_INSTRUCTIONS = (
-    "src/titanspan/AGENTS.md",
-    "src/titanspan/foundation/AGENTS.md",
+    "src/titancore/AGENTS.md",
+    "src/titancore/foundation/AGENTS.md",
     "tests/AGENTS.md",
     "benchmarks/AGENTS.md",
     "docs/AGENTS.md",
@@ -55,11 +55,11 @@ DEVELOPMENT_CONFIG_DIRECTORIES = {
 ADAPTERS = {
     "CLAUDE.md": "@AGENTS.md",
     ".aider.conf.yml": "AGENTS.md",
-    ".continue/rules/titanspan.md": "AGENTS.md",
-    ".amazonq/rules/titanspan.md": "AGENTS.md",
-    ".aiassistant/rules/titanspan.md": "AGENTS.md",
-    ".trae/rules/titanspan.md": "AGENTS.md",
-    ".tabnine/guidelines/titanspan.md": "AGENTS.md",
+    ".continue/rules/titancore.md": "AGENTS.md",
+    ".amazonq/rules/titancore.md": "AGENTS.md",
+    ".aiassistant/rules/titancore.md": "AGENTS.md",
+    ".trae/rules/titancore.md": "AGENTS.md",
+    ".tabnine/guidelines/titancore.md": "AGENTS.md",
     ".github/copilot-instructions.md": "AGENTS.md",
 }
 
@@ -193,7 +193,7 @@ def _parse_frontmatter(
         return {}, "", [f"{path}: missing YAML frontmatter closer"]
 
     metadata: dict[str, str] = {}
-    frontmatter = contents[len(FRONTMATTER_OPENING) : closing]
+    frontmatter = contents[len(FRONTMATTER_OPENING): closing]
     for line_number, line in enumerate(frontmatter.splitlines(), start=2):
         if not line.strip():
             continue
@@ -298,14 +298,14 @@ def _validate_text_adapter(
     if (
         relative_path
         in {
-            ".continue/rules/titanspan.md",
-            ".trae/rules/titanspan.md",
+            ".continue/rules/titancore.md",
+            ".trae/rules/titancore.md",
         }
         and "alwaysApply: true" not in content
     ):
         errors.append(f"{relative_path}: rule must be always applied")
     if (
-        relative_path == ".aiassistant/rules/titanspan.md"
+        relative_path == ".aiassistant/rules/titancore.md"
         and "Always" not in content
     ):
         errors.append(f"{relative_path}: manual rule activation must be noted")
@@ -352,7 +352,8 @@ def validate_packaging_config(path: Path) -> list[str]:
         return [f"{path}: cannot validate TOML packaging settings: {exc}"]
 
     configuration = _string_mapping(configuration_value)
-    tool = _string_mapping(configuration.get("tool")) if configuration else None
+    tool = _string_mapping(configuration.get(
+        "tool")) if configuration else None
     uv = _string_mapping(tool.get("uv")) if tool else None
     backend = _string_mapping(uv.get("build-backend")) if uv else None
     exclusions = backend.get("wheel-exclude") if backend else None
@@ -380,7 +381,8 @@ def validate_wheel(path: Path) -> list[str]:
     for member in members:
         parts = Path(member).parts
         if Path(member).name in {"AGENTS.md", "CLAUDE.md"}:
-            errors.append(f"{path}: development instruction included: {member}")
+            errors.append(
+                f"{path}: development instruction included: {member}")
         elif DEVELOPMENT_CONFIG_DIRECTORIES.intersection(parts):
             errors.append(f"{path}: agent configuration included: {member}")
         elif "scripts" in parts:
@@ -419,7 +421,7 @@ def _validate_scoped_instructions(root: Path) -> list[str]:
         if not path.is_file():
             errors.append(f"{relative_path}: scoped instructions are missing")
             continue
-        if relative_path == "src/titanspan/AGENTS.md":
+        if relative_path == "src/titancore/AGENTS.md":
             continue
         content = path.read_text(encoding="utf-8")
         if "AGENTS.md" not in content:
@@ -524,9 +526,9 @@ def _validate_package_layout(root: Path) -> list[str]:
     Returns:
         A diagnostic when agent assets appear inside the package tree.
     """
-    package_skills = root / "src/titanspan/.agents"
+    package_skills = root / "src/titancore/.agents"
     if package_skills.exists():
-        return ["src/titanspan/.agents: development skills are not runtime"]
+        return ["src/titancore/.agents: development skills are not runtime"]
     return []
 
 

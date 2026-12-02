@@ -10,13 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
-from titanspan import Application
-from titanspan.contracts.validation import Factory as ValidationFactoryContract
-from titanspan.facades import Validator
-from titanspan.foundation.http import FromContainer, Kernel, inject
-from titanspan.http import Request
-from titanspan.routing import Router
-from titanspan.validation import Factory, ValidationServiceProvider
+from titancore import Application
+from titancore.contracts.validation import Factory as ValidationFactoryContract
+from titancore.facades import Validator
+from titancore.foundation.http import FromContainer, Kernel, inject
+from titancore.http import Request
+from titancore.routing import Router
+from titancore.validation import Factory, ValidationServiceProvider
 
 if TYPE_CHECKING:
     from httpx2 import Client

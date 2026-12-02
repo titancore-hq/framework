@@ -22,7 +22,7 @@ Use when selecting, adding, upgrading, or wrapping a third-party package.
    standard library or an existing dependency.
 2. Verify maintenance activity, license, Python range, async support,
    security status, and current API for the installed version.
-3. Identify exactly what Titanspan owns: API ergonomics, configuration,
+3. Identify exactly what Titancore owns: API ergonomics, configuration,
    lifecycle, contracts, testing, or cross-component behavior.
 4. Keep the wrapper narrow and retain direct access to native APIs.
 5. Keep optional functionality in an optional dependency group or extra when
@@ -50,4 +50,4 @@ contents.
 
 Document dependency evidence and the ownership boundary. Confirm that `uv.lock`
 resolves reproducibly, optional packages remain optional, and tests cover the
-Titanspan contract.
+Titancore contract.

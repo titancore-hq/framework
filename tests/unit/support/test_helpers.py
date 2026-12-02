@@ -7,11 +7,11 @@ import asyncio
 
 import pytest
 
-from titanspan.support import Stringable
-from titanspan.support.exceptions import AsyncCallbackUsageError
-from titanspan.support.helpers import HigherOrderTapProxy as ExportedProxy
-from titanspan.support.helpers import blank, tap, tap_async
-from titanspan.support.higher_order_tap_proxy import HigherOrderTapProxy
+from titancore.support import Stringable
+from titancore.support.exceptions import AsyncCallbackUsageError
+from titancore.support.helpers import HigherOrderTapProxy as ExportedProxy
+from titancore.support.helpers import blank, tap, tap_async
+from titancore.support.higher_order_tap_proxy import HigherOrderTapProxy
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from titanspan.routing.exceptions import RouteRegistrationError
-from titanspan.routing.route import RouteDefinition
+from titancore.routing.exceptions import RouteRegistrationError
+from titancore.routing.route import RouteDefinition
 
 pytestmark = pytest.mark.unit
 

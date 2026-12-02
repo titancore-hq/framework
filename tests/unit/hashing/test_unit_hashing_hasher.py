@@ -5,7 +5,7 @@ Real cryptographic libraries own salt generation and hash verification.
 
 import pytest
 
-from titanspan.hashing import Hasher, HashManager
+from titancore.hashing import Hasher, HashManager
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 

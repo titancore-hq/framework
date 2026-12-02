@@ -11,7 +11,7 @@ from typing import cast
 
 import pytest
 
-from titanspan.support import Str
+from titancore.support import Str
 
 _ALPHANUMERIC = ascii_letters + digits
 _DEFAULT_RANDOM_LENGTH = 16
@@ -191,7 +191,7 @@ def test_none_factory_restores_secure_generation(
         assert set(alphabet) == set(_ALPHANUMERIC)
         return alphabet[0]
 
-    monkeypatch.setattr("titanspan.support.str.secrets.choice", choose_first)
+    monkeypatch.setattr("titancore.support.str.secrets.choice", choose_first)
     Str.create_random_strings_using(None)
 
     assert Str.random(4) == "aaaa"

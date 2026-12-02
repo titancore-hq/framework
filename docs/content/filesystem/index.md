@@ -2,7 +2,7 @@
 title: Filesystem
 ---
 
-Titanspan provides local and S3-compatible disks through fsspec and s3fs.
+Titancore provides local and S3-compatible disks through fsspec and s3fs.
 S3-compatible endpoints include Cloudflare R2 and local object storage
 servers. File operations run in worker threads.
 
@@ -33,10 +33,10 @@ The `options` mapping passes directly to s3fs, including `key`, `secret`,
 Register the provider after configuration bootstrap.
 
 ```python
-from titanspan import Application
-from titanspan.facades import Storage
-from titanspan.filesystem import FilesystemServiceProvider
-from titanspan.foundation.bootstrap import default_bootstrappers
+from titancore import Application
+from titancore.facades import Storage
+from titancore.filesystem import FilesystemServiceProvider
+from titancore.foundation.bootstrap import default_bootstrappers
 
 app = Application()
 app.bootstrap_with(default_bootstrappers())
@@ -68,6 +68,6 @@ semantics. File reads load the complete file into memory.
 
 The application container owns managers and closes resolved disks during
 shutdown. `Filesystem` and `FilesystemManager` contracts live in
-`titanspan.contracts.filesystem`. The manager resolves through its concrete
+`titancore.contracts.filesystem`. The manager resolves through its concrete
 type, contract, and `"filesystem"` key. HTTP response generation remains the
 HTTP kernel's responsibility.

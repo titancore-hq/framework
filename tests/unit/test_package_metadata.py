@@ -17,6 +17,13 @@ RUNTIME_DEPENDENCIES = {
     "dishka",
     "fastapi",
     "fsspec",
+    "httpx2",
+    "langchain",
+    "langchain-anthropic",
+    "langchain-core",
+    "langchain-openai",
+    "langgraph",
+    "langgraph-checkpoint-redis",
     "pgvector",
     "psycopg",
     "pydantic",
@@ -28,7 +35,7 @@ RUNTIME_DEPENDENCIES = {
     "s3fs",
     "sqlalchemy",
 }
-QUALITY_TOOLS = {"httpx2", "pytest", "pyright", "ruff"}
+QUALITY_TOOLS = {"pytest", "pyright", "ruff"}
 
 
 def test_runtime_dependencies_match_the_framework_scope() -> None:

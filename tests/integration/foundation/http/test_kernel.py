@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from titanspan import Application
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.foundation.http import Kernel
 
 if TYPE_CHECKING:
     from httpx2 import Client

@@ -7,7 +7,7 @@ from collections.abc import Iterator
 
 from tests.integration.foundation.managed_resource import ManagedResource
 
-from titanspan.container import Provider, Scope, provide
+from titancore.container import Provider, Scope, provide
 
 
 class ResourceProvider(Provider):

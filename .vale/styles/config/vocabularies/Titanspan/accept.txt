@@ -20,7 +20,7 @@ Taskiq
 Starlette
 Structlog
 Std
-Titanspan
+Titancore
 TODOs
 Typer
 VitePress

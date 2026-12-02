@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from time import monotonic, sleep
 
-from titanspan.pipeline import pipeline
+from titancore.pipeline import pipeline
 
 
 def process_pipeline(value: int) -> int:

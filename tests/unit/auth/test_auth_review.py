@@ -9,12 +9,12 @@ from starlette.responses import Response as BaseResponse
 from tests.fixtures.auth_user import AuthUser
 from tests.fixtures.auth_user_provider import AuthUserProvider
 
-from titanspan import Application
-from titanspan.auth import Authenticate, JWTGuard
-from titanspan.auth.jwt import JWT
-from titanspan.contracts.auth import Guard
-from titanspan.facades import App
-from titanspan.hashing import HashManager
+from titancore import Application
+from titancore.auth import Authenticate, JWTGuard
+from titancore.auth.jwt import JWT
+from titancore.contracts.auth import Guard
+from titancore.facades import App
+from titancore.hashing import HashManager
 
 pytestmark = pytest.mark.unit
 

@@ -6,7 +6,7 @@ The fixture supplies ASGI messages without replacing the host parser.
 from starlette.requests import Request as BaseRequest
 from starlette.types import Message, Scope
 
-from titanspan.http import Request
+from titancore.http import Request
 
 
 def http_request(

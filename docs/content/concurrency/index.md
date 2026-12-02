@@ -8,8 +8,8 @@ order or mapping keys.
 ```python
 from functools import partial
 
-from titanspan.concurrency import ConcurrencyServiceProvider
-from titanspan.facades import Concurrency
+from titancore.concurrency import ConcurrencyServiceProvider
+from titancore.facades import Concurrency
 
 app.register(ConcurrencyServiceProvider())
 

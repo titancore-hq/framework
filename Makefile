@@ -13,7 +13,7 @@ PYTEST := uv run --locked pytest
 DIFF_COVER_BASE ?= HEAD
 BUILD_OUTPUT_DIR ?= dist
 ifeq ($(COVERAGE),collect)
-PYTEST += --cov=titanspan --cov-branch --cov-append --cov-fail-under=0
+PYTEST += --cov=titancore --cov-branch --cov-append --cov-fail-under=0
 endif
 
 help: ## Show available targets
@@ -113,14 +113,14 @@ test: ## Run every collected test once
 	$(PYTEST) -q
 
 coverage: ## Enforce statement, branch, and changed-source coverage
-	$(PYTEST) -q --cov=titanspan --cov-branch \
+	$(PYTEST) -q --cov=titancore --cov-branch \
 		--cov-fail-under=0 \
 		--cov-report=term-missing --cov-report=json:coverage.json \
 		--cov-report=xml:coverage.xml
 	uv run --locked python scripts/check_coverage.py coverage.json
 	uv run --locked diff-cover coverage.xml \
 		--compare-branch="$(DIFF_COVER_BASE)" \
-		--include "src/titanspan/**" --include-untracked --fail-under=95
+		--include "src/titancore/**" --include-untracked --fail-under=95
 
 audit: ## Audit every locked runtime and development dependency
 	mkdir -p .cache/ci
@@ -177,8 +177,8 @@ docs-test: docs-build ## Run documentation checks and browser tests
 
 docker-check: ## Build and run the non-root package smoke image
 	@set -eu; \
-	project="titanspan-check-$$$$"; \
-	tag="titanspan-framework:check-$$$$"; \
+	project="titancore-check-$$$$"; \
+	tag="titancore-framework:check-$$$$"; \
 	cleanup() { \
 		status=$$?; \
 		docker compose --project-name "$$project" down --rmi local \
@@ -188,7 +188,7 @@ docker-check: ## Build and run the non-root package smoke image
 		exit "$$status"; \
 	}; \
 	trap cleanup EXIT; \
-	export TITANSPAN_IMAGE_TAG="$$tag"; \
+	export TITANCORE_IMAGE_TAG="$$tag"; \
 	docker compose --project-name "$$project" config --quiet; \
 	docker compose --project-name "$$project" build; \
 	docker compose --project-name "$$project" run --rm --no-deps framework-smoke

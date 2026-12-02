@@ -4,7 +4,7 @@ requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
 [project]
-name = "titanspan"
+name = "titancore"
 version = "0.1.0.dev0"
 description = "An async-first Python framework for agentic applications."
 readme = "README.md"
@@ -33,6 +33,13 @@ dependencies = [
     "dishka>=1.6,<2",
     "fastapi>=0.115,<1",
     "fsspec>=2025.3,<2027",
+    "httpx2>=2.16,<3",
+    "langchain>=1,<2",
+    "langchain-anthropic>=1,<2",
+    "langchain-core>=1.8,<2",
+    "langchain-openai>=1,<2",
+    "langgraph>=1,<2",
+    "langgraph-checkpoint-redis>=0.2,<1",
     "pgvector>=0.3,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.14,<3",
@@ -46,18 +53,17 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/titanspan/framework"
-Repository = "https://github.com/titanspan/framework"
-Documentation = "https://titanspan.github.io/framework/"
-Issues = "https://github.com/titanspan/framework/issues"
-Changelog = "https://github.com/titanspan/framework/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/titancore/framework"
+Repository = "https://github.com/titancore/framework"
+Documentation = "https://titancore.github.io/framework/"
+Issues = "https://github.com/titancore/framework/issues"
+Changelog = "https://github.com/titancore/framework/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
     "defusedxml>=0.7.1,<1",
     "detect-secrets>=1.5,<2",
     "diff-cover>=9,<12",
-    "httpx2>=2.16,<3",
     "hypothesis>=6.130,<7",
     "import-linter>=2.17,<3",
     "moto[s3,server]>=5,<6",
@@ -100,14 +106,14 @@ markers = [
 
 [tool.coverage.run]
 branch = true
-source = ["titanspan"]
+source = ["titancore"]
 
 [tool.coverage.report]
 fail_under = 95
 show_missing = true
 skip_covered = true
 
-[tool.titanspan.quality]
+[tool.titancore.quality]
 minimum-branch-coverage = 90
 
 [tool.ruff]
@@ -196,22 +202,22 @@ venvPath = "."
 venv = ".venv"
 
 [tool.importlinter]
-root_packages = ["titanspan"]
+root_packages = ["titancore"]
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
 name = "Configuration remains independent of application composition"
 type = "forbidden"
-source_modules = ["titanspan.config"]
-forbidden_modules = ["titanspan.foundation"]
+source_modules = ["titancore.config"]
+forbidden_modules = ["titancore.foundation"]
 
 [[tool.importlinter.contracts]]
 name = "Framework components have no dependency cycles"
 type = "acyclic_siblings"
-ancestors = ["titanspan"]
+ancestors = ["titancore"]
 # These imports are guarded by TYPE_CHECKING and add no runtime edges.
 ignore_imports = [
-    "titanspan.support.stringable -> titanspan.support.str",
-    "titanspan.contracts.database.session -> titanspan.database.model",
-    "titanspan.contracts.database.session -> titanspan.database.query",
+    "titancore.support.stringable -> titancore.support.str",
+    "titancore.contracts.database.session -> titancore.database.model",
+    "titancore.contracts.database.session -> titancore.database.query",
 ]

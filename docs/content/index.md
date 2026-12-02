@@ -1,5 +1,5 @@
 ---
-title: Titanspan
+title: Titancore
 hide:
   - navigation
   - toc

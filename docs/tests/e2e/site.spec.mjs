@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const viewportWidths = [320, 375, 768, 1024, 1280, 1440, 1920, 2560];
-const testPort = process.env.TITANSPAN_DOCS_TEST_PORT ?? "4322";
+const testPort = process.env.TITANCORE_DOCS_TEST_PORT ?? "4322";
 const sampleRoutes = [
   "./",
   "./getting-started/installation",
@@ -47,7 +47,9 @@ test.afterEach(async ({ page }) => {
   expect(page.__browserErrors).toEqual([]);
 });
 
-test("all requested widths render key pages in both themes", async ({ page }) => {
+test("all requested widths render key pages in both themes", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -76,7 +78,9 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
     for (const width of viewportWidths) {
       await page.setViewportSize({ width, height: 1000 });
       for (const route of sampleRoutes) {
-        const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+        const response = await page.goto(route, {
+          waitUntil: "domcontentloaded",
+        });
         expect(response?.status()).toBe(200);
         await expect(page.locator("main h1")).toBeVisible();
         const colorScheme = theme === "light" ? "default" : "slate";
@@ -93,7 +97,9 @@ test("all requested widths render key pages in both themes", async ({ page }) =>
   }
 });
 
-test("landing animation stays mounted after returning from documentation", async ({ page }) => {
+test("landing animation stays mounted after returning from documentation", async ({
+  page,
+}) => {
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#hero canvas")).toHaveCount(1);
 
@@ -109,7 +115,9 @@ test("landing animation stays mounted after returning from documentation", async
   await expect(page.locator("#hero canvas")).toHaveCount(1);
 });
 
-test("landing animation initializes when reached from documentation", async ({ page }) => {
+test("landing animation initializes when reached from documentation", async ({
+  page,
+}) => {
   await page.goto("./getting-started/installation", {
     waitUntil: "domcontentloaded",
   });
@@ -118,7 +126,9 @@ test("landing animation initializes when reached from documentation", async ({ p
   await expect(page.locator("#hero canvas")).toHaveCount(1);
 });
 
-test("mobile navigation, nested sidebar, keyboard use, and search work", async ({ page }) => {
+test("mobile navigation, nested sidebar, keyboard use, and search work", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("./getting-started/installation", {
     waitUntil: "domcontentloaded",
@@ -132,12 +142,12 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
   await page.goto("./getting-started/installation", {
     waitUntil: "domcontentloaded",
   });
-  const menuButton = page.locator(
-    'label.md-header__button[for="__drawer"]',
-  );
+  const menuButton = page.locator('label.md-header__button[for="__drawer"]');
   await menuButton.click();
   const sidebar = page.locator(".md-sidebar--primary");
-  await expect(sidebar.getByRole("link", { name: "Installation" })).toBeVisible();
+  await expect(
+    sidebar.getByRole("link", { name: "Installation" }),
+  ).toBeVisible();
   await expect(page.locator("#__drawer")).toBeChecked();
 
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -177,11 +187,13 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
     page.getByRole("link", { name: "Edit this page" }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/titanspan/framework/edit/main/docs/content/foundation/index.md",
+    "https://github.com/titancore/framework/edit/main/docs/content/foundation/index.md",
   );
 });
 
-test("legacy clean and directory-index URLs resolve under the Pages base", async ({ page }) => {
+test("legacy clean and directory-index URLs resolve under the Pages base", async ({
+  page,
+}) => {
   for (const route of [
     "./architecture/",
     "./architecture",
@@ -201,7 +213,9 @@ test("legacy clean and directory-index URLs resolve under the Pages base", async
   await expectAssetsUseBasePath(page);
 });
 
-test("all rendered documentation links and anchors resolve", async ({ page }) => {
+test("all rendered documentation links and anchors resolve", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   const routes = await collectRenderedRoutes(path.join(process.cwd(), "site"));
   const internalTargets = new Map();
@@ -209,9 +223,9 @@ test("all rendered documentation links and anchors resolve", async ({ page }) =>
 
   for (const route of routes) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
-    const links = await page.locator("a[href]").evaluateAll((elements) =>
-      elements.map((element) => element.href),
-    );
+    const links = await page
+      .locator("a[href]")
+      .evaluateAll((elements) => elements.map((element) => element.href));
     for (const link of links) {
       const target = new URL(link);
       if (
@@ -235,15 +249,16 @@ test("all rendered documentation links and anchors resolve", async ({ page }) =>
     const html = await response.text();
     for (const fragment of fragments) {
       const escaped = fragment.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
-      expect(
-        html,
-        `${target} should contain the anchor #${fragment}`,
-      ).toMatch(new RegExp(`\\bid=["']${escaped}["']`));
+      expect(html, `${target} should contain the anchor #${fragment}`).toMatch(
+        new RegExp(`\\bid=["']${escaped}["']`),
+      );
     }
   }
 });
 
-test("captures representative pages in light and dark modes", async ({ page }) => {
+test("captures representative pages in light and dark modes", async ({
+  page,
+}) => {
   await mkdir(screenshotDirectory, { recursive: true });
   const captures = [
     { route: "./", name: "home", width: 1440 },
@@ -296,12 +311,10 @@ async function setTheme(page, theme) {
 }
 
 async function expectAssetsUseBasePath(page) {
-  const iconHref = await page
-    .locator('link[rel*="icon"]')
-    .getAttribute("href");
+  const iconHref = await page.locator('link[rel*="icon"]').getAttribute("href");
   expect(iconHref).not.toBeNull();
   expect(new URL(iconHref, page.url()).pathname).toBe(
-    "/framework/assets/titanspan-mark.png",
+    "/framework/assets/titancore-mark.png",
   );
   const unbased = await page.evaluate(() => {
     const attrs = [

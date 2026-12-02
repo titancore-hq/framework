@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from titanspan.routing import Router
+from titancore.routing import Router
 
 pytestmark = pytest.mark.unit
 

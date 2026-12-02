@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from titanspan.database import VECTOR, Model
+from titancore.database import VECTOR, Model
 
 
 class Author(Model):

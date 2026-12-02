@@ -20,7 +20,7 @@ WHEEL_REQUIRED_SUFFIXES = (
 )
 SDIST_REQUIRED_SUFFIXES = (
     "/pyproject.toml",
-    "/src/titanspan/__init__.py",
+    "/src/titancore/__init__.py",
     "/LICENSE",
     "/THIRD_PARTY_NOTICES.md",
 )
@@ -84,13 +84,13 @@ def validate_wheel(
         Missing or invalid package contract diagnostics.
     """
     errors = _contains_forbidden_content(members)
-    if "titanspan/py.typed" not in members:
-        errors.append("wheel is missing titanspan/py.typed")
+    if "titancore/py.typed" not in members:
+        errors.append("wheel is missing titancore/py.typed")
     for suffix in WHEEL_REQUIRED_SUFFIXES:
         if not any(member.endswith(suffix) for member in members):
             errors.append(f"wheel is missing required file ending {suffix}")
-    if "Name: titanspan\n" not in metadata:
-        errors.append("wheel metadata must declare Name: titanspan")
+    if "Name: titancore\n" not in metadata:
+        errors.append("wheel metadata must declare Name: titancore")
     if "Requires-Python: >=3.12" not in metadata:
         errors.append("wheel metadata must require Python 3.12 or later")
     if any(
@@ -175,7 +175,8 @@ def main() -> int:
     installable package contract.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, nargs="?", default=Path("dist"))
+    parser.add_argument("directory", type=Path,
+                        nargs="?", default=Path("dist"))
     args = parser.parse_args()
 
     errors = validate_distribution_directory(args.directory)

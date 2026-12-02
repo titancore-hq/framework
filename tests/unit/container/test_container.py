@@ -14,10 +14,10 @@ from tests.unit.container.replacement import Replacement
 from tests.unit.container.service import Service
 from tests.unit.container.singleton import Singleton
 
-from titanspan.container import Container
-from titanspan.container import container as container_module
-from titanspan.contracts.container import Container as ContainerContract
-from titanspan.foundation import ApplicationLifecycleError
+from titancore.container import Container
+from titancore.container import container as container_module
+from titancore.contracts.container import Container as ContainerContract
+from titancore.foundation import ApplicationLifecycleError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -142,7 +142,7 @@ def test_make_parameters_and_callback_resolution() -> None:
         return name
 
     container.bind("named", factory)
-    assert container.make("named", {"name": "Titanspan"}) == "Titanspan"
+    assert container.make("named", {"name": "Titancore"}) == "Titancore"
 
     container.singleton("shared", factory)
     shared = container.make("shared", {"name": "Shared"})

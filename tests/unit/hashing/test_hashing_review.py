@@ -5,7 +5,7 @@ Invalid values must not redirect resources or couple unrelated drivers.
 
 import pytest
 
-from titanspan.hashing import Hasher
+from titancore.hashing import Hasher
 
 pytestmark = pytest.mark.unit
 

@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 from pytest_benchmark.fixture import BenchmarkFixture
 
-from titanspan import Application
+from titancore import Application
 
 
 @pytest.mark.benchmark

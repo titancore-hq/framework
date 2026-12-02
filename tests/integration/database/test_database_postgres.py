@@ -7,7 +7,7 @@ fluent API for all application-level database operations.
 import pytest
 from tests.fixtures.database_models import Article, Author
 
-from titanspan.database import Database
+from titancore.database import Database
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 EXPECTED_ARTICLES = 2

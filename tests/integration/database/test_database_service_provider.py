@@ -7,15 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.fixtures.database_models import Article, Author
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.database import (
+from titancore import Application
+from titancore.config import Repository
+from titancore.database import (
     Database,
     DatabaseServiceProvider,
     DatabaseSession,
 )
-from titanspan.facades import DB
-from titanspan.foundation.http import FromContainer, Kernel, inject
+from titancore.facades import DB
+from titancore.foundation.http import FromContainer, Kernel, inject
 
 HTTP_OK = 200
 

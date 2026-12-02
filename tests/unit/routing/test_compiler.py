@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import titanspan.routing.fastapi_compiler as compiler
-from titanspan.routing import Router
-from titanspan.routing.exceptions import (
+import titancore.routing.fastapi_compiler as compiler
+from titancore.routing import Router
+from titancore.routing.exceptions import (
     RouteCompilationError,
     RouteRegistrationError,
 )

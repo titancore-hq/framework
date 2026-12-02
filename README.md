@@ -1,12 +1,12 @@
-# Titanspan
+# Titancore
 
 **Engineer beyond limits.**
 
-[![CI](https://github.com/titanspan/framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/ci.yml)
-[![Security](https://github.com/titanspan/framework/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/security.yml)
-[![Documentation](https://github.com/titanspan/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/docs.yml)
+[![CI](https://github.com/titancore/framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/titancore/framework/actions/workflows/ci.yml)
+[![Security](https://github.com/titancore/framework/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/titancore/framework/actions/workflows/security.yml)
+[![Documentation](https://github.com/titancore/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/titancore/framework/actions/workflows/docs.yml)
 
-Titanspan is an opinionated, async-first Python application framework for
+Titancore is an opinionated, async-first Python application framework for
 agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It provides expressive conventions and application composition
 over established Python libraries.
@@ -15,7 +15,7 @@ The project is in early development. The runtime provides application paths
 and lifecycle, a dotted configuration repository, framework-shaped route
 declarations, a FastAPI application boundary, and a PostgreSQL database
 integration built on SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
-[application skeleton](https://github.com/titanspan/titanspan) uses the
+[application skeleton](https://github.com/titancore/titancore) uses the
 foundation to serve a welcome page and health endpoint.
 
 The database integration supports PostgreSQL and pgvector only. The cache
@@ -39,10 +39,10 @@ native thread or process pools for I/O and CPU work.
 ## Install from source
 
 Python 3.12 or later and [uv](https://docs.astral.sh/uv/) are required.
-Titanspan is not published to PyPI yet.
+Titancore is not published to PyPI yet.
 
 ```sh
-git clone https://github.com/titanspan/framework.git
+git clone https://github.com/titancore/framework.git
 cd framework
 uv sync --locked --all-groups
 ```
@@ -55,7 +55,7 @@ uv run uvicorn --app-dir examples/hello-world app:app --reload
 
 Open `http://127.0.0.1:8000/`. The example registers a container provider and
 injects its service into a FastAPI route. FastAPI and Starlette own ASGI
-behavior; Titanspan's `Route` facade provides the conventional API route
+behavior; Titancore's `Route` facade provides the conventional API route
 declaration layer.
 
 ## Development
@@ -84,14 +84,14 @@ redis-py owns Redis transport for the cache repository.
 
 ## Citation
 
-If you use Titanspan in academic research, publications, or software
+If you use Titancore in academic research, publications, or software
 projects, please consider citing it:
 
 ```bibtex
-@software{thayananthajothy_titanspan,
+@software{thayananthajothy_titancore,
   author = {Thayananthajothy, Jerome},
-  title = {Titanspan},
-  url = {https://github.com/titanspan/framework},
+  title = {Titancore},
+  url = {https://github.com/titancore/framework},
   license = {MIT}
 }
 ```

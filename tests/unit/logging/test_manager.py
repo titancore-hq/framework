@@ -1,6 +1,6 @@
 """Verify configured logging channels and framework-shaped manager methods.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 import asyncio
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from titanspan.logging import LogManager
+from titancore.logging import LogManager
 
 pytestmark = pytest.mark.unit
 
@@ -19,7 +19,7 @@ def test_manager_builds_a_single_channel_from_configuration(
 ) -> None:
     """Build a configured single channel beneath the application root.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(
         tmp_path,
@@ -47,7 +47,7 @@ def test_manager_builds_a_single_channel_from_configuration(
 def test_manager_uses_stack_channels(tmp_path: Path) -> None:
     """Send one message to every channel in a configured stack.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(
         tmp_path,
@@ -79,7 +79,7 @@ def test_manager_uses_stack_channels(tmp_path: Path) -> None:
 def test_manager_rejects_unknown_channels(tmp_path: Path) -> None:
     """Reject undefined channels instead of silently changing output.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(tmp_path, {"channels": {}})
 
@@ -92,7 +92,7 @@ def test_manager_exposes_driver_defaults_context_and_cleanup(
 ) -> None:
     """Exercise manager aliases, context, custom drivers, and cleanup.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(
         tmp_path,
@@ -153,7 +153,7 @@ async def test_manager_context_isolated_between_tasks(tmp_path: Path) -> None:
 def test_manager_rejects_invalid_configuration(tmp_path: Path) -> None:
     """Reject invalid stack, driver, level, and channel definitions.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     with pytest.raises(TypeError, match="map"):
         LogManager(tmp_path, {"channels": {"bad": "value"}})
@@ -201,7 +201,7 @@ def test_manager_rejects_cycles_and_unknown_dynamic_methods(
 ) -> None:
     """Detect stack cycles and preserve normal attribute errors.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     manager = LogManager(
         tmp_path,

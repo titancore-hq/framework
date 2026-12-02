@@ -1,4 +1,4 @@
-# Titanspan Agent Instructions
+# Titancore Agent Instructions
 
 This file is the canonical guidance for optional AI assistance in this
 repository. Read it before making changes. Keep work focused on the user's
@@ -6,7 +6,7 @@ request and the current implementation.
 
 ## Project
 
-Titanspan is an opinionated, async-first Python application framework for
+Titancore is an opinionated, async-first Python application framework for
 agentic AI, stateful workflows, orchestration, and concurrent data
 processing. It aims to provide consistent conventions and application
 composition over established Python libraries.
@@ -43,7 +43,7 @@ untrusted input.
 
 Database support is limited to PostgreSQL with the Psycopg 3 driver and the
 pgvector extension. SQLAlchemy and Alembic own ORM and migration mechanics;
-Titanspan supplies a small fluent query adapter and application lifecycle
+Titancore supplies a small fluent query adapter and application lifecycle
 provider.
 
 Cache support is limited to Redis through redis-py. The cache repository owns
@@ -83,7 +83,7 @@ second resource registry.
 - Keep the public API framework-shaped and small. `Application` accepts only
   `base_path`; the application skeleton instantiates the separate HTTP
   kernel, and bootstrap sequences are supplied externally.
-- `titanspan.container` is the only public container and service-declaration
+- `titancore.container` is the only public container and service-declaration
   boundary. Use its `bind`, `singleton`, `instance`, `rebind`, `bound`,
   `make`, `call`, and array-access APIs. Do not add a second registry.
 - Keep native resolver classes and HTTP integration objects private to their
@@ -100,7 +100,7 @@ second resource registry.
   generic container provider adapter. Name service factories `provide_<role>`.
 - Keep routing names consistent: `route.py`, `group.py`, `action.py`, and
   `middleware.py`. The HTTP kernel owns FastAPI; `Application` does not.
-- Facades belong in `titanspan.facades` and remain thin proxies. `App`,
+- Facades belong in `titancore.facades` and remain thin proxies. `App`,
   `Auth`, `Gate`,
   `Cache`, `Config`, `Env`, `Hash`, `Storage`, `Log`, `Route`, `DB`, `Pipeline`, `Concurrency`, `Parallel`, and `Validator` are
   the retained facades. Add facades for implemented modules only.
@@ -113,11 +113,11 @@ second resource registry.
 - Place unit tests in `tests/unit/<module>` and integration tests in
   `tests/integration/<module>`. Do not use intentional skips when a real
   boundary is available.
-- Local PostgreSQL fixtures discover `titanspan_test` on standard Unix
-  sockets. `TITANSPAN_TEST_DATABASE_URL` remains an explicit override for CI
+- Local PostgreSQL fixtures discover `titancore_test` on standard Unix
+  sockets. `TITANCORE_TEST_DATABASE_URL` remains an explicit override for CI
   and non-standard environments.
 - Local Redis fixtures discover `localhost:6379` or start a disposable
-  `redis-server`. `TITANSPAN_TEST_REDIS_URL` remains an explicit override for
+  `redis-server`. `TITANCORE_TEST_REDIS_URL` remains an explicit override for
   CI and non-standard environments.
 
 ## Development

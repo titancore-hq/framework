@@ -2,17 +2,17 @@
 title: Hashing
 ---
 
-Titanspan hashes passwords through argon2-cffi and bcrypt. New hashes default
+Titancore hashes passwords through argon2-cffi and bcrypt. New hashes default
 to Argon2id. Both algorithms generate a fresh random salt for every password.
 The `Hash` facade runs hashing and verification in worker threads.
 
 Register the provider after configuration bootstrap.
 
 ```python
-from titanspan import Application
-from titanspan.facades import Hash
-from titanspan.foundation.bootstrap import default_bootstrappers
-from titanspan.hashing import HashingServiceProvider
+from titancore import Application
+from titancore.facades import Hash
+from titancore.foundation.bootstrap import default_bootstrappers
+from titancore.hashing import HashingServiceProvider
 
 app = Application()
 app.bootstrap_with(default_bootstrappers())
@@ -44,6 +44,6 @@ incorrect passwords return false. `needs_rehash` returns true when the
 algorithm or configured work factor differs. bcrypt rejects passwords longer
 than 72 UTF-8 bytes.
 
-The `Hasher` and `HashManager` contracts live in `titanspan.contracts.hashing`.
+The `Hasher` and `HashManager` contracts live in `titancore.contracts.hashing`.
 The application resolves the same manager through its concrete type, contract,
 and `"hash"` key.

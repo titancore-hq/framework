@@ -11,7 +11,7 @@ from alembic import context
 from sqlalchemy import Connection, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from titanspan.database import Model
+from titancore.database import Model
 
 config = context.config
 target_metadata = Model.metadata

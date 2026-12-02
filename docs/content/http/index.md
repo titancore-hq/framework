@@ -2,7 +2,7 @@
 title: HTTP
 ---
 
-Titanspan provides request, upload, and response adapters over FastAPI and
+Titancore provides request, upload, and response adapters over FastAPI and
 Starlette. The HTTP kernel registers the request provider automatically.
 The host retains body parsing, validation, multipart limits, streaming,
 and response transport.
@@ -10,9 +10,9 @@ and response transport.
 Inject a framework request through the existing container marker.
 
 ```python
-from titanspan.facades import Route
-from titanspan.foundation.http import FromContainer, inject
-from titanspan.http import Request, Response
+from titancore.facades import Route
+from titancore.foundation.http import FromContainer, inject
+from titancore.http import Request, Response
 
 @inject
 async def create(request: FromContainer[Request]) -> Response:
@@ -25,7 +25,7 @@ Route.post("/items", create)
 ```
 
 The request is also available through the `Request` contract in
-`titanspan.contracts.http`. Both keys resolve the same request-scoped
+`titancore.contracts.http`. Both keys resolve the same request-scoped
 adapter. Controllers and handlers use the framework container's normal
 injection declarations.
 

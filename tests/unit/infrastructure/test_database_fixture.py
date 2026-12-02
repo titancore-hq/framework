@@ -18,7 +18,7 @@ def _local_database_available() -> str | None:
 
     The helper stands in for a reachable local PostgreSQL socket.
     """
-    return f"postgresql+psycopg://jerome@/titanspan_test?host={gettempdir()}"
+    return f"postgresql+psycopg://jerome@/titancore_test?host={gettempdir()}"
 
 
 def _local_database_unavailable() -> None:
@@ -36,7 +36,7 @@ def test_resolve_postgres_url_prefers_explicit_environment(
     CI and developer overrides must remain authoritative.
     """
     monkeypatch.setenv(
-        "TITANSPAN_TEST_DATABASE_URL",
+        "TITANCORE_TEST_DATABASE_URL",
         "postgresql+psycopg://configured/test",
     )
 
@@ -53,7 +53,7 @@ def test_resolve_postgres_url_uses_detected_local_database(
 
     Local developers should not need to export a variable for every run.
     """
-    monkeypatch.delenv("TITANSPAN_TEST_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TITANCORE_TEST_DATABASE_URL", raising=False)
     monkeypatch.setattr(
         postgres,
         "local_postgres_url",
@@ -64,7 +64,7 @@ def test_resolve_postgres_url_uses_detected_local_database(
 
     assert url is not None
     assert url.startswith("postgresql+psycopg://")
-    assert "titanspan_test" in url
+    assert "titancore_test" in url
 
 
 def test_resolve_postgres_url_returns_none_without_local_database(
@@ -74,7 +74,7 @@ def test_resolve_postgres_url_returns_none_without_local_database(
 
     Developers without PostgreSQL can still run the unit-only target.
     """
-    monkeypatch.delenv("TITANSPAN_TEST_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TITANCORE_TEST_DATABASE_URL", raising=False)
     monkeypatch.setattr(
         postgres,
         "local_postgres_url",

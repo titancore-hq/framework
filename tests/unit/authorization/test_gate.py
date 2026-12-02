@@ -7,8 +7,8 @@ import pytest
 from tests.fixtures.auth_policy import AuthPolicy
 from tests.fixtures.auth_user import AuthUser
 
-from titanspan.authorization import Gate
-from titanspan.authorization.exceptions import AuthorizationError
+from titancore.authorization import Gate
+from titancore.authorization.exceptions import AuthorizationError
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 

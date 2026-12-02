@@ -9,9 +9,9 @@ import pytest
 from tests.fixtures.auth_user import AuthUser
 from tests.fixtures.auth_user_provider import AuthUserProvider
 
-from titanspan.auth import JWT, JWTGuard
-from titanspan.auth.exceptions import AuthenticationError
-from titanspan.hashing import HashManager
+from titancore.auth import JWT, JWTGuard
+from titancore.auth.exceptions import AuthenticationError
+from titancore.hashing import HashManager
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 VALID_CREDENTIAL = "password"  # pragma: allowlist secret

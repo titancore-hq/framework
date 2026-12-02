@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from redis.asyncio import Redis
 
-from titanspan.cache import Repository
+from titancore.cache import Repository
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 COUNTER_INCREMENT = 2

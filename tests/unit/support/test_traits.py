@@ -10,7 +10,7 @@ from typing import Self, cast
 
 import pytest
 
-from titanspan.support import Conditionable, Macroable
+from titancore.support import Conditionable, Macroable
 
 
 class MacroTarget(Macroable):
@@ -26,7 +26,7 @@ class MacroTarget(Macroable):
         The class deliberately adds no custom macro dispatch magic; callers
         use the explicit typed invocation methods inherited from Macroable.
         """
-        self.prefix = "Titanspan"
+        self.prefix = "Titancore"
 
 
 class ChildMacroTarget(MacroTarget):
@@ -105,7 +105,7 @@ def test_macro_registry_supports_static_and_instance_calls() -> None:
     assert MacroTarget.invoke_macro("greet") == "Hello, Guest"
     assert MacroTarget.invoke_macro("greet", "Ada") == "Hello, Ada"
     assert MacroTarget().call_macro("add_prefix", "beyond limits") == (
-        "Titanspan beyond limits"
+        "Titancore beyond limits"
     )
 
 

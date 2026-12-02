@@ -2,7 +2,7 @@
 title: Authorization
 ---
 
-Titanspan's Gate delegates authorization to application abilities and model
+Titancore's Gate delegates authorization to application abilities and model
 policies. The authorization provider resolves the authenticated account from
 the application's JWT guard. Guests and missing abilities are denied.
 
@@ -11,7 +11,7 @@ provider. Register abilities after application startup or within your own
 provider's Gate factory.
 
 ```python
-from titanspan.facades import Gate
+from titancore.facades import Gate
 
 def view_dashboard(user: object) -> bool:
     return isinstance(user, Administrator)
@@ -58,9 +58,9 @@ identity unchanged.
 Protect routes using authentication followed by authorization.
 
 ```python
-from titanspan.auth import Authenticate
-from titanspan.authorization import Authorize
-from titanspan.facades import Route
+from titancore.auth import Authenticate
+from titancore.authorization import Authorize
+from titancore.facades import Route
 
 Route.get("/dashboard", dashboard).middleware(
     [Authenticate(), Authorize("view-dashboard")]

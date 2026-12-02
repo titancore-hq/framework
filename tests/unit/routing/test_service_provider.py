@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from titanspan.routing import Router, RoutingServiceProvider
+from titancore.routing import Router, RoutingServiceProvider
 
 if TYPE_CHECKING:
     from pathlib import Path

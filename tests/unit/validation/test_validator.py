@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from titanspan.validation import Factory, ValidationError
+from titancore.validation import Factory, ValidationError
 
 pytestmark = pytest.mark.unit
 MINIMUM_AGE = 18

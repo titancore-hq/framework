@@ -7,8 +7,8 @@ import pytest
 from tests.fixtures.auth_user import AuthUser
 from tests.fixtures.http_request import http_request
 
-from titanspan.http.context import current_request
-from titanspan.http.exceptions import RequestParsingError
+from titancore.http.context import current_request
+from titancore.http.exceptions import RequestParsingError
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 

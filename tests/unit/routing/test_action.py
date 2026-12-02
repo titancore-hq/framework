@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from titanspan.routing.action import resolve_action
-from titanspan.routing.exceptions import RouteCompilationError
+from titancore.routing.action import resolve_action
+from titancore.routing.exceptions import RouteCompilationError
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

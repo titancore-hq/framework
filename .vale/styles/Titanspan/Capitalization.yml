@@ -4,14 +4,14 @@ level: error
 ignorecase: true
 scope: ~frontmatter
 swap:
-  titanspan: Titanspan
+  titancore: Titancore
 tests:
   - name: flags an incorrectly capitalized framework name
-    input: "TitanSpan is a Python framework."
-    contains: "Use 'Titanspan' instead of 'TitanSpan'."
+    input: 'TitanSpan is a Python framework.'
+    contains: "Use 'Titancore' instead of 'TitanSpan'."
   - name: accepts the canonical framework name
-    input: "Titanspan is a Python framework."
+    input: 'Titancore is a Python framework.'
     want: ''
   - name: skips inline code
-    input: "Use `TitanSpan` only when an identifier requires it."
+    input: 'Use `TitanSpan` only when an identifier requires it.'
     want: ''

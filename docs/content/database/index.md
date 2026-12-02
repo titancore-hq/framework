@@ -2,13 +2,13 @@
 title: PostgreSQL database
 ---
 
-Titanspan provides an async PostgreSQL integration with an fluent
+Titancore provides an async PostgreSQL integration with an fluent
 fluent query facade. SQLAlchemy owns model mapping, query compilation,
 identity tracking, and transactions. Psycopg 3 owns driver I/O, pgvector-python
 provides vector types and codecs, and Alembic owns schema migrations.
 
 PostgreSQL with the pgvector extension is the only supported database. The
-Python dependencies are included in the standard Titanspan installation.
+Python dependencies are included in the standard Titancore installation.
 Install PostgreSQL and pgvector on the database server before using vector
 columns.
 
@@ -23,7 +23,7 @@ from __future__ import annotations
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from titanspan.database import Model, VECTOR
+from titancore.database import Model, VECTOR
 
 
 class Author(Model):
@@ -54,7 +54,7 @@ work: it commits when the block succeeds and rolls back when an exception
 escapes.
 
 ```python
-from titanspan.database import Database
+from titancore.database import Database
 
 database = Database("postgresql://user:password@localhost/app")
 
@@ -97,10 +97,10 @@ owns one application-scoped engine and yields one committing session per
 request:
 
 ```python
-from titanspan import Application
-from titanspan.database import DatabaseServiceProvider, DatabaseSession
-from titanspan.foundation.http import FromContainer, inject
-from titanspan.foundation.http import Kernel
+from titancore import Application
+from titancore.database import DatabaseServiceProvider, DatabaseSession
+from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import Kernel
 
 database_url = "postgresql+psycopg://localhost/app"
 application = Application()
@@ -132,7 +132,7 @@ before creating the migration config, and set `target_metadata` in
 ```python
 from alembic import command
 
-from titanspan.database import Database
+from titancore.database import Database
 
 database = Database(database_url)
 config = database.migration_config(script_location="migrations")

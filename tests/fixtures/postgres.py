@@ -17,8 +17,8 @@ import psycopg
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-DATABASE_URL_ENV = "TITANSPAN_TEST_DATABASE_URL"
-DATABASE_NAME = "titanspan_test"
+DATABASE_URL_ENV = "TITANCORE_TEST_DATABASE_URL"
+DATABASE_NAME = "titancore_test"
 SOCKET_HOSTS = (
     str(Path(os.sep) / "tmp"),
     gettempdir(),

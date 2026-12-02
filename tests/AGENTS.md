@@ -15,7 +15,7 @@ weaken assertions to improve a score.
 
 Separate tests by module under `tests/unit/<module>` and
 `tests/integration/<module>`, with repository and CI checks under
-`tests/unit/infrastructure`. Exercise the public `titanspan.container` API;
+`tests/unit/infrastructure`. Exercise the public `titancore.container` API;
 do not import native resolver classes in application-facing tests. PostgreSQL
-fixtures discover the local `titanspan_test` database on standard Unix
-sockets and honor `TITANSPAN_TEST_DATABASE_URL` when explicitly supplied.
+fixtures discover the local `titancore_test` database on standard Unix
+sockets and honor `TITANCORE_TEST_DATABASE_URL` when explicitly supplied.

@@ -1,5 +1,5 @@
 /* Homepage geometry follows Zensical's published hero stylesheet, adapted
-   for Titanspan's palette and copy: https://zensical.org/ */
+   for Titancore's palette and copy: https://zensical.org/ */
 :root {
   --ts-blue: #4795ea;
   --ts-blue-light: #71befe;
@@ -140,12 +140,12 @@ body:not(:has(.ts-home)) > .mdx-hero {
 }
 
 .mdx-hero::before {
-  /* Published fallback frame, hue-shifted to Titanspan blue:
+  /* Published fallback frame, hue-shifted to Titancore blue:
      https://zensical.org/assets/attractor-3996-1980.png */
   position: absolute;
   inset: -2%;
   display: none;
-  background-image: url("../assets/titanspan-attractor.png");
+  background-image: url("../assets/titancore-attractor.png");
   background-position: 50%;
   background-repeat: no-repeat;
   background-size: cover;

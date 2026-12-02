@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from titanspan.concurrency import ConcurrencyManager
+from titancore.concurrency import ConcurrencyManager
 
 if TYPE_CHECKING:
-    from titanspan.contracts.concurrency.types import Job
+    from titancore.contracts.concurrency.types import Job
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 JOB_COUNT = 2

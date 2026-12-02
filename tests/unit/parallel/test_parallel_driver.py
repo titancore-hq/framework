@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from titanspan.parallel import ParallelManager
-from titanspan.parallel.driver import ExecutorDriver
+from titancore.parallel import ParallelManager
+from titancore.parallel.driver import ExecutorDriver
 
 if TYPE_CHECKING:
-    from titanspan.contracts.parallel.types import Task
+    from titancore.contracts.parallel.types import Task
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 WORKERS = 2

@@ -11,24 +11,24 @@ from fastapi.testclient import TestClient
 from tests.fixtures.auth_user import AuthUser
 from tests.fixtures.auth_user_provider import AuthUserProvider
 
-from titanspan import Application
-from titanspan.auth import Authenticate, AuthServiceProvider, JWTGuard
-from titanspan.auth.exceptions import AuthenticationError
-from titanspan.authorization import AuthorizationServiceProvider, Authorize
-from titanspan.authorization import Gate as ApplicationGate
-from titanspan.contracts.auth import Guard, UserProvider
-from titanspan.contracts.authorization import Gate as GateContract
-from titanspan.facades import Auth, Gate
-from titanspan.foundation.bootstrap import default_bootstrappers
-from titanspan.foundation.http import FromContainer, Kernel, inject
-from titanspan.hashing import Hasher, HashingServiceProvider
-from titanspan.http import Request
-from titanspan.routing import Router
+from titancore import Application
+from titancore.auth import Authenticate, AuthServiceProvider, JWTGuard
+from titancore.auth.exceptions import AuthenticationError
+from titancore.authorization import AuthorizationServiceProvider, Authorize
+from titancore.authorization import Gate as ApplicationGate
+from titancore.contracts.auth import Guard, UserProvider
+from titancore.contracts.authorization import Gate as GateContract
+from titancore.facades import Auth, Gate
+from titancore.foundation.bootstrap import default_bootstrappers
+from titancore.foundation.http import FromContainer, Kernel, inject
+from titancore.hashing import Hasher, HashingServiceProvider
+from titancore.http import Request
+from titancore.routing import Router
 
 if TYPE_CHECKING:
     from httpx2 import Client
 
-    from titanspan.config import Repository
+    from titancore.config import Repository
 
 pytestmark = [pytest.mark.integration, pytest.mark.architecture]
 HTTP_OK = 200

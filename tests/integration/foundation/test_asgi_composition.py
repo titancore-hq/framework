@@ -16,10 +16,10 @@ if TYPE_CHECKING:
 from tests.integration.foundation.example_provider import ExampleProvider
 from tests.integration.foundation.greeting import Greeting
 
-from titanspan import Application, Config
-from titanspan.config import Repository as ConfigRepository
-from titanspan.foundation import ApplicationLifecycleError
-from titanspan.foundation.http import FromContainer, Kernel, inject
+from titancore import Application, Config
+from titancore.config import Repository as ConfigRepository
+from titancore.foundation import ApplicationLifecycleError
+from titancore.foundation.http import FromContainer, Kernel, inject
 
 pytestmark = [pytest.mark.architecture, pytest.mark.integration]
 HTTP_OK = 200

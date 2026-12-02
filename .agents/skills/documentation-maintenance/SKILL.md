@@ -1,6 +1,6 @@
 ---
 name: documentation-maintenance
-description: Update Titanspan guides, API examples, architecture docs, or agent instructions accurately.
+description: Update Titancore guides, API examples, architecture docs, or agent instructions accurately.
 ---
 
 # Documentation maintenance

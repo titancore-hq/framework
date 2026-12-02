@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to Titanspan are recorded here. The package has not made a
+Notable changes to Titancore are recorded here. The package has not made a
 public release.
 
 ## Unreleased

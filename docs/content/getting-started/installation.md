@@ -2,7 +2,7 @@
 title: Installation
 ---
 
-Titanspan is under active development and is not published to PyPI. Use the
+Titancore is under active development and is not published to PyPI. Use the
 repository's locked environment for framework development.
 
 ## Requirements
@@ -20,7 +20,7 @@ with vector columns also need the pgvector extension installed on that server.
 ## Set up the framework repository
 
 ```sh
-git clone https://github.com/titanspan/framework.git
+git clone https://github.com/titancore/framework.git
 cd framework
 uv sync --locked --all-groups
 ```

@@ -107,7 +107,7 @@ def _workflow() -> dict[str, object]:
             {
                 "run": (
                     "uv run diff-cover coverage.xml --include "
-                    "src/titanspan/** --fail-under=95 "
+                    "src/titancore/** --fail-under=95 "
                     "--markdown-report=diff-coverage.md"
                 ),
             },

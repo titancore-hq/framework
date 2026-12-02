@@ -5,12 +5,12 @@ Public errors retain their native cause without exposing native API types.
 
 import pytest
 
-from titanspan.container import Container, Provider, Scope
-from titanspan.container.exceptions import (
+from titancore.container import Container, Provider, Scope
+from titancore.container.exceptions import (
     ServiceRegistrationError,
     ServiceResolutionError,
 )
-from titanspan.contracts.container import Container as ContainerContract
+from titancore.contracts.container import Container as ContainerContract
 
 pytestmark = pytest.mark.unit
 VALUE = 2

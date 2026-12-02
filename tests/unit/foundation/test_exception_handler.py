@@ -1,14 +1,14 @@
 """Verify reporting and rendering of application exceptions.
 
-This declaration defines a documented Titanspan boundary.
+This declaration defines a documented Titancore boundary.
 """
 
 import logging
 
 import pytest
 
-from titanspan.foundation.exception_handler import ExceptionHandler
-from titanspan.logging import Logger
+from titancore.foundation.exception_handler import ExceptionHandler
+from titancore.logging import Logger
 
 pytestmark = pytest.mark.unit
 
@@ -18,7 +18,7 @@ def test_exception_handler_reports_to_the_application_logger(
 ) -> None:
     """Report an exception through the configured application logger.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     handler = ExceptionHandler(Logger("exception-handler"))
 
@@ -35,7 +35,7 @@ def test_console_rendering_is_side_effect_free(
 ) -> None:
     """Format console errors independently from exception reporting.
 
-    This declaration defines a documented Titanspan boundary.
+    This declaration defines a documented Titancore boundary.
     """
     handler = ExceptionHandler(Logger("render-handler"))
 

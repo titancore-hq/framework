@@ -85,10 +85,10 @@ def test_wheel_validator_rejects_agent_instructions(
     Args:
         tmp_path: Isolated directory used to construct a wheel fixture.
     """
-    wheel = tmp_path / "titanspan.whl"
+    wheel = tmp_path / "titancore.whl"
     with ZipFile(wheel, "w") as archive:
-        archive.writestr("titanspan/__init__.py", "")
-        archive.writestr("titanspan/AGENTS.md", "development rules")
+        archive.writestr("titancore/__init__.py", "")
+        archive.writestr("titancore/AGENTS.md", "development rules")
 
     assert check_agent_configs.validate_wheel(wheel)
 
@@ -101,9 +101,9 @@ def test_wheel_validator_accepts_runtime_only_contents(
     Args:
         tmp_path: Isolated directory used to construct a wheel fixture.
     """
-    wheel = tmp_path / "titanspan.whl"
+    wheel = tmp_path / "titancore.whl"
     with ZipFile(wheel, "w") as archive:
-        archive.writestr("titanspan/__init__.py", "")
-        archive.writestr("titanspan/py.typed", "")
+        archive.writestr("titancore/__init__.py", "")
+        archive.writestr("titancore/py.typed", "")
 
     assert check_agent_configs.validate_wheel(wheel) == []

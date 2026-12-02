@@ -22,7 +22,7 @@ from tests.fixtures.redis import (
     start_local_redis,
 )
 
-from titanspan.database import Database
+from titancore.database import Database
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
@@ -69,7 +69,7 @@ def redis_url() -> Iterator[str]:
     if server is None:
         message = (
             "No Redis test server was found. Start Redis, install the "
-            "redis-server executable, or set TITANSPAN_TEST_REDIS_URL."
+            "redis-server executable, or set TITANCORE_TEST_REDIS_URL."
         )
         raise RuntimeError(message)
 

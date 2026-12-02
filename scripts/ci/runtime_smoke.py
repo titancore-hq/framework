@@ -21,15 +21,15 @@ else:
 
     # The injection decorator resolves this annotation at runtime.
     from runtime_smoke_service import SmokeService  # noqa: TC002
-from titanspan import Application
-from titanspan.foundation import ApplicationLifecycleError
-from titanspan.foundation.bootstrap import default_bootstrappers
-from titanspan.foundation.http import FromContainer, Kernel, inject
+from titancore import Application
+from titancore.foundation import ApplicationLifecycleError
+from titancore.foundation.bootstrap import default_bootstrappers
+from titancore.foundation.http import FromContainer, Kernel, inject
 
 if TYPE_CHECKING:
     from httpx2 import Client
 
-    from titanspan.config import Repository
+    from titancore.config import Repository
 
 HTTP_OK = 200
 
@@ -48,7 +48,7 @@ def main() -> int:
     kernel = Kernel(application)
     application.bootstrap_with(default_bootstrappers())
     config = cast("Repository", application["config"])
-    config.set("app.name", "Installed Titanspan")
+    config.set("app.name", "Installed Titancore")
 
     @kernel.asgi.get("/health")
     @inject
@@ -69,7 +69,7 @@ def main() -> int:
         # Starlette's TestClient inherits HTTPX2's typed Client request API.
         response = cast("Client", client).get("/health")
     if response.status_code != HTTP_OK or response.json() != {
-        "application": "Installed Titanspan",
+        "application": "Installed Titancore",
         "status": "ok",
     }:
         message = "The installed ASGI application returned an invalid response."
@@ -85,7 +85,7 @@ def main() -> int:
         message = "The installed application did not close its container."
         raise RuntimeError(message)
 
-    sys.stdout.write("Installed Titanspan ASGI smoke passed.\n")
+    sys.stdout.write("Installed Titancore ASGI smoke passed.\n")
     return 0
 
 

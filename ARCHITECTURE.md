@@ -1,6 +1,6 @@
 # Architecture
 
-Titanspan is an opinionated, async-first Python application framework for
+Titancore is an opinionated, async-first Python application framework for
 agentic AI, stateful workflows, orchestration, and concurrent data
 processing. The framework supplies application conventions and composition
 over established Python libraries.
@@ -8,42 +8,42 @@ over established Python libraries.
 ## Design order
 
 1. Delegate infrastructure mechanics to a mature dependency.
-2. Adapt only where an application boundary needs Titanspan conventions.
+2. Adapt only where an application boundary needs Titancore conventions.
 3. Compose dependencies through the application lifecycle.
 4. Extend only when a demonstrated use case remains.
 
 The framework does not own a dependency-resolution engine or HTTP server.
-PyYAML parses configuration files; Titanspan provides the small repository,
+PyYAML parses configuration files; Titancore provides the small repository,
 bootstrap, and route-declaration boundaries around those dependencies.
 
 ## Active foundation
 
-| Area | Responsibility |
-| --- | --- |
-| `titanspan` | Public exports and framework version. |
-| `titanspan.foundation` | Application root, filesystem paths, HTTP kernel, and lifecycle. |
-| `titanspan.config` | Application-owned dotted configuration repository. |
-| `titanspan.http` | Request, upload, and response adapters over the HTTP host. |
-| `titanspan.auth` | JWT bearer authentication and application account lookup. |
-| `titanspan.authorization` | Application abilities, model policies, and authorization middleware. |
-| `titanspan.hashing` | Password hashing over argon2-cffi and bcrypt. |
-| `titanspan.filesystem` | Local and S3-compatible disks over fsspec and s3fs. |
-| `titanspan.validation` | Pydantic schema outcomes, factory, facade, and API field errors. |
-| `titanspan.pipeline` | Immutable sequential stages with container resolution. |
-| `titanspan.concurrency` | Native asyncio TaskGroup and blocking I/O threads. |
-| `titanspan.parallel` | Application-owned native thread and process pools. |
-| `titanspan.cache` | Redis-backed application cache and lifecycle provider. |
-| `titanspan.logging` | framework-shaped channels, facade, and exception reporting. |
-| `titanspan.routing` | framework-shaped route declarations and FastAPI compilation. |
-| `titanspan.container` | framework-shaped container and service declarations. |
-| `titanspan.database` | PostgreSQL models, async sessions, fluent queries, migrations, and vector support. |
+| Area                      | Responsibility                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `titancore`               | Public exports and framework version.                                              |
+| `titancore.foundation`    | Application root, filesystem paths, HTTP kernel, and lifecycle.                    |
+| `titancore.config`        | Application-owned dotted configuration repository.                                 |
+| `titancore.http`          | Request, upload, and response adapters over the HTTP host.                         |
+| `titancore.auth`          | JWT bearer authentication and application account lookup.                          |
+| `titancore.authorization` | Application abilities, model policies, and authorization middleware.               |
+| `titancore.hashing`       | Password hashing over argon2-cffi and bcrypt.                                      |
+| `titancore.filesystem`    | Local and S3-compatible disks over fsspec and s3fs.                                |
+| `titancore.validation`    | Pydantic schema outcomes, factory, facade, and API field errors.                   |
+| `titancore.pipeline`      | Immutable sequential stages with container resolution.                             |
+| `titancore.concurrency`   | Native asyncio TaskGroup and blocking I/O threads.                                 |
+| `titancore.parallel`      | Application-owned native thread and process pools.                                 |
+| `titancore.cache`         | Redis-backed application cache and lifecycle provider.                             |
+| `titancore.logging`       | framework-shaped channels, facade, and exception reporting.                        |
+| `titancore.routing`       | framework-shaped route declarations and FastAPI compilation.                       |
+| `titancore.container`     | framework-shaped container and service declarations.                               |
+| `titancore.database`      | PostgreSQL models, async sessions, fluent queries, migrations, and vector support. |
 
 `Application` exposes framework-shaped registration and array access while
 delegating providers, graphs, scopes, and resources to the configured
 resolver. Bootstrappers
 register environment and configuration repositories through that public API.
 FastAPI and Starlette own route matching, request and response handling, and
-ASGI protocol behavior. Titanspan's routing adapter discovers `routes/api.py`,
+ASGI protocol behavior. Titancore's routing adapter discovers `routes/api.py`,
 collects framework-shaped declarations, and compiles them into FastAPI. The
 foundation HTTP kernel pairs FastAPI's lifespan with the application container.
 
@@ -56,10 +56,10 @@ The default bootstrap sequence creates the configured logging manager and
 exception handler. The HTTP kernel registers the handler with FastAPI; a
 future console kernel can reuse its reporting and console rendering methods.
 
-`titanspan.cache` delegates connection and atomic counter mechanics to Redis
+`titancore.cache` delegates connection and atomic counter mechanics to Redis
 and redis-py while owning the namespace and serialization boundary.
 
-`titanspan.database` delegates object mapping, SQL compilation, driver I/O,
+`titancore.database` delegates object mapping, SQL compilation, driver I/O,
 vector codecs, and migrations to SQLAlchemy, Psycopg 3, pgvector-python, and
 Alembic. Its `Database` owns the engine and migration boundary while
 `DatabaseSession` owns model writes and query entry points. `DatabaseServiceProvider`
@@ -96,5 +96,5 @@ after an explicit `bootstrap_with` call.
 Unit tests verify the public package API and query translation. Integration
 tests exercise PostgreSQL, pgvector migrations, real providers, and FastAPI
 requests. The
-[application skeleton](https://github.com/titanspan/titanspan) is the primary
+[application skeleton](https://github.com/titancore/titancore) is the primary
 consumer and must install against an exact verified framework revision.

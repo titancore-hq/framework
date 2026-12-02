@@ -2,7 +2,7 @@
 title: Development workflow
 ---
 
-Titanspan is maintained through a focused, human-led workflow. AI tools are
+Titancore is maintained through a focused, human-led workflow. AI tools are
 optional and follow the repository's canonical `AGENTS.md` instructions.
 
 ## Before a change

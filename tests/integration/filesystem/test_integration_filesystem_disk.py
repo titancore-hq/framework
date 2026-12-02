@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from titanspan.filesystem import Disk
+from titancore.filesystem import Disk
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

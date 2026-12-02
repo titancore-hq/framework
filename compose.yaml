@@ -1,6 +1,6 @@
 services:
   framework-smoke:
-    image: ${TITANSPAN_IMAGE_TAG:-titanspan-framework-smoke:local}
+    image: ${TITANCORE_IMAGE_TAG:-titancore-framework-smoke:local}
     build:
       context: .
     read_only: true

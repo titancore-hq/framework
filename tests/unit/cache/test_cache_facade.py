@@ -10,12 +10,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from titanspan.facades import Cache
+from titancore.facades import Cache
 
 if TYPE_CHECKING:
     from datetime import timedelta
 
-    from titanspan.contracts.cache import CacheRepository
+    from titancore.contracts.cache import CacheRepository
 
 pytestmark = pytest.mark.unit
 ANSWER = 42

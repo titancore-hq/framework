@@ -8,8 +8,8 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
-from titanspan.auth.exceptions import AuthenticationError
-from titanspan.auth.jwt import JWT
+from titancore.auth.exceptions import AuthenticationError
+from titancore.auth.jwt import JWT
 
 pytestmark = pytest.mark.unit
 KEY = "a" * 32

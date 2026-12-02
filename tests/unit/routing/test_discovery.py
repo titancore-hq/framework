@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from titanspan.routing import Router, discovery
-from titanspan.routing.exceptions import RouteDiscoveryError
+from titancore.routing import Router, discovery
+from titancore.routing.exceptions import RouteDiscoveryError
 
 if TYPE_CHECKING:
     from pathlib import Path

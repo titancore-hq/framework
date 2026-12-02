@@ -1,7 +1,7 @@
 """Verify native mapping and sequence utility behavior.
 
 The cases focus on nested paths, explicit ``None`` values, mutation behavior,
-and stable key handling across Titanspan's Python representations.
+and stable key handling across Titancore's Python representations.
 """
 
 import locale
@@ -11,7 +11,7 @@ from typing import cast
 import pytest
 from hypothesis import given, strategies
 
-from titanspan.support import (
+from titancore.support import (
     Arr,
     ArrayConversionError,
     ArrayMutationError,
@@ -78,8 +78,8 @@ def test_set_and_forget_mutate_nested_mapping() -> None:
     """
     data: dict[str, object] = {}
 
-    Arr.set(data, "account.profile.name", "Titanspan")
-    assert data == {"account": {"profile": {"name": "Titanspan"}}}
+    Arr.set(data, "account.profile.name", "Titancore")
+    assert data == {"account": {"profile": {"name": "Titancore"}}}
 
     Arr.forget(data, "account.profile.name")
     assert data == {"account": {"profile": {}}}
@@ -329,7 +329,8 @@ def test_predicates_and_filters_follow_callback_results() -> None:
             Whether the value is a positive integer.
         """
         return (
-            isinstance(value, int) and not isinstance(value, bool) and value > 0
+            isinstance(value, int) and not isinstance(
+                value, bool) and value > 0
         )
 
     assert Arr.every({"a": 1}, positive)
@@ -623,7 +624,8 @@ def test_nested_presence_selection_and_iteration_helpers() -> None:
     assert Arr.prepend_keys_with({"name": "Ada"}, "user_") == {
         "user_name": "Ada"
     }
-    assert Arr.where_not_null({"present": 1, "missing": None}) == {"present": 1}
+    assert Arr.where_not_null({"present": 1, "missing": None}) == {
+        "present": 1}
 
 
 @pytest.mark.unit
@@ -750,10 +752,10 @@ def test_from_converts_iterables_and_object_attributes() -> None:
             The object intentionally uses a normal instance attribute so
             ``Arr.from_`` can demonstrate standard Python object conversion.
             """
-            self.name = "Titanspan"
+            self.name = "Titancore"
 
     assert Arr.from_(("a", "b")) == ["a", "b"]
-    assert Arr.from_(Record()) == {"name": "Titanspan"}
+    assert Arr.from_(Record()) == {"name": "Titancore"}
 
 
 @pytest.mark.unit
@@ -828,7 +830,7 @@ def test_array_conversions_cover_iterables_models_and_invalid_values() -> None:
     class ToDict:
         """Provide a plain object exposing ``to_dict``.
 
-        The fixture confirms that Titanspan accepts Python model adapters
+        The fixture confirms that Titancore accepts Python model adapters
         without requiring a framework-specific base class.
         """
 

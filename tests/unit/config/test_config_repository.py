@@ -5,7 +5,7 @@ The tests cover nested reads, mutation, mapping behavior, and typed access.
 
 import pytest
 
-from titanspan.config import Repository
+from titancore.config import Repository
 
 pytestmark = pytest.mark.unit
 EXPECTED_ROOT_KEYS = 2
@@ -18,12 +18,12 @@ def test_repository_supports_dotted_and_mapping_access() -> None:
     keeps ordinary Python container behavior.
     """
     repository = Repository(
-        {"app": {"name": "Titanspan", "debug": False}, "items": []}
+        {"app": {"name": "Titancore", "debug": False}, "items": []}
     )
 
-    assert repository("app.name") == "Titanspan"
+    assert repository("app.name") == "Titancore"
     assert repository.get(["app.name", "missing"], "fallback") == {
-        "app.name": "Titanspan",
+        "app.name": "Titancore",
         "missing": "fallback",
     }
     assert repository.has("app.debug")
@@ -62,12 +62,12 @@ def test_repository_supports_mapping_mutations_and_list_defaults() -> None:
     """
     repository = Repository()
 
-    repository.set({"app.name": "Titanspan", "app.debug": False})
+    repository.set({"app.name": "Titancore", "app.debug": False})
     repository.prepend("items", "first")
     repository.push("items", "last")
     repository.push("new_items", "only")
 
-    assert repository.string("app.name") == "Titanspan"
+    assert repository.string("app.name") == "Titancore"
     assert repository.boolean("app.debug") is False
     assert repository.list("items") == ["first", "last"]
     assert repository.list("new_items") == ["only"]
@@ -93,10 +93,10 @@ def test_repository_supports_magic_iteration_and_missing_deletion() -> None:
     container operations alongside dotted access.
     """
     repository = Repository()
-    repository["app.name"] = "Titanspan"
+    repository["app.name"] = "Titancore"
 
     assert list(repository) == ["app"]
-    assert repository["app.name"] == "Titanspan"
+    assert repository["app.name"] == "Titancore"
 
     with pytest.raises(KeyError):
         del repository["missing"]

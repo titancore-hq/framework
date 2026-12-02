@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from titanspan.facades import Route
-from titanspan.routing import Router, RouterFrozenError
-from titanspan.routing.exceptions import (
+from titancore.facades import Route
+from titancore.routing import Router, RouterFrozenError
+from titancore.routing.exceptions import (
     RouteDiscoveryError,
     RouteRegistrationError,
 )

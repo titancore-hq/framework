@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from titanspan import Application
-from titanspan.config import Repository
-from titanspan.foundation.http import FromContainer, Kernel, inject
+from titancore import Application
+from titancore.config import Repository
+from titancore.foundation.http import FromContainer, Kernel, inject
 
 pytestmark = pytest.mark.integration
 
@@ -26,7 +26,7 @@ def test_application_loads_yaml_into_injected_config_repository(
     config_path = tmp_path / "config"
     config_path.mkdir()
     (config_path / "app.yaml").write_text(
-        "name: Integrated Titanspan\n",
+        "name: Integrated Titancore\n",
         encoding="utf-8",
     )
     application = Application(base_path=tmp_path)
@@ -51,4 +51,4 @@ def test_application_loads_yaml_into_injected_config_repository(
         response = client.get("/config")
 
     assert response.status_code == HTTPStatus.OK
-    assert response.json() == {"name": "Integrated Titanspan"}
+    assert response.json() == {"name": "Integrated Titancore"}

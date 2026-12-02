@@ -2,7 +2,7 @@
 alwaysApply: true
 ---
 
-# Titanspan project rules
+# Titancore project rules
 
 Read the root `AGENTS.md` and nearest scoped `AGENTS.md` before changes.
 They are canonical. Keep work focused on the request, use proven libraries

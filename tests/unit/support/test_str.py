@@ -9,7 +9,7 @@ import re
 import pytest
 from hypothesis import given, strategies
 
-from titanspan.support import Str
+from titancore.support import Str
 
 EXPECTED_CODE_POINT_COUNT = 3
 EXPECTED_MATCH_COUNT = 2
@@ -52,8 +52,8 @@ def test_before_last_and_between_extract_delimited_text() -> None:
     Returns:
         None.
     """
-    assert Str.before_last("titanspan framework docs", " ") == (
-        "titanspan framework"
+    assert Str.before_last("titancore framework docs", " ") == (
+        "titancore framework"
     )
     assert Str.between("[section] value", "[", "]") == "section"
     assert Str.between_first("[a][b]", "[", "]") == "a"
@@ -67,12 +67,12 @@ def test_prefix_suffix_and_containment_support_multiple_needles() -> None:
     Returns:
         None.
     """
-    assert Str.starts_with("Titanspan", ["Titan", "Tita"])
+    assert Str.starts_with("Titancore", ["Titan", "Tita"])
     assert Str.ends_with("report.csv", [".json", ".csv"])
-    assert Str.contains("Titanspan Framework", ["AI", "Framework"])
-    assert Str.contains_all("Titanspan Framework", ["Titan", "Framework"])
-    assert Str.doesnt_contain("Titanspan", "framework")
-    assert not Str.starts_with("Titanspan", "")
+    assert Str.contains("Titancore Framework", ["AI", "Framework"])
+    assert Str.contains_all("Titancore Framework", ["Titan", "Framework"])
+    assert Str.doesnt_contain("Titancore", "framework")
+    assert not Str.starts_with("Titancore", "")
     assert not Str.ends_with("", "")
 
 
@@ -86,11 +86,11 @@ def test_string_operations_cover_common_transformations() -> None:
     assert Str.after_last("a/b", "/") == "b"
     assert Str.before_last("a/b/c", "/") == "a/b"
     assert Str.between_first("[a][b]", "[", "]") == "a"
-    assert Str.char_at("Titanspan", 0) == "T"
+    assert Str.char_at("Titancore", 0) == "T"
     assert Str.chop_start("prefix", "pre") == "fix"
     assert Str.chop_end("file.csv", ".csv") == "file"
-    assert Str.contains_all("Titanspan", ["Titan", "span"])
-    assert Str.doesnt_contain("Titanspan", "Django")
+    assert Str.contains_all("Titancore", ["Titan", "span"])
+    assert Str.doesnt_contain("Titancore", "Django")
     assert Str.ends_with("report.csv", ".csv")
     assert Str.doesnt_end_with("report.csv", ".json")
     assert Str.is_json('{"ok": true}')
@@ -107,11 +107,11 @@ def test_string_operations_cover_common_transformations() -> None:
     assert Str.replace_last("a", "x", "a") == "x"
     assert Str.replace_end("a", "x", "a") == "x"
     assert Str.replace_matches(r"a", "x", "a") == "x"
-    assert Str.doesnt_start_with("Titanspan", "Django")
-    assert Str.starts_with("Titanspan", "Titan")
+    assert Str.doesnt_start_with("Titancore", "Django")
+    assert Str.starts_with("Titancore", "Titan")
     assert Str.substr_count("aba", "a") == EXPECTED_MATCH_COUNT
     assert Str.substr_replace("abc", "X", 1, 1) == "aXc"
-    assert Str.to_base64("Titanspan") == Str.to_base64("Titanspan")
+    assert Str.to_base64("Titancore") == Str.to_base64("Titancore")
     assert Str.word_count("one two") == EXPECTED_TWO_WORDS
     assert Str.word_wrap("one two", 3) == "one\ntwo"
     assert Str.is_match("dog", "a dog")
@@ -125,8 +125,8 @@ def test_is_uses_glob_patterns_with_explicit_case_option() -> None:
         None.
     """
     assert Str.is_("routes/*", "routes/api/v1")
-    assert Str.is_("TITAN*", "titanspan", ignore_case=True)
-    assert not Str.is_("TITAN*", "titanspan")
+    assert Str.is_("TITAN*", "titancore", ignore_case=True)
+    assert not Str.is_("TITAN*", "titancore")
     assert not Str.is_([], "anything")
 
 
@@ -137,15 +137,15 @@ def test_case_conversion_handles_acronyms_and_separators() -> None:
     Returns:
         None.
     """
-    assert Str.snake("TitanspanHTTPFramework") == "titanspan_http_framework"
+    assert Str.snake("TitancoreHTTPFramework") == "titancore_http_framework"
     assert Str.camel("hello_world") == "helloWorld"
-    assert Str.kebab("Titanspan Python Framework") == (
-        "titanspan-python-framework"
+    assert Str.kebab("Titancore Python Framework") == (
+        "titancore-python-framework"
     )
     assert Str.studly("hello_world") == "HelloWorld"
     assert Str.pascal("hello-world") == "HelloWorld"
-    assert Str.headline("titanspan_http-framework") == (
-        "Titanspan Http Framework"
+    assert Str.headline("titancore_http-framework") == (
+        "Titancore Http Framework"
     )
 
 
@@ -173,14 +173,14 @@ def test_limit_words_and_substring_are_unicode_aware() -> None:
     Returns:
         None.
     """
-    assert Str.limit("Titanspan is a framework", 10) == "Titanspan..."
-    assert Str.limit("Titanspan is a framework", 15, preserve_words=True) == (
-        "Titanspan is..."
+    assert Str.limit("Titancore is a framework", 10) == "Titancore..."
+    assert Str.limit("Titancore is a framework", 15, preserve_words=True) == (
+        "Titancore is..."
     )
     assert Str.words("one two three", 2) == "one two..."
-    assert Str.substr("Titanspan", -4, 4) == "span"
+    assert Str.substr("Titancore", -4, 4) == "span"
     assert Str.substr_count("ééé", "é", 1) == EXPECTED_MATCH_COUNT
-    assert Str.take("Titanspan", -4) == "span"
+    assert Str.take("Titancore", -4) == "span"
 
 
 @pytest.mark.unit
@@ -196,7 +196,7 @@ def test_replace_family_uses_literal_substrings_and_python_regex() -> None:
     assert Str.replace_end("fix", "done", "prefix") == "predone"
     assert Str.replace_matches(r"(\d+)", r"[\1]", "a12b") == "a[12]b"
     assert (
-        Str.remove([" ", "-"], "Titan-span Framework") == "TitanspanFramework"
+        Str.remove([" ", "-"], "Titan-span Framework") == "TitancoreFramework"
     )
 
 
@@ -211,9 +211,9 @@ def test_string_wrappers_and_whitespace_helpers() -> None:
     assert Str.start("////api", "/") == "/api"
     assert Str.wrap("api", "<") == "<api<"
     assert Str.unwrap("<api>", "<", ">") == "api"
-    assert Str.squish("  Titanspan\n  Framework  ") == "Titanspan Framework"
+    assert Str.squish("  Titancore\n  Framework  ") == "Titancore Framework"
     assert Str.deduplicate("one---two", "-") == "one-two"
-    assert Str.trim("***titanspan***", "*") == "titanspan"
+    assert Str.trim("***titancore***", "*") == "titancore"
 
 
 @pytest.mark.unit
@@ -228,7 +228,7 @@ def test_ascii_json_uuid_and_base64_helpers() -> None:
     assert not Str.is_json("not json")
     assert Str.is_uuid("550e8400-e29b-41d4-a716-446655440000", 4)
     assert not Str.is_uuid("not-a-uuid")
-    assert Str.from_base64(Str.to_base64("Titanspan")) == "Titanspan"
+    assert Str.from_base64(Str.to_base64("Titancore")) == "Titancore"
 
 
 @pytest.mark.unit
@@ -284,15 +284,15 @@ def test_containment_and_prefix_helpers_cover_negative_cases() -> None:
     Returns:
         None.
     """
-    assert Str.contains("Titanspan", "TITAN", ignore_case=True)
-    assert not Str.contains("Titanspan", "")
-    assert not Str.contains("Titanspan", [])
-    assert not Str.contains_all("Titanspan", [])
-    assert not Str.contains_all("Titanspan", ["Titan", "absent"])
+    assert Str.contains("Titancore", "TITAN", ignore_case=True)
+    assert not Str.contains("Titancore", "")
+    assert not Str.contains("Titancore", [])
+    assert not Str.contains_all("Titancore", [])
+    assert not Str.contains_all("Titancore", ["Titan", "absent"])
     assert Str.doesnt_end_with("file.csv", ".json")
-    assert Str.doesnt_start_with("Titanspan", "Python")
-    assert Str.starts_with("Titanspan", "Titan")
-    assert Str.doesnt_start_with("Titanspan", "Python")
+    assert Str.doesnt_start_with("Titancore", "Python")
+    assert Str.starts_with("Titancore", "Titan")
+    assert Str.doesnt_start_with("Titancore", "Python")
 
 
 @pytest.mark.unit
@@ -427,7 +427,7 @@ def test_replacement_encoding_and_substring_edges() -> None:
     assert Str.replace_end("missing", "x", "text") == "text"
     assert Str.replace_array(":", ["one"], "a:b:c") == "aoneb:c"
     assert Str.replace_array("", [], "text") == "text"
-    assert Str.remove("T", "Titanspan", case_sensitive=False) == "ianspan"
+    assert Str.remove("T", "Titancore", case_sensitive=False) == "ianspan"
     assert Str.numbers("phone: 555") == "555"
     assert Str.position("abcabc", "bc", offset=-3) == (
         EXPECTED_LAST_MATCH_POSITION
@@ -466,7 +466,7 @@ def test_whitespace_case_split_and_word_helpers() -> None:
     assert Str.ucfirst("") == ""
     assert Str.lcfirst("Hello") == "hello"
     assert Str.ucwords("hello-world", "-") == "Hello-World"
-    assert Str.ucsplit("TitanspanFramework") == ["Titanspan", "Framework"]
+    assert Str.ucsplit("TitancoreFramework") == ["Titancore", "Framework"]
     assert Str.ucsplit("") == []
     assert Str.word_count("hello-world") == EXPECTED_HYPHENATED_WORDS
     assert Str.word_count("foo-bar", "-") == EXPECTED_CHARACTER_INDEX
@@ -493,10 +493,10 @@ def test_callback_parsing_and_keyword_swapping() -> None:
         "Class@anonymous\0file.py",
         None,
     )
-    assert Str.swap({"Titan": "T", "Titanspan": "Framework"}, "Titanspan") == (
+    assert Str.swap({"Titan": "T", "Titancore": "Framework"}, "Titancore") == (
         "Framework"
     )
-    assert Str.swap({}, "Titanspan") == "Titanspan"
+    assert Str.swap({}, "Titancore") == "Titancore"
 
 
 @pytest.mark.unit

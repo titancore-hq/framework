@@ -10,13 +10,13 @@ from tests.fixtures.auth_policy import AuthPolicy
 from tests.fixtures.auth_user import AuthUser
 from tests.fixtures.auth_user_provider import AuthUserProvider
 
-from titanspan import Application
-from titanspan.auth import AuthServiceProvider
-from titanspan.authorization import AuthorizationServiceProvider
-from titanspan.config import Repository
-from titanspan.contracts.auth import UserProvider
-from titanspan.facades import Auth, Gate
-from titanspan.hashing import HashingServiceProvider
+from titancore import Application
+from titancore.auth import AuthServiceProvider
+from titancore.authorization import AuthorizationServiceProvider
+from titancore.config import Repository
+from titancore.contracts.auth import UserProvider
+from titancore.facades import Auth, Gate
+from titancore.hashing import HashingServiceProvider
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from titanspan.facades import Route
-from titanspan.routing import Router
+from titancore.facades import Route
+from titancore.routing import Router
 
 pytestmark = pytest.mark.unit
 ROUTE_COUNT = 10

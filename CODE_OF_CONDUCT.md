@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Titanspan is committed to a welcoming, respectful, and constructive community.
+Titancore is committed to a welcoming, respectful, and constructive community.
 
 ## Expected behavior
 

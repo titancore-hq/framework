@@ -2,7 +2,7 @@
 
 Validation delegates constraints, coercion, defaults, aliases, nested models,
 and custom validators to Pydantic. Declare an application model using
-`BaseModel`, `Field`, and Pydantic validators. Titanspan adds the outcome API
+`BaseModel`, `Field`, and Pydantic validators. Titancore adds the outcome API
 and HTTP error response without a separate rule language.
 
 ## Application service
@@ -12,8 +12,8 @@ Register the factory explicitly to use the `Validator` facade:
 ```python
 from pydantic import BaseModel, Field
 
-from titanspan.facades import Validator
-from titanspan.validation import ValidationServiceProvider
+from titancore.facades import Validator
+from titancore.validation import ValidationServiceProvider
 
 app.register(ValidationServiceProvider())
 
@@ -37,8 +37,8 @@ else:
 ```
 
 The factory is available as `app["validator"]`, as
-`titanspan.validation.Factory`, or through the factory contract in
-`titanspan.contracts.validation`. Standalone code can instantiate `Factory()`
+`titancore.validation.Factory`, or through the factory contract in
+`titancore.contracts.validation`. Standalone code can instantiate `Factory()`
 without an application.
 
 `make` evaluates the schema once. `passes()` and `fails()` inspect that
@@ -47,7 +47,7 @@ Nested locations use dotted paths such as `members.0.name`. Model-level
 failures use `__root__`.
 
 `validated()` and `validate()` return validated data or raise
-`titanspan.validation.ValidationError`. `Factory.validate` and the facade's
+`titancore.validation.ValidationError`. `Factory.validate` and the facade's
 `validate` method combine construction and execution:
 
 ```python
@@ -68,8 +68,8 @@ JSON, or form input through the same stateless factory. This method works
 without registering the facade service provider.
 
 ```python
-from titanspan.foundation.http import FromContainer, inject
-from titanspan.http import Request
+from titancore.foundation.http import FromContainer, inject
+from titancore.http import Request
 
 
 @inject

@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.fixtures.database_models import Article
 
-from titanspan.database import Database, DatabaseSession, Model, Query
+from titancore.database import Database, DatabaseSession, Model, Query
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -98,7 +98,7 @@ def test_database_normalizes_postgresql_urls_for_psycopg(
 ) -> None:
     """Use the required Psycopg 3 dialect for every accepted URL.
 
-    Alembic receives the same normalized URL and Titanspan metadata.
+    Alembic receives the same normalized URL and Titancore metadata.
     """
     database = Database(url)
     config = database.migration_config(script_location=tmp_path)
@@ -226,7 +226,8 @@ async def test_query_eager_loads_nested_relations_and_applies_offset() -> None:
     session = DatabaseSession(raw_session)
 
     await (
-        session.query(Article).with_relations("author.articles").offset(4).get()
+        session.query(Article).with_relations(
+            "author.articles").offset(4).get()
     )
 
     statement = mocked.scalars.await_args.args[0]

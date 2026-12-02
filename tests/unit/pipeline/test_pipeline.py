@@ -1,6 +1,6 @@
 """Verify ordered Pipeline stages and explicit execution paths.
 
-The tests use native callables and the Titanspan container.
+The tests use native callables and the Titancore container.
 """
 
 from collections.abc import Awaitable, Callable
@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 import anyio
 import pytest
 
-from titanspan.pipeline import (
+from titancore.pipeline import (
     ContinuationStage,
     Pipeline,
     PipelineExecutionError,

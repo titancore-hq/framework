@@ -54,10 +54,11 @@ uv sync --locked --all-groups
 uv run uvicorn --app-dir examples/hello-world app:app --reload
 ```
 
-Open `http://127.0.0.1:8000/`. The example registers a container provider and
-injects its service into a FastAPI route. FastAPI and Starlette own ASGI
-behavior; Titancore's `Route` facade provides the conventional API route
-declaration layer.
+Open `http://127.0.0.1:8000/welcome`. The example registers
+`Route.get("/welcome", (WelcomeController, "show"))` in `routes/api.py`.
+The controller receives its service through a plain constructor annotation.
+A function action at `/` demonstrates `@inject` with the same plain service
+type. FastAPI and Starlette own request parsing and ASGI behavior.
 
 ## Development
 

@@ -68,12 +68,12 @@ JSON, or form input through the same stateless factory. This method works
 without registering the facade service provider.
 
 ```python
-from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import inject
 from titancore.http import Request
 
 
 @inject
-async def create(request: FromContainer[Request]) -> dict[str, object]:
+async def create(request: Request) -> dict[str, object]:
     """Validate the fields received by this API operation.
 
     Returns:

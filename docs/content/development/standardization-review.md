@@ -60,3 +60,17 @@ The framework does not add a second resolver, scheduler, memory store, or
 provider registry. Console, distributed queues, RAG, and MCP integrations remain
 future work. See the [AI guide](../ai/index.md) for implemented behavior and
 persistence and capacity boundaries.
+
+## Follow-up API examples
+
+Request injection now accepts plain opaque service annotations with `@inject`.
+Pydantic continues to identify valid HTTP data schemas, and native request
+contexts keep their FastAPI behavior. Existing explicit annotation metadata
+retains its meaning. Sync and async HTTP tests verify service resolution,
+request/body/query validation, framework request aliases, and OpenAPI inputs.
+
+The runnable hello-world example registers
+`Route.get("/welcome", (WelcomeController, "show"))` in `routes/api.py` and
+resolves its service through the controller constructor. A separate function
+action demonstrates plain parameter injection. The application example has
+one service, provider, and controller class per file.

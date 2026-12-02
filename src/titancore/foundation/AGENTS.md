@@ -20,3 +20,9 @@ native resolver classes from Foundation. The application accepts only
 `base_path`, while the skeleton creates the HTTP kernel and supplies its
 bootstrap sequence. API routes come from `routes/api.py`; console routes are
 outside the HTTP kernel.
+
+Use plain service annotations with `@inject` in endpoint examples. Delegate
+service resolution to the existing HTTP integration and data schema decisions
+to Pydantic. Preserve native HTTP context parameters and explicit annotation
+metadata. Controller examples name `(ControllerClass, "action")` in API routes
+and use constructor injection for their application services.

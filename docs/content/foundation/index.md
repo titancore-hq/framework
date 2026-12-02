@@ -37,14 +37,14 @@ class GreetingService:
         return "Hello"
 
 
-class AppProvider(Provider):
+class AppServiceProvider(Provider):
     @provide(scope=Scope.APP)
-    def greeting(self) -> GreetingService:
+    def provide_greeting(self) -> GreetingService:
         return GreetingService()
 
 
 application = Application()
-application.register(AppProvider())
+application.register(AppServiceProvider())
 kernel = Kernel(application)
 ```
 
@@ -54,12 +54,12 @@ lifecycle with ASGI startup and shutdown. Request injection uses the supported
 FastAPI integration:
 
 ```python
-from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import inject
 
 
 @kernel.asgi.get("/welcome")
 @inject
-async def welcome(service: FromContainer[GreetingService]) -> dict[str, str]:
+async def welcome(service: GreetingService) -> dict[str, str]:
     return {"message": service.message()}
 ```
 
@@ -68,15 +68,17 @@ and ASGI protocol behavior. Titancore adds only route declaration metadata and
 grouping. In `routes/api.py`, use the facade for conventional declarations:
 
 ```python
+from welcome_controller import WelcomeController
+
 from titancore.facades import Route
 
-
-Route.prefix("/api").group(
-    lambda: Route.get("/health", lambda: {"status": "ok"})
-)
+Route.get("/welcome", (WelcomeController, "show"))
 ```
 
-The HTTP kernel discovers that file and compiles its declarations into FastAPI.
+The HTTP kernel discovers that file, resolves the controller through the
+application container, and compiles the declaration into FastAPI. The
+[hello-world guide](../getting-started/hello-world.md) shows the controller and
+its plain constructor injection.
 
 ## Lifecycle
 
@@ -107,7 +109,7 @@ Register framework-shaped lifecycle callbacks with `booting`, `booted`, and
 `terminating`:
 
 ```python
-application.booting(lambda app: app.register(AppProvider()))
+application.booting(lambda app: app.register(AppServiceProvider()))
 application.booted(lambda app: app["config"].set("app.ready", True))
 application.terminating(lambda app: app["config"].set("app.closed", True))
 ```

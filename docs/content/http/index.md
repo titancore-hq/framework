@@ -7,15 +7,15 @@ Starlette. The HTTP kernel registers the request provider automatically.
 The host retains body parsing, validation, multipart limits, streaming,
 and response transport.
 
-Inject a framework request through the existing container marker.
+Inject a framework request through its plain type annotation.
 
 ```python
 from titancore.facades import Route
-from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import inject
 from titancore.http import Request, Response
 
 @inject
-async def create(request: FromContainer[Request]) -> Response:
+async def create(request: Request) -> Response:
     return Response.json(
         {"name": await request.input("name")},
         status=201,
@@ -76,7 +76,7 @@ storage disk.
 from uuid import uuid4
 
 @inject
-async def upload(request: FromContainer[Request]) -> Response:
+async def upload(request: Request) -> Response:
     document = await request.file("document")
     if document is None:
         return Response.json({"detail": "Document required."}, status=422)

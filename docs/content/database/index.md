@@ -99,7 +99,7 @@ request:
 ```python
 from titancore import Application
 from titancore.database import DatabaseServiceProvider, DatabaseSession
-from titancore.foundation.http import FromContainer, inject
+from titancore.foundation.http import inject
 from titancore.foundation.http import Kernel
 
 database_url = "postgresql+psycopg://localhost/app"
@@ -111,7 +111,7 @@ kernel = Kernel(application)
 @kernel.asgi.get("/articles")
 @inject
 async def list_articles(
-    session: FromContainer[DatabaseSession],
+    session: DatabaseSession,
 ) -> list[dict[str, int | str]]:
     articles = await session.query(Article).order_by("id").get()
     return [

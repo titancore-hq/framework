@@ -8,14 +8,14 @@ from greeting_service import GreetingService
 from titancore.container import Provider, Scope, provide
 
 
-class ExampleProvider(Provider):
+class ExampleServiceProvider(Provider):
     """Register the greeting service with the application resolver.
 
     The provider creates one application-scoped greeting service.
     """
 
     @provide(scope=Scope.APP)
-    def greeting_service(self) -> GreetingService:
+    def provide_greeting(self) -> GreetingService:
         """Construct the application-scoped greeting service.
 
         Returns:
@@ -24,4 +24,4 @@ class ExampleProvider(Provider):
         return GreetingService()
 
 
-__all__ = ["ExampleProvider"]
+__all__ = ["ExampleServiceProvider"]

@@ -4,14 +4,16 @@ The example delegates routes to FastAPI and service resolution to the
 application container.
 """
 
-from example_provider import ExampleProvider
+from pathlib import Path
+
+from example_service_provider import ExampleServiceProvider
 from greeting_service import GreetingService
 
 from titancore import Application
-from titancore.foundation.http import FromContainer, Kernel, inject
+from titancore.foundation.http import Kernel, inject
 
-application = Application()
-application.register(ExampleProvider())
+application = Application(Path(__file__).resolve().parent)
+application.register(ExampleServiceProvider())
 kernel = Kernel(application)
 app = kernel.asgi
 
@@ -19,7 +21,7 @@ app = kernel.asgi
 @app.get("/")
 @inject
 async def welcome(
-    greeting: FromContainer[GreetingService],
+    greeting: GreetingService,
 ) -> dict[str, str]:
     """Return the welcome message through a real ASGI endpoint.
 

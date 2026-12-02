@@ -38,7 +38,15 @@ def test_schema_helpers(isolated_postgres_url: str) -> None:
                 Schema.create("schema_helpers", columns)
                 assert Schema.has_table("schema_helpers")
                 assert "schema_helpers" in Schema.get_tables()
-                assert Schema.has_column("schema_helpers", "before")
+                assert Schema.has_column("schema_helpers", "BEFORE")
+                assert Schema.has_columns("schema_helpers", ["ID", "before"])
+                assert not Schema.has_columns(
+                    "schema_helpers", ["id", "missing"]
+                )
+                assert Schema.has_columns("schema_helpers", [])
+                assert not Schema.has_column("missing_table", "id")
+                assert not Schema.has_columns("missing_table", ["id"])
+                assert Schema.get_column_listing("missing_table") == []
                 Schema.rename_column("schema_helpers", "before", "after")
                 assert Schema.get_column_listing("schema_helpers") == [
                     "id",

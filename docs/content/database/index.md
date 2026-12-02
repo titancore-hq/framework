@@ -215,10 +215,12 @@ Native ORM relationships support `for_(parent, relationship)` and
 `Model.factory()` resolves `database.factories.<model_name>_factory` and
 validates the conventional `<ModelName>Factory` against the selected model.
 
-Schema supports `has_table`, `has_column`, `get_tables`,
-`get_column_listing`, `rename`, `rename_column` and `drop` through native
-inspection and operations. `Seeder.call_once()` avoids repeated successful
-calls within that seeder instance.
+Schema supports `has_table`, `has_column`, `has_columns`, `get_tables`,
+`get_column_listing`, `rename`, `rename_column` and `drop`. Column checks
+ignore case. For example, `Schema.has_columns("users", ["id", "email"])`
+checks for both columns with one inspection. A missing table has an empty
+column listing. `Seeder.call_once()` avoids repeated successful calls within
+that seeder instance.
 
 A `Migration` class may group `up()` and `down()` methods; expose their bound
 methods as the revision's `upgrade` and `downgrade` callbacks. Alembic retains

@@ -16,7 +16,7 @@ class GreetingService:
         Returns:
             A short welcome message.
         """
-        return "Hello, Titanspan"
+        return "Hello, Titancore"
 
 
 __all__ = ["GreetingService"]

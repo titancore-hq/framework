@@ -24,7 +24,7 @@ def test_terminology_report_excludes_prohibited_expression_rule() -> None:
         Alert(
             path="docs/example.md",
             line=1,
-            check="Titanspan.ProhibitedExpressions",
+            check="Titancore.ProhibitedExpressions",
             severity="error",
             message="Avoid the prohibited expression.",
         )

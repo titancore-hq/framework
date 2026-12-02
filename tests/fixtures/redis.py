@@ -19,7 +19,7 @@ from redis import Redis
 if TYPE_CHECKING:
     from types import TracebackType
 
-REDIS_URL_ENV = "TITANSPAN_TEST_REDIS_URL"
+REDIS_URL_ENV = "TITANCORE_TEST_REDIS_URL"
 DEFAULT_REDIS_URL = "redis://localhost:6379/15"
 _STARTUP_TIMEOUT = 5.0
 

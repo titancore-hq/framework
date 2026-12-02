@@ -9,7 +9,7 @@ swap:
   async only: async-only
 tests:
   - name: enforces the async-first term
-    input: "Titanspan is async first."
+    input: "Titancore is async first."
     contains: "Use 'async-first' instead of 'async first'."
   - name: enforces the synchronous-first term
     input: "Resolution is sync first."
@@ -18,5 +18,5 @@ tests:
     input: "This component is async only."
     contains: "Use 'async-only' instead of 'async only'."
   - name: accepts canonical terms
-    input: "Titanspan is async-first and sync-first."
+    input: "Titancore is async-first and sync-first."
     want: ''

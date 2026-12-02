@@ -4334,7 +4334,7 @@ requires-dist = [
     { name = "argon2-cffi", specifier = ">=25,<26" },
     { name = "bcrypt", specifier = ">=5,<6" },
     { name = "dishka", specifier = ">=1.6,<2" },
-    { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "fastapi", specifier = ">=0.165,<1" },
     { name = "fsspec", specifier = ">=2025.3,<2027" },
     { name = "httpx2", specifier = ">=2.16,<3" },
     { name = "langchain", specifier = ">=1,<2" },

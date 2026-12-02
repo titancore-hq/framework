@@ -130,3 +130,29 @@ which the middleware preserves.
 Raise `titancore.http.exceptions.HttpException(status, detail)` for expected
 HTTP failures. The HTTP host renders the response; application controllers
 do not need to import host exception or middleware types.
+
+## Server-sent events
+
+`ServerSentEvent` delegates field validation and wire framing to FastAPI.
+`EventStreamResponse` uses the existing Starlette streaming transport. It
+consumes an async generator lazily, adds SSE headers, and closes the generator
+when iteration ends, sending fails, or consumption is cancelled.
+
+```python
+from collections.abc import AsyncGenerator
+
+from titancore.http import EventStreamResponse, ServerSentEvent
+
+
+async def events() -> AsyncGenerator[ServerSentEvent, None]:
+    yield ServerSentEvent(event="completed", data={"ok": True})
+
+
+response = EventStreamResponse(events())
+```
+
+Use `raw_data` for text without JSON encoding. FastAPI validates event names,
+IDs and retry intervals. Applications own event payloads, authorization and
+resource acquisition. Resources acquired by a generator should be released
+in its `finally` block. The response adds no producer queue or replay store;
+reconnection replay and heartbeat scheduling remain application concerns.

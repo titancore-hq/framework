@@ -23,7 +23,7 @@ def configuration(provider: str) -> Mapping[str, object]:
         "providers": {
             provider: {
                 "model": "test-model",
-                "api_key": "testing",
+                "api_key": "testing",  # pragma: allowlist secret
                 "base_url": "https://ai.test",
                 "retries": 0,
             }

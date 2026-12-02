@@ -89,7 +89,7 @@ def test_string_operations_cover_common_transformations() -> None:
     assert Str.char_at("Titancore", 0) == "T"
     assert Str.chop_start("prefix", "pre") == "fix"
     assert Str.chop_end("file.csv", ".csv") == "file"
-    assert Str.contains_all("Titancore", ["Titan", "span"])
+    assert Str.contains_all("Titancore", ["Titan", "core"])
     assert Str.doesnt_contain("Titancore", "Django")
     assert Str.ends_with("report.csv", ".csv")
     assert Str.doesnt_end_with("report.csv", ".json")
@@ -178,9 +178,9 @@ def test_limit_words_and_substring_are_unicode_aware() -> None:
         "Titancore is..."
     )
     assert Str.words("one two three", 2) == "one two..."
-    assert Str.substr("Titancore", -4, 4) == "span"
+    assert Str.substr("Titancore", -4, 4) == "core"
     assert Str.substr_count("ééé", "é", 1) == EXPECTED_MATCH_COUNT
-    assert Str.take("Titancore", -4) == "span"
+    assert Str.take("Titancore", -4) == "core"
 
 
 @pytest.mark.unit
@@ -196,7 +196,7 @@ def test_replace_family_uses_literal_substrings_and_python_regex() -> None:
     assert Str.replace_end("fix", "done", "prefix") == "predone"
     assert Str.replace_matches(r"(\d+)", r"[\1]", "a12b") == "a[12]b"
     assert (
-        Str.remove([" ", "-"], "Titan-span Framework") == "TitancoreFramework"
+        Str.remove([" ", "-"], "Titan-core Framework") == "TitancoreFramework"
     )
 
 
@@ -427,7 +427,7 @@ def test_replacement_encoding_and_substring_edges() -> None:
     assert Str.replace_end("missing", "x", "text") == "text"
     assert Str.replace_array(":", ["one"], "a:b:c") == "aoneb:c"
     assert Str.replace_array("", [], "text") == "text"
-    assert Str.remove("T", "Titancore", case_sensitive=False) == "ianspan"
+    assert Str.remove("T", "Titancore", case_sensitive=False) == "iancore"
     assert Str.numbers("phone: 555") == "555"
     assert Str.position("abcabc", "bc", offset=-3) == (
         EXPECTED_LAST_MATCH_POSITION

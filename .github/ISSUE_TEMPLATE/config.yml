@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Ask a question or discuss a design
-    url: https://github.com/titanspan/framework/discussions
+    url: https://github.com/titancore-hq/framework/discussions
     about: Use Discussions for questions and design conversations.
   - name: Report a security vulnerability
-    url: https://github.com/titanspan/framework/security/advisories/new
+    url: https://github.com/titancore-hq/framework/security/advisories/new
     about: Report vulnerabilities privately through GitHub.

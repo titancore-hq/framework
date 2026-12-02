@@ -329,8 +329,7 @@ def test_predicates_and_filters_follow_callback_results() -> None:
             Whether the value is a positive integer.
         """
         return (
-            isinstance(value, int) and not isinstance(
-                value, bool) and value > 0
+            isinstance(value, int) and not isinstance(value, bool) and value > 0
         )
 
     assert Arr.every({"a": 1}, positive)
@@ -624,8 +623,7 @@ def test_nested_presence_selection_and_iteration_helpers() -> None:
     assert Arr.prepend_keys_with({"name": "Ada"}, "user_") == {
         "user_name": "Ada"
     }
-    assert Arr.where_not_null({"present": 1, "missing": None}) == {
-        "present": 1}
+    assert Arr.where_not_null({"present": 1, "missing": None}) == {"present": 1}
 
 
 @pytest.mark.unit

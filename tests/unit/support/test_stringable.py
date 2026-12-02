@@ -103,12 +103,12 @@ def test_stringable_conditional_operations_delegate_to_conditionable() -> None:
     matched = [
         Stringable("Titancore").when_contains("Titan", append_marker),
         Stringable("Titancore").when_contains_all(
-            ["Titan", "span"],
+            ["Titan", "core"],
             append_marker,
         ),
         Stringable("").when_empty(append_marker),
         Stringable("Titancore").when_not_empty(append_marker),
-        Stringable("Titancore").when_ends_with("span", append_marker),
+        Stringable("Titancore").when_ends_with("core", append_marker),
         Stringable("Titancore").when_doesnt_end_with("other", append_marker),
         Stringable("Titancore").when_exactly(
             Stringable("Titancore"),
@@ -156,12 +156,12 @@ def test_stringable_conditional_operations_delegate_to_conditionable() -> None:
     camel_case = [
         Stringable("Titancore").when_contains("Titan", append_marker),
         Stringable("Titancore").when_contains_all(
-            ["Titan", "span"],
+            ["Titan", "core"],
             append_marker,
         ),
         Stringable("").when_empty(append_marker),
         Stringable("Titancore").when_not_empty(append_marker),
-        Stringable("Titancore").when_ends_with("span", append_marker),
+        Stringable("Titancore").when_ends_with("core", append_marker),
         Stringable("Titancore").when_doesnt_end_with("other", append_marker),
         Stringable("Titancore").when_exactly(
             "Titancore",
@@ -265,8 +265,7 @@ def test_stringable_handles_padding_search_and_replacements() -> None:
     value = Stringable("a/b/c")
 
     assert value.replace("/", "-").to_string() == "a-b-c"
-    assert value.replace_array(
-        "/", ["one", "two"]).to_string() == ("aonebtwoc")
+    assert value.replace_array("/", ["one", "two"]).to_string() == ("aonebtwoc")
     assert value.replace_first("/", "-").to_string() == "a-b/c"
     assert value.replace_last("/", "-").to_string() == "a/b-c"
     assert value.replace_start("a", "x").to_string() == "x/b/c"
@@ -313,9 +312,8 @@ def test_stringable_handles_unicode_limits_and_whitespace() -> None:
     assert value.word_wrap(7).to_string() == "  one\ntwo\nthree"
     assert Stringable("hello").substr(1, 3).to_string() == "ell"
     assert Stringable("ababa").substr_count("a") == EXPECTED_WORD_COUNT
-    assert Stringable("hello").substr_replace(
-        "X", 1, 2).to_string() == ("hXlo")
-    assert Stringable("Titancore").take(-4).to_string() == "span"
+    assert Stringable("hello").substr_replace("X", 1, 2).to_string() == ("hXlo")
+    assert Stringable("Titancore").take(-4).to_string() == "core"
 
 
 @pytest.mark.unit
@@ -398,14 +396,14 @@ def test_stringable_supports_indexing_and_offset_mutation() -> None:
     value = Stringable("Titancore")
 
     assert value[0] == "T"
-    assert value[-4:] == "span"
+    assert value[-4:] == "core"
     assert value.offset_exists(0)
     assert value.offset_exists(-1)
     assert not value.offset_exists(20)
     value[0] = "t"
     assert str(value) == "titancore"
     del value[0]
-    assert str(value) == "itanspan"
+    assert str(value) == "itancore"
 
 
 @pytest.mark.unit

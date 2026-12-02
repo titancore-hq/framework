@@ -54,7 +54,7 @@ class RedisCheckpointer:
                 pool = client.connection_pool
                 settings = cast(
                     "dict[str, object]",
-                    pool.connection_kwargs,  # pyright: ignore[reportUnknownMemberType]
+                    pool.connection_kwargs,  # type: ignore
                 )
                 if settings.get("db", 0) != 0:
                     raise AIError(DATABASE_MESSAGE)
@@ -62,7 +62,9 @@ class RedisCheckpointer:
                 saver = AsyncRedisSaver(
                     redis_client=client,
                     checkpoint_prefix=f"%40ai:checkpoint:{namespace}",
-                    checkpoint_write_prefix=f"%40ai:checkpoint-write:{namespace}",
+                    checkpoint_write_prefix=(
+                        f"%40ai:checkpoint-write:{namespace}"
+                    ),
                 )
                 await saver.__aenter__()
                 self._saver = saver

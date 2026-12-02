@@ -175,8 +175,7 @@ def main() -> int:
     installable package contract.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path,
-                        nargs="?", default=Path("dist"))
+    parser.add_argument("directory", type=Path, nargs="?", default=Path("dist"))
     args = parser.parse_args()
 
     errors = validate_distribution_directory(args.directory)

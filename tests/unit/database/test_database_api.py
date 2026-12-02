@@ -226,8 +226,7 @@ async def test_query_eager_loads_nested_relations_and_applies_offset() -> None:
     session = DatabaseSession(raw_session)
 
     await (
-        session.query(Article).with_relations(
-            "author.articles").offset(4).get()
+        session.query(Article).with_relations("author.articles").offset(4).get()
     )
 
     statement = mocked.scalars.await_args.args[0]

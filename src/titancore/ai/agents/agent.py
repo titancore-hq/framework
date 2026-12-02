@@ -178,7 +178,7 @@ class Agent[OutputT](AgentContract[OutputT]):
         try:
             graph = await self._graph()
             # The native overload leaves its optional Command generic open.
-            raw = await graph.ainvoke(  # pyright: ignore[reportUnknownMemberType]
+            raw = await graph.ainvoke(  # type: ignore
                 {"messages": [HumanMessage(content=text)]},
                 config,
                 durability="sync" if self._thread_id is not None else None,
@@ -197,7 +197,7 @@ class Agent[OutputT](AgentContract[OutputT]):
                 message,
                 context={"agent": self._name, "error": type(error).__name__},
             )
-            # Provider exception messages can include request data or credentials.
+            # Provider errors can include request data or credentials.
             raise AIError(message) from None
         else:
             self._resources.logger.info(
@@ -250,7 +250,7 @@ class Agent[OutputT](AgentContract[OutputT]):
                 message,
                 context={"agent": self._name, "error": type(error).__name__},
             )
-            # Provider exception messages can include request data or credentials.
+            # Provider errors can include request data or credentials.
             raise AIError(message) from None
 
     async def _graph(self) -> _AgentGraph:

@@ -179,8 +179,7 @@ async def test_lifecycle_hooks_run_around_startup_and_shutdown() -> None:
     """
     events: list[tuple[str, bool]] = []
     application = Application()
-    application.booting(lambda app: events.append(
-        ("booting", app.is_booted())))
+    application.booting(lambda app: events.append(("booting", app.is_booted())))
     application.booted(lambda app: events.append(("booted", app.is_booted())))
     application.terminating(
         lambda app: events.append(("terminating", app.is_booted()))

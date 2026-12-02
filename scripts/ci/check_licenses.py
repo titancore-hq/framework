@@ -49,7 +49,9 @@ ALLOWED_LICENSES = {
 _REVIEWED_LICENSE_TEXT = {
     (
         "tiktoken",
-        "d197968207e832a8f1b761d4cebec572643eac83fb2c5be70d04b4c76a875753",
+        # Public SHA256 of the upstream MIT text.
+        "d197968207e832a8f1b761d4cebec572643"  # pragma: allowlist secret
+        "eac83fb2c5be70d04b4c76a875753",  # pragma: allowlist secret
     ): "MIT",
 }
 
@@ -161,10 +163,10 @@ def validate_license_inventory(
         for package in sorted(set(observed) - expected_packages)
     )
 
-    for package, license_name in sorted(observed.items()):
-        digest = sha256(license_name.encode("utf-8")).hexdigest()
+    for package, observed_license in sorted(observed.items()):
+        digest = sha256(observed_license.encode("utf-8")).hexdigest()
         license_name = _REVIEWED_LICENSE_TEXT.get(
-            (package, digest), license_name
+            (package, digest), observed_license
         )
         if not license_name or license_name.casefold() in {
             "unknown",
@@ -228,8 +230,7 @@ def main() -> int:
         return export.returncode
     packages = parse_exported_requirements(export.stdout)
     if not packages:
-        sys.stderr.write(
-            "ERROR: locked runtime dependency profile is empty.\n")
+        sys.stderr.write("ERROR: locked runtime dependency profile is empty.\n")
         return 1
 
     report = _run_command(

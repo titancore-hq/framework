@@ -20,7 +20,7 @@ with vector columns also need the pgvector extension installed on that server.
 ## Set up the framework repository
 
 ```sh
-git clone https://github.com/titanspan/framework.git
+git clone https://github.com/titancore-hq/framework.git
 cd framework
 uv sync --locked --all-groups
 ```

@@ -59,4 +59,4 @@ container lifecycle with the ASGI lifespan and supplies the application root.
 
 For an application directory structure, environment configuration, health route,
 container configuration, and tests, see the official
-[application skeleton](https://github.com/titancore/titancore).
+[application skeleton](https://github.com/titancore-hq/titancore).

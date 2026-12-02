@@ -17,7 +17,7 @@ INVALID_THREAD_MESSAGE = "A nonempty workflow thread identifier is required."
 class AIError(RuntimeError):
     """Report an AI service failure through the framework boundary.
 
-    Native details remain in suppressed exception context for explicit debugging.
+    Native details remain in suppressed context for explicit debugging.
     """
 
 

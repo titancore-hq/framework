@@ -48,10 +48,10 @@
     The prose remains clear.
 
     ```text
-    TitanSpan utilize qzxqwrd same same
+    TitanCore utilize qzxqwrd same same
     ```
 
-    [Guide](https://example.invalid/TitanSpan)
+    [Guide](https://example.invalid/TitanCore)
   absent:
     - 'Titancore.Capitalization'
     - 'Titancore.WordChoice'
@@ -71,7 +71,7 @@
   format: .py
   view: Python
   input: |
-    """Describe TitanSpan module behavior."""
+    """Describe TitanCore module behavior."""
   contains: 'Titancore.Capitalization'
 
 - name: reads Python class docstrings
@@ -79,7 +79,7 @@
   view: Python
   input: |
     class Example:
-        """Describe TitanSpan class behavior."""
+        """Describe TitanCore class behavior."""
   contains: 'Titancore.Capitalization'
 
 - name: reads Python function docstrings
@@ -87,7 +87,7 @@
   view: Python
   input: |
     def example() -> None:
-        """Describe TitanSpan function behavior."""
+        """Describe TitanCore function behavior."""
   contains: 'Titancore.Capitalization'
 
 - name: reads Python async function docstrings
@@ -95,21 +95,21 @@
   view: Python
   input: |
     async def example() -> None:
-        """Describe TitanSpan async behavior."""
+        """Describe TitanCore async behavior."""
   contains: 'Titancore.Capitalization'
 
 - name: reads Python comments
   format: .py
   view: Python
   input: |
-    # Describe TitanSpan behavior.
+    # Describe TitanCore behavior.
   contains: 'Titancore.Capitalization'
 
 - name: ignores ordinary Python string literals
   format: .py
   view: Python
   input: |
-    message = "TitanSpan"
+    message = "TitanCore"
   absent: 'Titancore.Capitalization'
 
 - name: flags prohibited words

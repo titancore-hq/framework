@@ -7,11 +7,11 @@ swap:
   titancore: Titancore
 tests:
   - name: flags an incorrectly capitalized framework name
-    input: 'TitanSpan is a Python framework.'
-    contains: "Use 'Titancore' instead of 'TitanSpan'."
+    input: 'TitanCore is a Python framework.'
+    contains: "Use 'Titancore' instead of 'TitanCore'."
   - name: accepts the canonical framework name
     input: 'Titancore is a Python framework.'
     want: ''
   - name: skips inline code
-    input: 'Use `TitanSpan` only when an identifier requires it.'
+    input: 'Use `TitanCore` only when an identifier requires it.'
     want: ''

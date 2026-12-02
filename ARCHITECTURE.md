@@ -96,5 +96,5 @@ after an explicit `bootstrap_with` call.
 Unit tests verify the public package API and query translation. Integration
 tests exercise PostgreSQL, pgvector migrations, real providers, and FastAPI
 requests. The
-[application skeleton](https://github.com/titancore/titancore) is the primary
+[application skeleton](https://github.com/titancore-hq/titancore) is the primary
 consumer and must install against an exact verified framework revision.

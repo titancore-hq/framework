@@ -193,7 +193,7 @@ def _parse_frontmatter(
         return {}, "", [f"{path}: missing YAML frontmatter closer"]
 
     metadata: dict[str, str] = {}
-    frontmatter = contents[len(FRONTMATTER_OPENING): closing]
+    frontmatter = contents[len(FRONTMATTER_OPENING) : closing]
     for line_number, line in enumerate(frontmatter.splitlines(), start=2):
         if not line.strip():
             continue
@@ -352,8 +352,7 @@ def validate_packaging_config(path: Path) -> list[str]:
         return [f"{path}: cannot validate TOML packaging settings: {exc}"]
 
     configuration = _string_mapping(configuration_value)
-    tool = _string_mapping(configuration.get(
-        "tool")) if configuration else None
+    tool = _string_mapping(configuration.get("tool")) if configuration else None
     uv = _string_mapping(tool.get("uv")) if tool else None
     backend = _string_mapping(uv.get("build-backend")) if uv else None
     exclusions = backend.get("wheel-exclude") if backend else None
@@ -381,8 +380,7 @@ def validate_wheel(path: Path) -> list[str]:
     for member in members:
         parts = Path(member).parts
         if Path(member).name in {"AGENTS.md", "CLAUDE.md"}:
-            errors.append(
-                f"{path}: development instruction included: {member}")
+            errors.append(f"{path}: development instruction included: {member}")
         elif DEVELOPMENT_CONFIG_DIRECTORIES.intersection(parts):
             errors.append(f"{path}: agent configuration included: {member}")
         elif "scripts" in parts:

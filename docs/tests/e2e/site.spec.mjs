@@ -187,7 +187,7 @@ test("mobile navigation, nested sidebar, keyboard use, and search work", async (
     page.getByRole("link", { name: "Edit this page" }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/titanspan/framework/edit/main/docs/content/foundation/index.md",
+    "https://github.com/titancore-hq/framework/edit/main/docs/content/foundation/index.md",
   );
 });
 

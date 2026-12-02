@@ -279,7 +279,7 @@ class Workflow[StateT](WorkflowContract[StateT]):
         graph = await self._graph()
         # Synchronous durability commits each checkpoint before later work.
         # The native overload leaves its optional Command generic unspecified.
-        result = await graph.ainvoke(  # pyright: ignore[reportUnknownMemberType]
+        result = await graph.ainvoke(  # type: ignore
             cast("dict[str, object]", data),
             self._config(thread_id),
             durability="sync",
@@ -303,7 +303,7 @@ class Workflow[StateT](WorkflowContract[StateT]):
             raise AIError(MISSING_THREAD_MESSAGE)
         graph = await self._graph()
         # The native overload leaves its optional Command generic unspecified.
-        result = await graph.ainvoke(  # pyright: ignore[reportUnknownMemberType]
+        result = await graph.ainvoke(  # type: ignore
             None, self._config(thread_id), durability="sync"
         )
         self._resources.logger.info(

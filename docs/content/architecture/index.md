@@ -54,7 +54,7 @@ configuration loading, provider resolution, request injection, and resource
 cleanup.
 
 The official
-[application skeleton](https://github.com/titancore/titancore) is the primary
+[application skeleton](https://github.com/titancore-hq/titancore) is the primary
 consumer and practical example of these APIs. Framework work should begin
 with an application requirement demonstrated there.
 

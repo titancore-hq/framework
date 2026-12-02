@@ -154,7 +154,7 @@ def _python_substr(
     if length is None:
         return value[offset:]
     end = len(value) + length if length < 0 else offset + length
-    return value[offset: max(offset, end)]
+    return value[offset : max(offset, end)]
 
 
 def _pad_string(value: str, size: int, pad: str, side: str) -> str:
@@ -448,7 +448,7 @@ class Str(Macroable):
         if not search:
             return subject
         position = subject.find(search)
-        return subject[position + len(search):] if position >= 0 else subject
+        return subject[position + len(search) :] if position >= 0 else subject
 
     @staticmethod
     def after_last(subject: str, search: str) -> str:
@@ -465,7 +465,7 @@ class Str(Macroable):
         if not search:
             return subject
         position = subject.rfind(search)
-        return subject[position + len(search):] if position >= 0 else subject
+        return subject[position + len(search) :] if position >= 0 else subject
 
     @staticmethod
     def before(subject: str, search: str) -> str:
@@ -581,7 +581,7 @@ class Str(Macroable):
         """
         for candidate in _needles(needle):
             if candidate and subject.startswith(candidate):
-                return subject[len(candidate):]
+                return subject[len(candidate) :]
         return subject
 
     @staticmethod
@@ -779,7 +779,7 @@ class Str(Macroable):
         if found is None:
             return None
         before = text[: found.start()].lstrip()
-        after = text[found.end():].rstrip()
+        after = text[found.end() :].rstrip()
         before_context = before[-radius:] if radius else ""
         after_context = after[:radius] if radius else ""
         prefix = omission if len(before) > radius else ""
@@ -831,7 +831,7 @@ class Str(Macroable):
         """
         suffix = before if after is None else after
         if before and value.startswith(before):
-            value = value[len(before):]
+            value = value[len(before) :]
         if suffix and value.endswith(suffix):
             value = value[: -len(suffix)]
         return value
@@ -1109,7 +1109,7 @@ class Str(Macroable):
         start = _slice_start(string, index)
         size = len(string) - start if length is None else max(length, 0)
         size = min(size, len(string) - start)
-        return string[:start] + character[0] * size + string[start + size:]
+        return string[:start] + character[0] * size + string[start + size :]
 
     @staticmethod
     def match(pattern: str, subject: str) -> str:
@@ -1421,7 +1421,7 @@ class Str(Macroable):
             The updated or original string.
         """
         return (
-            replace + subject[len(search):]
+            replace + subject[len(search) :]
             if search and subject.startswith(search)
             else subject
         )
@@ -1440,7 +1440,7 @@ class Str(Macroable):
         """
         position = subject.rfind(search) if search else -1
         return (
-            subject[:position] + replace + subject[position + len(search):]
+            subject[:position] + replace + subject[position + len(search) :]
             if position >= 0
             else subject
         )
@@ -1530,7 +1530,7 @@ class Str(Macroable):
         if not prefix:
             return value
         while value.startswith(prefix + prefix):
-            value = value[len(prefix):]
+            value = value[len(prefix) :]
         return value if value.startswith(prefix) else prefix + value
 
     @staticmethod
@@ -1713,8 +1713,7 @@ class Str(Macroable):
         """
         parts = _word_parts(value)
         if normalize:
-            parts = [part.lower() if part.isupper()
-                     else part for part in parts]
+            parts = [part.lower() if part.isupper() else part for part in parts]
         return "".join(part[:1].upper() + part[1:] for part in parts)
 
     @staticmethod
@@ -1802,7 +1801,7 @@ class Str(Macroable):
         return (
             string[:start]
             + replace
-            + string[min(max(stop, start), len(string)):]
+            + string[min(max(stop, start), len(string)) :]
         )
 
     @staticmethod

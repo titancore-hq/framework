@@ -144,7 +144,7 @@ class Stringable(Macroable, Conditionable, Tappable):
         if len(character) != 1:
             raise ValueError(_INDEX_CHARACTER_ERROR)
         self._value = (
-            self._value[:position] + character + self._value[position + 1:]
+            self._value[:position] + character + self._value[position + 1 :]
         )
 
     def __delitem__(self, index: int) -> None:
@@ -158,7 +158,7 @@ class Stringable(Macroable, Conditionable, Tappable):
             TypeError: If the index is not an integer.
         """
         position = self._checked_index(index)
-        self._value = self._value[:position] + self._value[position + 1:]
+        self._value = self._value[:position] + self._value[position + 1 :]
 
     def _checked_index(self, index: int) -> int:
         """Normalize an integer index and reject booleans explicitly.

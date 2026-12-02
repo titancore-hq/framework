@@ -2,9 +2,9 @@
 
 **Engineer beyond limits.**
 
-[![CI](https://github.com/titanspan/framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/ci.yml)
-[![Security](https://github.com/titanspan/framework/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/security.yml)
-[![Documentation](https://github.com/titanspan/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/titanspan/framework/actions/workflows/docs.yml)
+[![CI](https://github.com/titancore-hq/framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/titancore-hq/framework/actions/workflows/ci.yml)
+[![Security](https://github.com/titancore-hq/framework/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/titancore-hq/framework/actions/workflows/security.yml)
+[![Documentation](https://github.com/titancore-hq/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/titancore-hq/framework/actions/workflows/docs.yml)
 
 Titancore is an opinionated, async-first Python application framework for
 agentic AI, stateful workflows, orchestration, and concurrent data
@@ -15,7 +15,7 @@ The project is in early development. The runtime provides application paths
 and lifecycle, a dotted configuration repository, framework-shaped route
 declarations, a FastAPI application boundary, and a PostgreSQL database
 integration built on SQLAlchemy, Psycopg 3, pgvector, and Alembic. The official
-[application skeleton](https://github.com/titancore/titancore) uses the
+[application skeleton](https://github.com/titancore-hq/titancore) uses the
 foundation to serve a welcome page and health endpoint.
 
 The database integration supports PostgreSQL and pgvector only. The cache
@@ -42,7 +42,7 @@ Python 3.12 or later and [uv](https://docs.astral.sh/uv/) are required.
 Titancore is not published to PyPI yet.
 
 ```sh
-git clone https://github.com/titanspan/framework.git
+git clone https://github.com/titancore-hq/framework.git
 cd framework
 uv sync --locked --all-groups
 ```
@@ -91,7 +91,7 @@ projects, please consider citing it:
 @software{thayananthajothy_titancore,
   author = {Thayananthajothy, Jerome},
   title = {Titancore},
-  url = {https://github.com/titanspan/framework},
+  url = {https://github.com/titancore-hq/framework},
   license = {MIT}
 }
 ```

@@ -177,8 +177,7 @@ def read_coverage_policy(path: Path) -> tuple[float, float]:
 
     coverage = _string_mapping(tool.get("coverage"))
     if coverage is None:
-        raise CoveragePolicyError(
-            path, "missing [tool.coverage] configuration")
+        raise CoveragePolicyError(path, "missing [tool.coverage] configuration")
     report = _string_mapping(coverage.get("report"))
     titancore = _string_mapping(tool.get("titancore"))
     quality = _string_mapping(titancore.get("quality")) if titancore else None

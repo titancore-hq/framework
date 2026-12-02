@@ -1,8 +1,8 @@
 [project]
 site_name = "Titancore"
 site_description = "An async-first Python application framework for intelligent systems."
-site_url = "https://titanspan.github.io/framework/"
-repo_url = "https://github.com/titanspan/framework"
+site_url = "https://titancore-hq.github.io/framework/"
+repo_url = "https://github.com/titancore-hq/framework"
 edit_uri = "edit/main/docs/content/"
 docs_dir = "content"
 site_dir = "site"
@@ -74,7 +74,7 @@ toggle.name = "Switch to light mode"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/titanspan/framework"
+link = "https://github.com/titancore-hq/framework"
 
 [project.markdown_extensions]
 attr_list = {}

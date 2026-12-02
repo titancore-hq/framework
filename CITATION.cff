@@ -21,7 +21,7 @@ abstract: >-
   workflow orchestration, and scalable application
   infrastructure.
 
-repository-code: 'https://github.com/titanspan/framework'
+repository-code: 'https://github.com/titancore-hq/framework'
 
 license: MIT
 

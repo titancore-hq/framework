@@ -31,7 +31,6 @@ from typing import cast
 from titancore.config import Repository
 from titancore.contracts.auth import UserProvider
 from titancore.auth import AuthServiceProvider
-from titancore.authorization import AuthorizationServiceProvider
 from titancore.facades import Env
 from titancore.hashing import HashingServiceProvider
 
@@ -40,7 +39,6 @@ config.set("auth.jwt.secret", Env.get("JWT_SECRET"))
 app.instance(UserProvider, users)
 app.register(HashingServiceProvider())
 app.register(AuthServiceProvider())
-app.register(AuthorizationServiceProvider())
 ```
 
 Here `app` is the bootstrapped application and `users` is your account
@@ -107,3 +105,39 @@ selecting request identity. Background operations can use
 Access tokens remain valid until expiration while their account remains
 eligible. Refresh tokens and token revocation storage are future work.
 Applications own login rate limiting and account recovery.
+
+## Built-in database accounts
+
+Applications using the framework ORM can extend `titancore.auth.User` and
+declare their own columns. The base supplies `get_auth_identifier()` and
+`get_auth_password()`. Override `auth_identifier_name` and
+`auth_password_name` when columns differ from `id` and `password`.
+
+In `config/auth.py`, import your model and declare:
+
+```python
+from app.models.user import User
+from titancore.facades import Env
+
+config = {
+    "jwt": {"secret": Env.string("APP_KEY", "")},
+    "providers": {"users": {
+        "model": User,
+        "credentials": ["email"],
+        "conditions": {"active": True},
+    }},
+    "abilities": {},
+}
+```
+
+Register `AuthServiceProvider(users=DatabaseUserProvider)` alongside the existing
+database and hashing providers. Import both auth classes from `titancore.auth`.
+The provider applies trusted conditions to both identifier and credential
+queries, converts JWT subjects through the ORM identifier type, excludes
+password fields, and rejects unconfigured credential fields.
+
+AuthServiceProvider also registers the gate. Put application ability callbacks
+in `auth.abilities`, or define policies using the Gate facade during the
+application lifecycle. Custom UserProvider implementations remain supported.
+The separate AuthorizationServiceProvider has been removed; remove its imports
+and registrations when updating existing applications.

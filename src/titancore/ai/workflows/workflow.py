@@ -353,7 +353,7 @@ class Workflow[StateT](WorkflowContract[StateT]):
 
     async def events(
         self, data: StateT, *, thread_id: str
-    ) -> AsyncIterator[dict[str, object]]:
+    ) -> AsyncGenerator[dict[str, object], None]:
         """Yield explicit application events from running workflow steps.
 
         Args:

@@ -3,6 +3,8 @@
 The facade delegates resource ownership to the application service provider.
 """
 
+from collections.abc import Sequence
+
 from titancore.contracts.ai import Agent, Conversation, Workflow
 from titancore.contracts.ai import AIManager as AIManagerContract
 from titancore.facades.app import App
@@ -34,6 +36,18 @@ class AI:
             Fluent agent builder.
         """
         return (await cls.manager()).agent(name)
+
+    @classmethod
+    async def embed(cls, texts: Sequence[str]) -> list[list[float]]:
+        """Generate vectors through the application AI manager.
+
+        Args:
+            texts: Ordered source texts.
+
+        Returns:
+            Provider-generated vectors aligned with their input order.
+        """
+        return await (await cls.manager()).embed(texts)
 
     @classmethod
     async def conversation(cls, name: str, thread_id: str) -> Conversation:

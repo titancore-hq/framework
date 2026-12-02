@@ -14,7 +14,7 @@ from tests.fixtures.auth_user_provider import AuthUserProvider
 from titancore import Application
 from titancore.auth import Authenticate, AuthServiceProvider, JWTGuard
 from titancore.auth.exceptions import AuthenticationError
-from titancore.authorization import AuthorizationServiceProvider, Authorize
+from titancore.authorization import Authorize
 from titancore.authorization import Gate as ApplicationGate
 from titancore.contracts.auth import Guard, UserProvider
 from titancore.contracts.authorization import Gate as GateContract
@@ -60,7 +60,6 @@ def auth_api(
     app.instance(UserProvider, users)
     app.register(HashingServiceProvider())
     app.register(AuthServiceProvider())
-    app.register(AuthorizationServiceProvider())
     kernel = Kernel(app)
     router = cast("Router", app.make(Router))
 

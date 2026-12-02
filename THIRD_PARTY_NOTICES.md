@@ -86,6 +86,7 @@ does not copy or modify their source code; see the upstream
 | python-multipart | 0.0.34 | Apache-2.0 | [PyPI](https://pypi.org/project/python-multipart/0.0.34/) |
 | python-ulid | 4.2.0 | MIT | [PyPI](https://pypi.org/project/python-ulid/4.2.0/) |
 | pyyaml | 6.0.4 | MIT License | [PyPI](https://pypi.org/project/pyyaml/6.0.4/) |
+| rank-bm25 | 0.2.2 | Apache-2.0 | [PyPI](https://pypi.org/project/rank-bm25/0.2.2/) |
 | redis | 6.4.0 | MIT | [PyPI](https://pypi.org/project/redis/6.4.0/) |
 | redisvl | 0.33.0 | MIT | [PyPI](https://pypi.org/project/redisvl/0.33.0/) |
 | regex | 2026.11.30 | Apache-2.0 AND CNRI-Python | [PyPI](https://pypi.org/project/regex/2026.11.30/) |

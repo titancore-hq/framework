@@ -81,3 +81,41 @@ async def test_async_resolution_uses_framework_errors() -> None:
         with pytest.raises(ServiceResolutionError) as failure:
             await container.get("missing")
         assert failure.value.__cause__ is not None
+
+
+def test_providers_can_be_registered_as_one_graph() -> None:
+    """Resolve dependencies across an atomic batch of service providers.
+
+    Related providers need not be arranged in dependency order.
+    """
+
+    def encode(value: int) -> bytes:
+        """Encode the provided integer.
+
+        Args:
+            value: Application value.
+
+        Returns:
+            Encoded value.
+        """
+        return bytes(value)
+
+    def number() -> int:
+        """Supply the dependency declared by another provider.
+
+        Returns:
+            A small integer.
+        """
+        return VALUE
+
+    dependent = Provider()
+    dependent.provide_service(encode, scope=Scope.APP)
+    source = Provider()
+    source.provide_service(number, scope=Scope.APP)
+    container = Container()
+    with pytest.raises(ServiceRegistrationError):
+        container.register(dependent, Provider())
+    assert not container.bound(bytes)
+    assert Container().register(provider=source).make(int) == VALUE
+    assert container.register(dependent, source) is container
+    assert container.make(bytes) == b"\x00\x00"

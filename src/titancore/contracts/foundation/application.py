@@ -7,17 +7,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
 
+from titancore.contracts.container import Container
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
     from pathlib import Path
-    from types import TracebackType
 
-    from titancore.contracts.container import Container
     from titancore.contracts.foundation.bootstrapper import Bootstrapper
 
 
 @runtime_checkable
-class Application(Protocol):
+class Application(Container, Protocol):
     """Define the contract for an application.
 
     The application owns registered services and their lifecycle.
@@ -32,55 +32,12 @@ class Application(Protocol):
         """
         ...
 
-    def __getitem__(self, key: object) -> object:
-        """Resolve an application registration through array access.
-
-        Args:
-            key: Key used to look up the value.
-        """
-        ...
-
-    def instance(self, abstract: object, value: object) -> Self:
-        """Register an application instance through the public container.
-
-        Args:
-            abstract: Service key used for subsequent resolution.
-            value: Value supplied to the operation.
-        """
-        ...
-
-    def register(self, provider: object) -> Self:
-        """Register a native provider through the application container.
-
-        Args:
-            provider: Service provider to register with the application.
-        """
-        ...
-
-    def alias(self, abstract: object, alias: object) -> Self:
-        """Register an alternate application key.
-
-        Args:
-            alias: Alternate name for the registered service.
-            abstract: Service key used for subsequent resolution.
-        """
-        ...
-
     @property
     def environment_file_path(self) -> Path:
         """Get the full path to the environment file.
 
         Returns:
             Selected environment file under the application root.
-        """
-        ...
-
-    @property
-    def services(self) -> Container:
-        """Get the application service container.
-
-        Returns:
-            Container used for application service resolution.
         """
         ...
 
@@ -150,40 +107,6 @@ class Application(Protocol):
 
         Returns:
             Whether application startup completed.
-        """
-        ...
-
-    async def startup(self) -> None:
-        """Start the application.
-
-        Run startup callbacks and start the container before serving requests.
-        """
-        ...
-
-    async def shutdown(self) -> None:
-        """Shut down the application.
-
-        Run termination callbacks and release container resources.
-        """
-        ...
-
-    async def __aenter__(self) -> Self:
-        """Start the application for an asynchronous context.
-
-        Returns:
-            Application with its startup sequence complete.
-        """
-        ...
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        """Shut down the application and release its resources.
-
-        Release application resources when the context exits.
         """
         ...
 

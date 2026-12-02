@@ -6,7 +6,7 @@ Titancore's Gate delegates authorization to application abilities and model
 policies. The authorization provider resolves the authenticated account from
 the application's JWT guard. Guests and missing abilities are denied.
 
-Register `AuthorizationServiceProvider()` alongside the authentication
+Register `AuthServiceProvider()` with the authentication
 provider. Register abilities after application startup or within your own
 provider's Gate factory.
 

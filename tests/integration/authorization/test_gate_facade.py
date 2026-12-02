@@ -12,7 +12,6 @@ from tests.fixtures.auth_user_provider import AuthUserProvider
 
 from titancore import Application
 from titancore.auth import AuthServiceProvider
-from titancore.authorization import AuthorizationServiceProvider
 from titancore.config import Repository
 from titancore.contracts.auth import UserProvider
 from titancore.facades import Auth, Gate
@@ -34,7 +33,6 @@ async def test_gate_and_auth_facades(tmp_path: Path) -> None:
     app.instance(UserProvider, AuthUserProvider([user]))
     app.register(HashingServiceProvider())
     app.register(AuthServiceProvider())
-    app.register(AuthorizationServiceProvider())
     async with app:
         guard = await Auth.guard()
         token = await Auth.login(user)

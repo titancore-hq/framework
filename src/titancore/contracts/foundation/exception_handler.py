@@ -24,7 +24,7 @@ class ExceptionHandler(Protocol):
         ...
 
     def render_for_console(self, exception: BaseException) -> str:
-        """Render an exception for a future console kernel.
+        """Render an exception for the console kernel.
 
         Args:
             exception: Exception supplied by the caller.

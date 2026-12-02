@@ -166,3 +166,21 @@ def test_reviewed_full_license_text_is_exact_and_package_scoped() -> None:
             payload, expected_packages={name}
         )
         assert any("unreviewed license" in error for error in errors)
+
+
+def test_rank_bm25_license_alias_is_package_scoped() -> None:
+    """Accept the reviewed upstream Apache spelling only for its distribution.
+
+    Unknown package claims and changed metadata still fail closed.
+    """
+    payload = '[{"Name": "rank-bm25", "License": "Apache2.0"}]'
+    rows, errors = validate_license_inventory(
+        payload, expected_packages={"rank-bm25"}
+    )
+    assert errors == []
+    assert rows == [("rank-bm25", "Apache-2.0")]
+    _rows, other_errors = validate_license_inventory(
+        '[{"Name": "unreviewed", "License": "Apache2.0"}]',
+        expected_packages={"unreviewed"},
+    )
+    assert any("unreviewed license" in error for error in other_errors)

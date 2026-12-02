@@ -3,9 +3,10 @@
 The manager owns adapters rather than an execution engine or scheduler.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from titancore.ai.agents.agent import Agent
+from titancore.ai.exceptions import AIError
 from titancore.ai.memory.conversation import Conversation
 from titancore.ai.resources import Resources
 from titancore.ai.workflows.workflow import Workflow
@@ -95,6 +96,27 @@ class AIManager(AIManagerContract):
         """
         self._resources.ensure_open()
         return Workflow(name, schema, self._resources)
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Generate vectors with the configured native embedding provider.
+
+        Args:
+            texts: Ordered application source texts.
+
+        Returns:
+            Provider-generated vectors aligned with the input texts.
+        """
+        self._resources.ensure_open()
+        try:
+            return await self._resources.models.embed(texts)
+        except AIError:
+            raise
+        except Exception as error:
+            message = "AI embedding generation failed."
+            self._resources.logger.warning(
+                message, context={"error": type(error).__name__}
+            )
+            raise AIError(message) from None
 
     async def close(self) -> None:
         """Release execution adapters without closing borrowed dependencies.

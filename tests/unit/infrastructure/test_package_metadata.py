@@ -31,6 +31,7 @@ RUNTIME_DEPENDENCIES = {
     "python-dotenv",
     "python-multipart",
     "pyyaml",
+    "rank-bm25",
     "redis",
     "s3fs",
     "sqlalchemy",

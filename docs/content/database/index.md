@@ -150,3 +150,57 @@ For the implementation boundary, see [Architecture](../architecture/).
 Register `DatabaseServiceProvider()` to read the required `database.url`
 and optional `database.echo` from application configuration. Explicit
 constructor URLs remain supported.
+
+## Fluent migration declarations
+
+Use `Schema` inside standard Alembic revision functions:
+
+```python
+from titancore.database.schema import Blueprint
+from titancore.facades import Schema
+
+
+def columns(table: Blueprint) -> None:
+    table.id()
+    table.string("name").unique()
+    table.jsonb("metadata")
+    table.vector("embedding", 1536).nullable()
+    table.timestamp("created_at").use_current()
+
+
+def upgrade() -> None:
+    Schema.create("documents", columns)
+
+
+def downgrade() -> None:
+    Schema.drop_if_exists("documents")
+```
+
+Blueprint supports strings, text, integers, booleans, UUIDs, dates, timezone-aware
+timestamps, JSONB and pgvector, plus native keys, constraints and indexes.
+Column modifiers include `nullable`, `default`, `primary`, `unique`, `index`,
+`constrained`, `cascade_on_delete` and `change`. `Schema.table` applies additions,
+alterations and removals through Alembic. Unsupported native dialect behavior
+remains a native error; this is not another SQL grammar.
+
+The application's Alembic `env.py` only calls
+`titancore.database.migrations.run_environment()`. `Migrator(database, path)`
+exposes awaited `migrate`, `rollback(steps)` and `status` operations over native
+revision history. Migration status follows the configured PostgreSQL schema.
+
+## Factories and seeders
+
+Extend `titancore.database.factories.Factory[YourModel]`, set `model`, and
+implement `definition() -> dict[str, object]`. `state(attributes)` and
+`count(number)` return independent factory configurations. `make()` constructs
+ORM objects; `await factory.create(database)` commits them through the existing
+session. A factory without `count` returns one model; an explicit count returns
+a list. Relationships, Faker integration and factory callbacks are not yet
+implemented.
+
+Extend `titancore.database.seeder.Seeder` and implement async `run()`.
+`await self.call(OtherSeeder)` resolves registered seeder classes through the
+existing container. Seed data, idempotency and transaction policy remain
+application-owned. Configure `database.seeder` with the registered root class
+for the Console `db:seed` command. This API does not serialize or execute
+untrusted seed definitions.

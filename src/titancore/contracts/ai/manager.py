@@ -3,6 +3,7 @@
 Framework implementations retain execution and lifecycle ownership.
 """
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from titancore.contracts.ai.agent import Agent
@@ -50,6 +51,17 @@ class AIManager(Protocol):
 
         Returns:
             A builder delegating execution to the graph engine.
+        """
+        ...
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Generate vectors aligned with their input texts.
+
+        Args:
+            texts: Ordered application source texts.
+
+        Returns:
+            Provider-generated vectors.
         """
         ...
 

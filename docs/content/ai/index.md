@@ -30,6 +30,26 @@ Provider keys come from the loaded `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`
 environment values unless explicitly configured. Keep credentials out of
 source files. Model calls use your provider account.
 
+## Embeddings
+
+`await AI.embed(texts)` returns vectors aligned with the input texts using
+LangChain's OpenAI embedding adapter. Configure `embeddings.model` and,
+when supported by that model, `embeddings.dimensions` in `config/ai.yaml`.
+Embedding calls use the OpenAI credential even when chat uses Anthropic.
+Anthropic embeddings are not supported.
+
+```yaml
+embeddings:
+  model: your-openai-embedding-model
+  dimensions: 1536
+```
+
+The adapter borrows the same bounded HTTP pool as chat models. The provider
+SDK owns tokenization and batching; Titancore returns vectors without storing
+them. Applications own vector dimensions, indexing, and source authorization.
+Empty input returns an empty list. Provider failures become `AIError` without
+logging source text or provider response details.
+
 ## Agents and conversation history
 
 Inside an application lifecycle, the facade returns independent fluent
@@ -89,3 +109,27 @@ The AI concurrency setting bounds each batch and its shared HTTP pool.
 It does not establish a deployment traffic guarantee or a distributed worker
 queue. Measure application throughput and set ingress limits for the actual
 workload. RAG and MCP tool integrations are not implemented.
+
+## Typed embeddings and retrieval composition
+
+AIServiceProvider also supplies `titancore.contracts.ai.Embeddings`. Its
+`profile` identifies the OpenAI model and configured dimensions; `embed(texts)`
+validates count, finite values and dimensions over the same AI manager.
+Applications choose how to persist profiles and can supply an explicit demo
+adapter through their existing service provider. Product demo data is not
+a built-in model provider.
+
+`titancore.ai.tools.rag.reciprocal_rank_fusion` combines independently ranked
+sequences using an application identity callback. Duplicate identities
+contribute once per sequence. It returns original objects and fused scores;
+source filtering, citation rules, retrieval strategy and index ownership stay
+with the application. This helper is not a vector database or a search engine.
+
+`BM25(items, text=projection)` in the same retrieval package delegates lexical
+statistics and scoring to rank-bm25. Applications pass already authorized
+candidates and their own text projection. The adapter uses BM25Plus with a
+zero baseline, so sources without query terms are not lexical matches.
+It returns original objects with native scores; combine independent ranks
+with the fusion helper rather than comparing unrelated score scales.
+Run index construction and ranking through the framework parallel service
+when called from asynchronous request or workflow code.

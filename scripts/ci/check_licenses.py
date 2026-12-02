@@ -47,6 +47,12 @@ ALLOWED_LICENSES = {
 
 # This exact upstream MIT text is reviewed; changed text still fails closed.
 _REVIEWED_LICENSE_TEXT = {
+    # rank-bm25 0.2.2 declares this spelling and ships Apache-2.0 LICENSE text.
+    (
+        "rank-bm25",
+        "900199083073e04a01fb6727d0324a20"  # pragma: allowlist secret
+        "44b3ea15b9b69cdda0d688168684c067",  # pragma: allowlist secret
+    ): "Apache-2.0",
     (
         "tiktoken",
         # Public SHA256 of the upstream MIT text.

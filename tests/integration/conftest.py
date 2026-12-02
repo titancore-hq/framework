@@ -9,9 +9,12 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import pytest
 from alembic import command
+from sqlalchemy import create_engine, make_url, text
+from sqlalchemy.schema import CreateSchema, DropSchema
 from tests.fixtures.postgres import (
     DATABASE_NAME,
     DATABASE_URL_ENV,
@@ -100,3 +103,31 @@ async def postgres_database(postgres_url: str) -> AsyncIterator[Database]:
         await database.dispose()
         if migration_applied:
             await asyncio.to_thread(command.downgrade, config, "base")
+
+
+@pytest.fixture
+def isolated_postgres_url(postgres_url: str) -> Iterator[str]:
+    """Isolate maintenance tests in an owned PostgreSQL schema.
+
+    Args:
+        postgres_url: Existing infrastructure test database.
+
+    Yields:
+        A URL selecting only this run's owned schema before public types.
+    """
+    url = make_url(postgres_url)
+    schema = "titancore_feature_" + uuid4().hex
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            connection.execute(CreateSchema(schema))
+        yield url.update_query_dict(
+            {
+                "options": f"-csearch_path={schema},public",
+            }
+        ).render_as_string(hide_password=False)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(DropSchema(schema, cascade=True, if_exists=True))
+        engine.dispose()

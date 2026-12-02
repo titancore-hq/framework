@@ -1,34 +1,69 @@
-"""Compose JWT authentication through application-owned services.
+"""Compose configured JWT authentication and application access gates.
 
-Applications register their account provider and hashing module explicitly.
+Applications select a generic or custom account provider and hashing service.
 """
 
 from collections.abc import Mapping
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from titancore.auth.guard import JWTGuard
 from titancore.auth.jwt import JWT
+from titancore.authorization.gate import Gate
 from titancore.config import Repository
 from titancore.container import Provider, Scope, provide
+from titancore.contracts.auth import Guard
 from titancore.contracts.auth.guard import Guard as GuardContract
 from titancore.contracts.auth.user_provider import UserProvider
+from titancore.contracts.authorization import Gate as GateContract
 from titancore.contracts.hashing import HashManager
+
+if TYPE_CHECKING:
+    from titancore.contracts.authorization.types import Ability
 
 
 class AuthServiceProvider(Provider):
-    """Provide the configured JWT guard.
+    """Provide the configured JWT guard and authorization gate.
 
-    Account retrieval remains an application-owned contract.
+    Application configuration selects account models and ability callbacks.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, users: type[UserProvider] | None = None) -> None:
         """Expose the guard through its contract and container alias.
 
-        The container creates the guard once per application.
+        Args:
+            users: Optional provider class; custom instances may be bound.
         """
         super().__init__()
+        if users is not None:
+            self.provide_service(users, scope=Scope.APP)
+            self.alias_service(users, UserProvider)
         self.alias_service(JWTGuard, GuardContract)
         self.alias_service(JWTGuard, "auth")
+        self.alias_service(Gate, GateContract)
+        self.alias_service(Gate, "gate")
+
+    @provide(scope=Scope.APP)
+    def provide_gate(self, guard: Guard, config: Repository) -> Gate:
+        """Compose access gates with configured application abilities.
+
+        Args:
+            guard: Request-scoped identity resolver.
+            config: Application-owned ability declarations.
+
+        Returns:
+            The shared authorization gate.
+        """
+        gate = Gate(guard.user)
+        abilities = config.get("auth.abilities", {})
+        if not isinstance(abilities, Mapping):
+            message = "Auth abilities must be a mapping."
+            raise TypeError(message)
+        for name, callback in cast("Mapping[str, object]", abilities).items():
+            if not callable(callback):
+                message = "Auth ability definitions must be callable."
+                raise TypeError(message)
+            gate.define(name, cast("Ability", callback))
+        return gate
 
     @provide(scope=Scope.APP)
     def provide_guard(

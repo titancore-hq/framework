@@ -1,232 +1,129 @@
-"""Verify the structural application contract.
+"""Verify the application contract inherits the full container boundary.
 
-This declaration defines a documented Titancore boundary.
+A structural implementation can reuse container behavior without Application.
 """
 
 from pathlib import Path
+from typing import Self
 
 import pytest
 
+from titancore.container import Container
 from titancore.contracts import Application
+from titancore.contracts.container import Container as ContainerContract
 
 pytestmark = pytest.mark.unit
 
 
-class FakeApplication:
-    """Provide the members required by the application protocol.
+class StructuralApplication(Container):
+    """Supply only application-specific members over a real container.
 
-    This declaration defines a documented Titancore boundary.
+    This implementation deliberately does not inherit Application.
     """
-
-    def __init__(self) -> None:
-        """Create a fake application with stable values for inspection.
-
-        This declaration defines a documented Titancore boundary.
-        """
-        self._base_path = Path("titancore")
-        self._registrations: dict[object, object] = {}
-        self._services = object()
 
     @property
     def base_path(self) -> Path:
-        """Return the fake application root.
+        """Return the structural test application's root.
 
-        This declaration defines a documented Titancore boundary.
+        Paths remain trusted application values.
         """
-        return self._base_path
-
-    def __getitem__(self, key: object) -> object:
-        """Resolve one fake application registration.
-
-        Args:
-            key: Registration key to resolve.
-
-        Returns:
-            The fake registration.
-        """
-        return self._registrations[key]
-
-    def instance(self, abstract: object, value: object) -> "FakeApplication":
-        """Register one fake application instance.
-
-        Args:
-            abstract: Registration key.
-            value: Registration value.
-
-        Returns:
-            This fake application for fluent composition.
-        """
-        self._registrations[abstract] = value
-        return self
-
-    def register(self, provider: object) -> "FakeApplication":
-        """Accept one native provider through the fake application API.
-
-        Args:
-            provider: Provider accepted by the fake application.
-
-        Returns:
-            This fake application for fluent composition.
-        """
-        del provider
-        return self
-
-    def alias(self, abstract: object, alias: object) -> "FakeApplication":
-        """Register one fake alias for an existing registration.
-
-        Args:
-            abstract: Existing registration key.
-            alias: Alternate registration key.
-
-        Returns:
-            This fake application for fluent composition.
-        """
-        self._registrations[alias] = self._registrations[abstract]
-        return self
+        return Path("titancore")
 
     @property
     def environment_file_path(self) -> Path:
-        """Return the fake environment file path.
+        """Return the configured environment location.
 
-        This declaration defines a documented Titancore boundary.
+        The structural contract does not require reading the file.
         """
-        return self._base_path / ".env"
-
-    @property
-    def services(self) -> object:
-        """Return the fake service container.
-
-        This declaration defines a documented Titancore boundary.
-        """
-        return self._services
+        return self.base_path / ".env"
 
     def path(self, *parts: str) -> Path:
-        """Join trusted path parts below the fake root.
+        """Join trusted application path components.
 
-        This declaration defines a documented Titancore boundary.
+        Args:
+            parts: Relative application components.
         """
-        return self._base_path.joinpath(*parts)
+        return self.base_path.joinpath(*parts)
 
-    def load_environment_from(self, file: str) -> "FakeApplication":
-        """Return the fake application after accepting a file name.
+    def load_environment_from(self, file: str) -> Self:
+        """Accept an environment filename for structural inspection.
 
-        This declaration defines a documented Titancore boundary.
+        Args:
+            file: Trusted filename.
         """
         del file
         return self
 
     def has_been_bootstrapped(self) -> bool:
-        """Report the fake bootstrap state.
+        """Report the unstarted structural fixture state.
 
-        This declaration defines a documented Titancore boundary.
+        No application bootstrap is executed by this test double.
         """
         return False
 
     def bootstrap_with(self, bootstrappers: object) -> None:
-        """Provide the externally supplied bootstrapper operation.
+        """Accept external bootstrap declarations.
 
-        This declaration defines a documented Titancore boundary.
+        Args:
+            bootstrappers: Declarations unused by this structural fixture.
         """
         del bootstrappers
 
-    def booting(self, callback: object) -> "FakeApplication":
-        """Provide the startup callback registration operation.
+    def booting(self, callback: object) -> Self:
+        """Accept an application startup callback.
 
         Args:
-            callback: Callback accepted by the fake application.
-
-        Returns:
-            This fake application for fluent composition.
+            callback: Callback unused by this structural fixture.
         """
         del callback
         return self
 
-    def booted(self, callback: object) -> "FakeApplication":
-        """Provide the post-startup callback registration operation.
+    def booted(self, callback: object) -> Self:
+        """Accept an application boot callback.
 
         Args:
-            callback: Callback accepted by the fake application.
-
-        Returns:
-            This fake application for fluent composition.
+            callback: Callback unused by this structural fixture.
         """
         del callback
         return self
 
-    def terminating(self, callback: object) -> "FakeApplication":
-        """Provide the shutdown callback registration operation.
+    def terminating(self, callback: object) -> Self:
+        """Accept an application termination callback.
 
         Args:
-            callback: Callback accepted by the fake application.
-
-        Returns:
-            This fake application for fluent composition.
+            callback: Callback unused by this structural fixture.
         """
         del callback
         return self
 
     def is_booted(self) -> bool:
-        """Report that the fake application is not started.
+        """Report the structural fixture's lifecycle state.
 
-        Returns:
-            Always false for this structural test double.
+        The concrete container still owns all container lifecycle methods.
         """
         return False
 
-    async def startup(self) -> None:
-        """Provide the asynchronous startup operation.
-
-        This declaration defines a documented Titancore boundary.
-        """
-
-    async def shutdown(self) -> None:
-        """Provide the asynchronous shutdown operation.
-
-        This declaration defines a documented Titancore boundary.
-        """
-
-    async def __aenter__(self) -> "FakeApplication":
-        """Return the fake application from an async context.
-
-        This declaration defines a documented Titancore boundary.
-        """
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: object | None,
-    ) -> None:
-        """Complete the fake asynchronous context.
-
-        This declaration defines a documented Titancore boundary.
-        """
-        del exc_type, exc, traceback
-
 
 def test_application_protocol_accepts_structural_implementation() -> None:
-    """Recognize an object that implements every application member.
+    """Require both application and container capabilities structurally.
 
-    This declaration defines a documented Titancore boundary.
+    A container alone cannot satisfy application-specific path operations.
     """
-    assert isinstance(FakeApplication(), Application)
+    implementation = StructuralApplication()
+    assert isinstance(implementation, Application)
+    assert isinstance(implementation, ContainerContract)
+    assert not isinstance(Container(), Application)
 
 
 def test_application_protocol_exposes_expected_public_names() -> None:
-    """Keep protocol names aligned with the concrete application API.
+    """Inherit container operations instead of duplicating their declarations.
 
-    This declaration defines a documented Titancore boundary.
+    Every inherited public method remains visible to protocol consumers.
     """
-    names = {name for name in Application.__dict__ if not name.startswith("_")}
-
-    assert names == {
+    own = {name for name in Application.__dict__ if not name.startswith("_")}
+    assert own == {
         "base_path",
-        "instance",
-        "register",
-        "alias",
         "environment_file_path",
-        "services",
         "path",
         "load_environment_from",
         "has_been_bootstrapped",
@@ -235,6 +132,6 @@ def test_application_protocol_exposes_expected_public_names() -> None:
         "booted",
         "terminating",
         "is_booted",
-        "startup",
-        "shutdown",
     }
+    for name in ("bind", "singleton", "instance", "register", "get", "call"):
+        assert hasattr(Application, name)

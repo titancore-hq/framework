@@ -17,6 +17,7 @@ from titancore.ai import AIError, AIServiceProvider
 from titancore.cache import CacheServiceProvider
 from titancore.concurrency import ConcurrencyServiceProvider
 from titancore.config import Repository
+from titancore.contracts.ai import Embeddings
 from titancore.facades import AI
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.parallel import ParallelServiceProvider
@@ -82,6 +83,8 @@ async def test_application_services_expose_complete_ai_contracts(
         yield "batch", {"value": 1}
 
     async with application:
+        embeddings = await application.get(Embeddings)
+        assert await embeddings.embed([]) == []
         manager: AIManagerContract = await AI.manager()
         agent = (await AI.agent("support")).for_thread("customer")
         assert (await agent.prompt("Hello")).text == "ready"

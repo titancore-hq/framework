@@ -13,7 +13,7 @@ over established Python libraries.
 4. Extend only when a demonstrated use case remains.
 
 The framework does not own a dependency-resolution engine or HTTP server.
-PyYAML parses configuration files; Titancore provides the small repository,
+Native Python evaluates trusted mappings and PyYAML parses literal files; Titancore provides the small repository,
 bootstrap, and route-declaration boundaries around those dependencies.
 
 ## Active foundation
@@ -54,7 +54,7 @@ continues to own the final ASGI integration.
 
 The default bootstrap sequence creates the configured logging manager and
 exception handler. The HTTP kernel registers the handler with FastAPI; a
-future console kernel can reuse its reporting and console rendering methods.
+separate Console kernel reuses its reporting and console rendering methods.
 
 `titancore.cache` delegates connection and atomic counter mechanics to Redis
 and redis-py while owning the namespace and serialization boundary.
@@ -92,7 +92,7 @@ remain planned. The framework supplies no replacement engines for them.
 Application construction resolves a trusted base path and creates an empty
 application container. The application skeleton registers providers and
 instantiates the HTTP kernel. The kernel supplies the bootstrap sequence,
-which loads dotenv and YAML values. ASGI lifespan startup enters the
+which loads dotenv and trusted Python or YAML mappings. ASGI lifespan startup enters the
 container. Shutdown closes it so the resolver can finalize owned resources.
 The application can also be managed with an asynchronous context manager
 after an explicit `bootstrap_with` call.
@@ -104,3 +104,17 @@ tests exercise PostgreSQL, pgvector migrations, real providers, and FastAPI
 requests. The
 [application skeleton](https://github.com/titancore-hq/titancore) is the primary
 consumer and must install against an exact verified framework revision.
+
+## Reference application extraction
+
+The Console kernel delegates parsing to argparse and async entry to asyncio.
+It shares the application lifecycle and exception handler. Migration commands
+use the database-owned Alembic configuration. Schema/Blueprint only declare
+native SQLAlchemy columns and invoke Alembic operations; they do not compile
+SQL or maintain another revision ledger.
+
+Factories compose application defaults with ORM model constructors and session
+writes. Seeders compose registered data declarations through the same
+container. Auth owns generic model lookup and gate provisioning. Product
+models, eligibility rules, prompts, demo data and source policies remain in
+applications. Native SDK embeddings and generic rank fusion belong to AI.

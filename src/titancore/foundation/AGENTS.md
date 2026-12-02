@@ -26,3 +26,27 @@ service resolution to the existing HTTP integration and data schema decisions
 to Pydantic. Preserve native HTTP context parameters and explicit annotation
 metadata. Controller examples name `(ControllerClass, "action")` in API routes
 and use constructor injection for their application services.
+
+## Application adaptation boundaries
+
+Load trusted `config/*.py` mappings or literal YAML during the existing
+configuration bootstrap. Python files may read the loaded Env repository.
+Keep defaults out of `bootstrap/app.py`; do not implement YAML expressions.
+
+AuthServiceProvider owns guard and gate registration. The generic database
+user provider and abstract User model live in auth; applications supply model
+columns, credential fields, eligibility conditions, abilities and policies.
+Do not restore a separate authorization service provider.
+
+Schema and Blueprint delegate PostgreSQL DDL to SQLAlchemy and Alembic.
+Migrator owns native command orchestration, Factory composes model defaults,
+and Seeder resolves registered application seeders through the container.
+Definitions and seed data remain in the application.
+
+The Console kernel owns native argument parsing, command declarations and
+application lifecycle. Commands use signatures and framework input/output
+helpers. The application executable only composes the app and kernel.
+Schema and Artisan are implemented facades; keep them in `facades`.
+
+Typed embeddings and rank fusion are reusable AI services. Keep product demo
+behavior, prompts, source schemas, filters and citations in applications.

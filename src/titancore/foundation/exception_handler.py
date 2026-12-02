@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 class ExceptionHandler(ExceptionHandlerContract):
-    """Provide one exception boundary for HTTP and future console kernels.
+    """Provide one exception boundary for HTTP and console kernels.
 
     A logger selector follows changes to the application default channel.
     """

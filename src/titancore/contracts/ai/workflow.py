@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol, Self
 
 if TYPE_CHECKING:
     from collections.abc import (
+        AsyncGenerator,
         AsyncIterable,
         AsyncIterator,
         Awaitable,
@@ -209,7 +210,7 @@ class Workflow[StateT](Protocol):
 
     def events(
         self, data: StateT, *, thread_id: str
-    ) -> AsyncIterator[dict[str, object]]:
+    ) -> AsyncGenerator[dict[str, object], None]:
         """Yield explicit application events from running workflow steps.
 
         Args:

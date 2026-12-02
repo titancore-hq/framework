@@ -55,7 +55,7 @@ class Container(ContainerContract):
             providers: Native providers used to build the dependency graph.
             context: Application-scoped values available to providers.
         """
-        self._providers = [adapt_provider(provider) for provider in providers]
+        self._providers = [adapt_provider(item) for item in providers]
         self._base_context = {type(self): self, **dict(context or {})}
         self._context: dict[object, object] = {}
         self._bindings: dict[object, Binding] = {}
@@ -87,17 +87,20 @@ class Container(ContainerContract):
         """
         self.instance(abstract, value)
 
-    def register(self, provider: object) -> Self:
-        """Register one native provider before container startup.
+    def register(self, provider: object, *providers: object) -> Self:
+        """Register related providers atomically before container startup.
 
         Args:
-            provider: Native provider whose dependencies join this graph.
+            provider: First service provider.
+            providers: Additional providers validated in the same graph.
 
         Returns:
             This container for fluent application composition.
         """
         with self._registration():
-            self._providers.append(adapt_provider(provider))
+            self._providers.extend(
+                adapt_provider(item) for item in (provider, *providers)
+            )
         return self
 
     @property

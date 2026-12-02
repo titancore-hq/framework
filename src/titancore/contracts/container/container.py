@@ -43,8 +43,8 @@ class Container(Protocol):
         """
         ...
 
-    def register(self, provider: object) -> Self:
-        """Register one native provider before container startup.
+    def register(self, provider: object, *providers: object) -> Self:
+        """Register related providers atomically before container startup.
 
         Provider construction remains delegated to the configured resolver.
         """

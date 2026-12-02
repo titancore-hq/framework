@@ -6,11 +6,13 @@ No framework services are registered again by this feature provider.
 from collections.abc import AsyncIterator, Mapping
 from typing import cast
 
+from titancore.ai.embeddings import Embeddings
 from titancore.ai.manager import AIManager
 from titancore.cache import Repository as CacheRepository
 from titancore.config import Repository
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.ai import AIManager as AIManagerContract
+from titancore.contracts.ai.embeddings import Embeddings as EmbeddingsContract
 from titancore.contracts.concurrency import (
     ConcurrencyManager as ConcurrencyManagerContract,
 )
@@ -36,6 +38,22 @@ class AIServiceProvider(Provider):
         super().__init__()
         self.alias_service(AIManager, AIManagerContract)
         self.alias_service(AIManager, "ai")
+        self.alias_service(Embeddings, EmbeddingsContract)
+
+    @provide(scope=Scope.APP)
+    def provide_embeddings(
+        self, config: Repository, ai: AIManagerContract
+    ) -> Embeddings:
+        """Compose typed embeddings over the existing AI manager.
+
+        Args:
+            config: Application embedding configuration.
+            ai: Canonical AI resource owner.
+
+        Returns:
+            A typed embedding adapter borrowing the model transport.
+        """
+        return Embeddings(config, ai)
 
     @provide(scope=Scope.APP)
     async def provide_manager(

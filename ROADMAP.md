@@ -17,6 +17,10 @@ commands. The framework also provides Redis caching, password hashing,
 local and S3-compatible storage, JWT authentication, authorization gates,
 HTTP request and response adapters, and Pydantic schema validation. Pipelines compose sequential stages.
 Native asyncio, thread, and process adapters execute independent work.
+Console commands share application lifecycle and expose migration, seeding
+and environment setup. Schema declarations, model factories and seeders
+delegate execution to SQLAlchemy and Alembic. Trusted Python configuration
+files can read environment values during bootstrap.
 AI agents support OpenAI and Anthropic, structured output, tools, and streamed
 text. Workflows delegate graph execution and durable Redis checkpoints to
 LangGraph. Public conversation history reuses those checkpoints.
@@ -30,6 +34,7 @@ LangGraph. Public conversation history reuses those checkpoints.
 4. Add only the framework conventions required to compose that dependency.
 5. Test the behavior in isolation and through the skeleton where applicable.
 
-Distributed background tasks, dedicated data-processing APIs, and RAG/MCP
-integrations remain future work. Redis persistence, eviction policy, traffic
+Distributed background tasks, dedicated data-processing APIs, and full RAG/MCP
+integrations remain future work. Typed embeddings and rank fusion are implemented;
+checkpoint retention and distributed recovery remain tracked adaptation gaps. Redis persistence, eviction policy, traffic
 limits, and deployment capacity remain application infrastructure concerns.

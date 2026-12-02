@@ -162,3 +162,11 @@ The current foundation does not include application discovery, a custom
 service registry, or component auto-registration. `App` tracks the current
 application only as a facade owner; all registrations remain in the
 application container.
+
+## Console applications
+
+The separate [Console kernel](../console/index.md) uses the same application
+bootstrap, container, exception handler and shutdown behavior. It loads
+`routes/console.py`; HTTP loads only `routes/api.py`. The application contract
+extends the container contract, so every application supports the same
+registration and resolution boundary without repeated interface declarations.

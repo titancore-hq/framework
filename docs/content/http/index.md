@@ -119,3 +119,14 @@ Use `await request.validate(Schema)` to validate combined input with an
 application Pydantic model. The kernel returns field errors with status 422.
 See [validation](../validation/index.md) for the factory, facade, and model
 constraints.
+
+## Correlation and expected statuses
+
+Use `titancore.http.middleware.RequestIdMiddleware` in route middleware
+declarations to attach a server-generated `X-Request-ID`. Incoming headers
+do not choose that value. A domain stream can provide its own response ID,
+which the middleware preserves.
+
+Raise `titancore.http.exceptions.HttpException(status, detail)` for expected
+HTTP failures. The HTTP host renders the response; application controllers
+do not need to import host exception or middleware types.

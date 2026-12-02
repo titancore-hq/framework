@@ -53,11 +53,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/titancore/framework"
-Repository = "https://github.com/titancore/framework"
-Documentation = "https://titancore.github.io/framework/"
-Issues = "https://github.com/titancore/framework/issues"
-Changelog = "https://github.com/titancore/framework/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/titanspan/framework"
+Repository = "https://github.com/titanspan/framework"
+Documentation = "https://titanspan.github.io/framework/"
+Issues = "https://github.com/titanspan/framework/issues"
+Changelog = "https://github.com/titanspan/framework/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

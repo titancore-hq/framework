@@ -33,5 +33,14 @@ class Queue:
         """
         return await (await cls.manager()).dispatch(job, payload)
 
+    @classmethod
+    async def result(cls, job_id: str) -> Result:
+        """Reopen a result receipt through the current application.
+
+        Args:
+            job_id: Opaque identifier from the same queue namespace.
+        """
+        return (await cls.manager()).result(job_id)
+
 
 __all__ = ["Queue"]

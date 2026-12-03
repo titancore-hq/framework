@@ -45,8 +45,10 @@ Code embedding a worker can await `manager.work(stop_event)` instead.
 Application shutdown requests worker stop before closing its broker pools.
 
 Taskiq owns retries, backoff, acknowledgements and pending-message recovery.
-A delivery-storage failure stops receiving before acknowledgement, permitting
-redelivery. Duplicate execution remains possible, so jobs must be idempotent.
+A delivery-storage failure stops receiving before acknowledgement. A restarted
+worker can reclaim the pending job after the native idle and claim lease
+periods, even if no new jobs arrive. Duplicate execution remains possible.
+Jobs must be idempotent.
 `queue.redelivery_ms` controls native pending-entry idle time; keep it above
 the longest permitted job duration. Sync work already executing in a thread
 cannot be forcibly stopped by an asyncio deadline. CPU-intensive jobs may
@@ -59,11 +61,13 @@ publication; use an application outbox when that guarantee is required.
 Worker concurrency and prefetch are bounded. Total backlog size, stream
 retention, Redis persistence and memory limits remain deployment policy.
 Result retention is finite and separate from stream retention. Redis Stream
-recovery depends on the native backend; hard-crash recovery during its claim
-lock and production capacity still need further verification. This module
+recovery depends on the native backend. Newly acquired claim locks expire
+after twice the job timeout. An upgrade does not add an expiry to locks
+left by an older worker. Do not remove a claim lock while workers run.
+Hard-crash behavior under load and production capacity need more verification. This module
 provides no exactly-once guarantee, scheduler, distributed batch API or queue
 administration dashboard.
 
-Taskiq is pinned below 0.13 because the current Redis adapter imports APIs
-removed by that release. The integration keeps the existing Redis and
-checkpoint dependency versions.
+Titancore uses Taskiq 0.12 and taskiq-redis 1.2.2. This adapter can claim
+pending entries when no new jobs arrive and supports a finite claim lease.
+The later adapter skips pending claims when the new-message read is empty.

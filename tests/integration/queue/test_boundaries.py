@@ -4,7 +4,6 @@ Native delivery owns retries; application data stays bounded JSON.
 """
 
 import asyncio
-from collections.abc import Callable
 from typing import cast
 
 import pytest
@@ -134,15 +133,13 @@ async def test_result_storage_failure_redelivers(
     redis_url: str,
     queue_name: str,
     monkeypatch: pytest.MonkeyPatch,
-    clear_claim_lock: Callable[[], None],
 ) -> None:
-    """Retain pending delivery across explicit native claim-lock recovery.
+    """Retry pending delivery without operator intervention.
 
     Args:
         redis_url: Real disposable Redis service.
         queue_name: Owned test namespace.
         monkeypatch: Inject one storage outage at the native backend boundary.
-        clear_claim_lock: Explicit recovery after the owned worker stops.
     """
     fail = True
     original = ResultBackend.set_result
@@ -179,10 +176,6 @@ async def test_result_storage_failure_redelivers(
         receipt = await manager.dispatch(QueueJob, {"recovered": True})
         with pytest.raises(JobFailedError):
             await manager.work(asyncio.Event())
-        # Upstream claim locks have no lease; recovery requires stopped workers.
-        clear_claim_lock()
-        # A delivery must exceed the configured native idle lease first.
-        await asyncio.sleep(1.1)
         stop = asyncio.Event()
         restarted = asyncio.create_task(manager.work(stop))
         try:

@@ -12,7 +12,7 @@ from taskiq_redis import RedisStreamBroker as BaseRedisStreamBroker
 class Broker(BaseRedisStreamBroker):
     """Retain the native iterator so graceful shutdown releases claim locks.
 
-    Abrupt process death still follows the upstream lock semantics.
+    The native claim lease limits how long a crashed worker can block claims.
     """
 
     _listener: AsyncGenerator[AckableMessage, None] | None = None

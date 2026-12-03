@@ -75,6 +75,9 @@ class QueueManager(QueueManagerContract):
             idle_timeout=config.integer(
                 "queue.redelivery_ms", (self._timeout + 30) * 1000
             ),
+            # Bound the native lock while a recovered delivery enters prefetch.
+            unacknowledged_batch_size=1,
+            unacknowledged_lock_timeout=float(2 * self._timeout),
             xread_block=100,
         )
         self._broker.with_result_backend(self._backend)

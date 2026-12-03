@@ -3,12 +3,13 @@
 SQLAlchemy and Alembic retain all DDL and transaction semantics.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import cast
 
 from alembic import op
 from alembic.operations import Operations
 from sqlalchemy import CheckConstraint, UniqueConstraint, inspect
+from sqlalchemy.exc import NoSuchTableError
 
 from titancore.database.schema.blueprint import Blueprint
 
@@ -133,10 +134,12 @@ class Builder:
         Args:
             name: Trusted table identifier.
         """
-        return [
-            column["name"]
-            for column in inspect(self._operations.get_bind()).get_columns(name)
-        ]
+        inspector = inspect(self._operations.get_bind())
+        try:
+            columns = inspector.get_columns(name)
+        except NoSuchTableError:
+            return []
+        return [column["name"] for column in columns]
 
     def has_column(self, table: str, column: str) -> bool:
         """Inspect whether a table contains a column.
@@ -145,7 +148,20 @@ class Builder:
             table: Trusted table identifier.
             column: Trusted column identifier.
         """
-        return column in self.get_column_listing(table)
+        return self.has_columns(table, (column,))
+
+    def has_columns(self, table: str, columns: Iterable[str]) -> bool:
+        """Check all requested column names without case sensitivity.
+
+        Args:
+            table: Trusted table identifier.
+            columns: Trusted column identifiers.
+
+        Returns:
+            Whether every requested column is present.
+        """
+        available = {name.lower() for name in self.get_column_listing(table)}
+        return all(column.lower() in available for column in columns)
 
     def rename(self, source: str, destination: str) -> None:
         """Rename a table through native Alembic operations.

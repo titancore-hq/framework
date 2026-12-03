@@ -20,6 +20,25 @@ from titancore.http import EventStreamResponse, ServerSentEvent
 pytestmark = pytest.mark.integration
 
 
+async def _failing_events(
+    closed: threading.Event,
+) -> AsyncGenerator[ServerSentEvent, None]:
+    """Yield one event and then fail while the response is open.
+
+    Args:
+        closed: Signal that the generator released its resources.
+
+    Yields:
+        The first event before the application fails.
+    """
+    try:
+        yield ServerSentEvent(raw_data="first")
+        message = "Stream source failed."
+        raise RuntimeError(message)
+    finally:
+        closed.set()
+
+
 @pytest.fixture
 def streaming_server() -> Iterator[tuple[str, threading.Event]]:
     """Start an owned loopback server with deterministic resource cleanup.
@@ -75,6 +94,15 @@ def streaming_server() -> Iterator[tuple[str, threading.Event]]:
 
         return EventStreamResponse(events())
 
+    @app.get("/error")
+    async def error() -> EventStreamResponse:
+        """Fail a response after Uvicorn sends its headers.
+
+        Returns:
+            A stream that raises after its first record.
+        """
+        return EventStreamResponse(_failing_events(closed))
+
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen()
@@ -112,7 +140,7 @@ async def test_concurrent_network_streams(
         streaming_server: Owned local Uvicorn URL and cleanup signal.
     """
     url, _closed = streaming_server
-    async with httpx2.AsyncClient(base_url=url) as client:
+    async with httpx2.AsyncClient(base_url=url, trust_env=False) as client:
         async with asyncio.TaskGroup() as group:
             tasks = [
                 group.create_task(
@@ -138,8 +166,31 @@ async def test_network_disconnect_closes_generator(
     """
     url, closed = streaming_server
     async with (
-        httpx2.AsyncClient(base_url=url) as client,
+        httpx2.AsyncClient(base_url=url, trust_env=False) as client,
         client.stream("GET", "/slow") as response,
     ):
         assert await anext(response.aiter_lines()) == "data: first"
     assert await asyncio.to_thread(closed.wait, 5)
+
+
+@pytest.mark.anyio
+async def test_network_failure_after_headers(
+    streaming_server: tuple[str, threading.Event],
+) -> None:
+    """Abort the stream and release its source after sending a record.
+
+    Args:
+        streaming_server: Owned Uvicorn URL and source cleanup signal.
+    """
+    url, closed = streaming_server
+    async with (
+        httpx2.AsyncClient(base_url=url, trust_env=False) as client,
+        client.stream("GET", "/error") as response,
+    ):
+        lines = response.aiter_lines()
+        assert response.status_code == HTTPStatus.OK
+        assert await anext(lines) == "data: first"
+        assert await anext(lines) == ""
+        with pytest.raises(httpx2.RemoteProtocolError):
+            await anext(lines)
+    assert closed.is_set()

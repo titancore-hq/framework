@@ -3,7 +3,7 @@
 The facade creates no database connections or migration registry.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from titancore.database.schema import Blueprint, Builder
 
@@ -74,6 +74,19 @@ class Schema:
         Trusted table and column identifiers remain application-owned.
         """
         return Builder().has_column(table, column)
+
+    @staticmethod
+    def has_columns(table: str, columns: Iterable[str]) -> bool:
+        """Check whether the active migration table contains all columns.
+
+        Args:
+            table: Trusted table identifier.
+            columns: Trusted column identifiers.
+
+        Returns:
+            Whether every requested column is present.
+        """
+        return Builder().has_columns(table, columns)
 
     @staticmethod
     def rename(source: str, destination: str) -> None:

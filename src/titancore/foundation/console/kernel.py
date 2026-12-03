@@ -4,8 +4,9 @@ The console kernel is separate from HTTP and uses the canonical container.
 """
 
 import asyncio
+import shlex
 import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 from collections.abc import Callable, Sequence
 from runpy import run_path
 from typing import Self, cast
@@ -97,11 +98,27 @@ class Kernel(KernelContract):
         configure_signature(parser, name)
         parser.set_defaults(_console_action=callback)
 
-    async def call(self, arguments: Sequence[str] | None = None) -> int:
+    def _parse(self, arguments: str | Sequence[str] | None) -> Namespace:
+        """Parse quoted command text or a list of native arguments.
+
+        Args:
+            arguments: Command text, argument tokens or process defaults.
+
+        Returns:
+            Native parsed command and arguments.
+        """
+        if isinstance(arguments, str):
+            try:
+                arguments = shlex.split(arguments)
+            except ValueError as error:
+                self._parser.error(str(error))
+        return self._parser.parse_args(arguments)
+
+    async def call(self, arguments: str | Sequence[str] | None = None) -> int:
         """Execute within a borrowed active application lifecycle.
 
         Args:
-            arguments: Native command arguments without the executable name.
+            arguments: Command text or arguments without the executable name.
 
         Returns:
             Command, usage or safe failure exit status.
@@ -111,7 +128,7 @@ class Kernel(KernelContract):
             message = "Programmatic commands require an active application."
             raise RuntimeError(message)
         try:
-            parsed = self._parser.parse_args(arguments)
+            parsed = self._parse(arguments)
         except SystemExit as error:
             return int(error.code or 0)
         handler = cast("ExceptionHandler", application.make(ExceptionHandler))
@@ -140,11 +157,11 @@ class Kernel(KernelContract):
             sys.stderr.write(handler.render_for_console(error) + "\n")
             return 1
 
-    async def run(self, arguments: Sequence[str] | None = None) -> int:
+    async def run(self, arguments: str | Sequence[str] | None = None) -> int:
         """Run a standalone invocation or borrow an already active app.
 
         Args:
-            arguments: Arguments without the executable name.
+            arguments: Command text or arguments without the executable name.
 
         Returns:
             Native parser, command, or safe error exit status.
@@ -153,7 +170,7 @@ class Kernel(KernelContract):
         if application.is_booted():
             return await self.call(arguments)
         try:
-            self._parser.parse_args(arguments)
+            self._parse(arguments)
         except SystemExit as error:
             await application.shutdown()
             return int(error.code or 0)
@@ -165,11 +182,11 @@ class Kernel(KernelContract):
             sys.stderr.write(handler.render_for_console(error) + "\n")
             return 1
 
-    def handle(self, arguments: Sequence[str] | None = None) -> int:
+    def handle(self, arguments: str | Sequence[str] | None = None) -> int:
         """Run a standalone CLI entry point through native asyncio.
 
         Args:
-            arguments: Arguments without the executable name.
+            arguments: Command text or arguments without the executable name.
 
         Returns:
             The selected command's exit status.

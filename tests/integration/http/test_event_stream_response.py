@@ -3,6 +3,7 @@
 The response consumes events lazily and closes owned generators.
 """
 
+import asyncio
 from collections.abc import AsyncGenerator
 from typing import cast
 
@@ -125,3 +126,51 @@ async def test_transport_failure_closes_source() -> None:
     with pytest.raises(ClientDisconnect):
         await response(scope, receive, send)
     assert closed == [True]
+
+
+@pytest.mark.anyio
+async def test_waits_for_native_send_before_advancing_source() -> None:
+    """Do not read another event while the transport applies backpressure.
+
+    The test gates the ASGI send boundary rather than relying on timing.
+    """
+    first_send = asyncio.Event()
+    release_send = asyncio.Event()
+    produced: list[str] = []
+
+    async def events() -> AsyncGenerator[ServerSentEvent, None]:
+        """Record each event only when the response reads it.
+
+        Yields:
+            Two independent records.
+        """
+        for item in ("first", "second"):
+            produced.append(item)
+            yield ServerSentEvent(raw_data=item)
+
+    async def receive() -> Message:
+        """Supply the native receive method for the ASGI response.
+
+        Returns:
+            A disconnect message, unused on this ASGI version.
+        """
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        """Block the first send until the test checks the producer.
+
+        Args:
+            message: Native response message.
+        """
+        if message.get("body") == b"data: first\n\n":
+            first_send.set()
+            await release_send.wait()
+
+    scope: Scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
+    response = EventStreamResponse(events())
+    async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+        group.create_task(response(scope, receive, send))
+        await first_send.wait()
+        assert produced == ["first"]
+        release_send.set()
+    assert produced == ["first", "second"]

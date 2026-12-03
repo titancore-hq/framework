@@ -2,8 +2,9 @@
 title: Installation
 ---
 
-Titancore is under active development and is not published to PyPI. Use the
-repository's locked environment for framework development.
+Titancore is under active development. Install a published version with
+`pip install titancore`. Use the repository's locked environment for
+framework development.
 
 ## Requirements
 

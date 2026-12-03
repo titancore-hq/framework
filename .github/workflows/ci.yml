@@ -639,7 +639,8 @@ jobs:
           assert Application.__name__ == "Application"
           assert Repository.__name__ == "Repository"
           assert (package / "py.typed").is_file()
-          licenses = package.parent / "titancore-0.1.0.dev0.dist-info/licenses"
+          info = package.parent / f"titancore-{version("titancore")}.dist-info"
+          licenses = info / "licenses"
           assert (licenses / "LICENSE").is_file()
           assert (licenses / "THIRD_PARTY_NOTICES.md").is_file()
           assert not list(package.rglob("AGENTS.md"))

@@ -13,7 +13,7 @@ body:
     attributes:
       label: Titancore version
       description: Include the release or commit hash.
-      placeholder: 0.1.0.dev0
+      placeholder: 0.1.0
     validations:
       required: true
   - type: dropdown

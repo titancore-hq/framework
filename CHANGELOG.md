@@ -1,9 +1,16 @@
 # Changelog
 
-Notable changes to Titancore are recorded here. The package has not made a
-public release.
+This changelog lists notable Titancore changes.
 
-## Unreleased
+## 0.1.0
+
+The initial release provides an async application foundation, an API host,
+PostgreSQL and Redis integrations, and provider-backed AI workflows.
+Dedicated data-processing APIs and unattended queue crash recovery are not
+part of this release.
+
+- Add multi-column schema inspection, quoted Console commands, and streaming
+  regression tests for backpressure and failures after response headers.
 
 - Load YAML-only configuration with explicit environment references.
 - Add application events, Redis job dispatch, bounded workers and finite JSON

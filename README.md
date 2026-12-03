@@ -27,7 +27,9 @@ API authentication uses JWT bearer tokens with application-owned account
 providers. Authorization uses abilities and model policies. HTTP adapters
 provide request input, uploads, and response factories over Starlette.
 AI agents and durable workflows compose the model SDKs and Redis checkpoints.
-Queues and dedicated data-processing modules remain future work. See
+Redis Streams supports durable job delivery through Taskiq. Automatic
+recovery after a worker crash has limitations. Dedicated data-processing
+modules remain future work. See
 [ROADMAP.md](ROADMAP.md) for the incremental development plan. The previous
 implementation is preserved on the `archive/pre-reset-2026-11-29` branch and
 `pre-reset-2026-11-29` tag.
@@ -37,10 +39,14 @@ Pipelines compose sequential stages through the application container.
 Concurrency runs independent async and I/O jobs; parallel execution uses
 native thread or process pools for I/O and CPU work.
 
-## Install from source
+## Install Titancore
 
-Python 3.12 or later and [uv](https://docs.astral.sh/uv/) are required.
-Titancore is not published to PyPI yet.
+Titancore requires Python 3.12 or later. For versions available on PyPI,
+install the package with `pip install titancore`.
+
+### Install from source
+
+Use [uv](https://docs.astral.sh/uv/) for the locked development environment.
 
 ```sh
 git clone https://github.com/titancore-hq/framework.git

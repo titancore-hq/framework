@@ -66,8 +66,23 @@ jobs:
           version: 0.13.9
       - name: Install locked dependencies
         run: uv sync --locked --all-groups
-      - name: Run quality checks
-        run: make check
+      - name: Verify release tag matches the package version
+        env:
+          PUBLISH_REQUESTED: ${{ inputs.publish }}
+        run: |
+          python - <<'PYTHON'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              expected = f"v{version}"
+              if os.environ["GITHUB_REF_NAME"] != expected:
+                  raise SystemExit(f"Expected release tag {expected}.")
+          elif os.environ["PUBLISH_REQUESTED"] == "true":
+              raise SystemExit("Publishing requires a version tag.")
+          PYTHON
       - name: Build and validate wheel and source distribution
         run: make build
       - name: Upload distributions

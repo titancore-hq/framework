@@ -20,6 +20,13 @@ class Result(Protocol):
         """
         ...
 
+    async def is_ready(self) -> bool:
+        """Check for a retained result without waiting for the job.
+
+        False does not distinguish pending, unknown, and expired jobs.
+        """
+        ...
+
     async def wait(self, seconds: float = 30) -> object:
         """Wait for completion or propagate timeout or safe failure.
 

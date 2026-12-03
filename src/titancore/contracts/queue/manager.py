@@ -29,5 +29,13 @@ class QueueManager(Protocol):
         """
         ...
 
+    def result(self, job_id: str) -> Result:
+        """Reopen a result receipt in the current queue namespace.
+
+        Args:
+            job_id: Opaque identifier from a dispatch receipt.
+        """
+        ...
+
 
 __all__ = ["QueueManager"]

@@ -5,12 +5,14 @@ The adapter owns composition while Taskiq owns delivery and acknowledgements.
 
 import asyncio
 from collections.abc import Callable
+from copy import deepcopy
 from functools import partial
+from string import hexdigits
 from typing import TYPE_CHECKING, cast
 
 from anyio import CancelScope
-from taskiq import SmartRetryMiddleware
 from taskiq.serializers import JSONSerializer
+from taskiq.task import AsyncTaskiqTask
 
 from titancore.config import Repository
 from titancore.contracts.concurrency import ConcurrencyManager
@@ -19,6 +21,7 @@ from titancore.contracts.database import DatabaseSession
 from titancore.contracts.queue import QueueManager as QueueManagerContract
 from titancore.contracts.queue.job import Job
 from titancore.queue._result_backend import ResultBackend
+from titancore.queue._retry import RetryMiddleware
 from titancore.queue.broker import Broker
 from titancore.queue.exceptions import JobFailedError
 from titancore.queue.receiver import Receiver
@@ -27,6 +30,10 @@ from titancore.queue.serialization import validate_json
 
 if TYPE_CHECKING:
     from taskiq.decor import AsyncTaskiqDecoratedTask
+
+
+_NATIVE_JOB_ID_LENGTH = 32
+_MAX_BACKOFF = 60.0
 
 
 class QueueManager(QueueManagerContract):
@@ -61,6 +68,11 @@ class QueueManager(QueueManagerContract):
             raise ValueError(message)
         url = config.string("queue.url", "redis://localhost:6379/0")
         name = config.string("queue.name", "titancore:queue")
+        attempts = config.integer("queue.retries", 3)
+        delay = config.float("queue.backoff", 1.0)
+        self._drain_timeout = self._timeout + min(
+            delay * max(attempts - 1, 0), _MAX_BACKOFF
+        )
         self._backend = ResultBackend(
             url,
             result_ex_time=retention,
@@ -73,19 +85,23 @@ class QueueManager(QueueManagerContract):
             consumer_group_name=name + ":workers",
             consumer_id="0-0",
             idle_timeout=config.integer(
-                "queue.redelivery_ms", (self._timeout + 30) * 1000
+                "queue.redelivery_ms",
+                (int(2 * self._drain_timeout) + 30) * 1000,
             ),
-            # Bound the native lock while a recovered delivery enters prefetch.
+            # A bulk stream read would bypass native receiver admission.
+            xread_count=1,
+            # Bound the claim lease while a delivery enters prefetch.
             unacknowledged_batch_size=1,
-            unacknowledged_lock_timeout=float(2 * self._timeout),
+            unacknowledged_lock_timeout=2 * self._drain_timeout,
             xread_block=100,
         )
         self._broker.with_result_backend(self._backend)
         self._broker.with_middlewares(
-            SmartRetryMiddleware(
-                default_retry_count=config.integer("queue.retries", 3),
+            RetryMiddleware(
+                default_retry_count=attempts,
                 default_retry_label=True,
-                default_delay=config.float("queue.backoff", 1.0),
+                default_delay=delay,
+                max_delay_exponent=_MAX_BACKOFF,
                 use_delay_exponent=True,
             )
         )
@@ -130,8 +146,8 @@ class QueueManager(QueueManagerContract):
             """
             try:
                 validate_json(payload)
-                instance = await self._container.get(job)
                 async with asyncio.timeout(self._timeout):
+                    instance = await self._container.get(job)
                     value = (
                         await self._concurrency.run(
                             [partial(instance.handle, payload)]
@@ -178,6 +194,22 @@ class QueueManager(QueueManagerContract):
         receipt = await task.kiq(payload)
         return Result(receipt)
 
+    def result(self, job_id: str) -> Result:
+        """Reopen a receipt without submitting another job.
+
+        Args:
+            job_id: Opaque identifier returned by dispatch.
+        """
+        if self._closed:
+            message = "Queue manager is closed."
+            raise RuntimeError(message)
+        if len(job_id) != _NATIVE_JOB_ID_LENGTH or any(
+            char not in hexdigits for char in job_id
+        ):
+            message = "Invalid queue job ID."
+            raise ValueError(message)
+        return Result(AsyncTaskiqTask(job_id, self._backend))
+
     def dispatch_after_commit(
         self,
         session: DatabaseSession,
@@ -196,7 +228,7 @@ class QueueManager(QueueManagerContract):
             PostgreSQL-to-Redis outbox. Publication failure remains visible.
         """
         validate_json(payload)
-        session.after_commit(partial(self.dispatch, job, dict(payload)))
+        session.after_commit(partial(self.dispatch, job, deepcopy(payload)))
 
     async def work(self, stop: asyncio.Event) -> None:
         """Run native bounded receiving until graceful stop is requested.
@@ -214,7 +246,7 @@ class QueueManager(QueueManagerContract):
             max_async_tasks=self._workers,
             max_prefetch=self._workers,
             run_startup=False,
-            wait_tasks_timeout=float(self._timeout),
+            wait_tasks_timeout=self._drain_timeout,
         )
         try:
             await receiver.listen(stop)

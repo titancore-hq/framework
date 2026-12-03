@@ -31,6 +31,13 @@ class Result(ResultContract):
         """
         return self._task.task_id
 
+    async def is_ready(self) -> bool:
+        """Check the backend without waiting for the job to finish.
+
+        An expired result is no longer ready, even if the job completed.
+        """
+        return await self._task.is_ready()
+
     async def wait(self, seconds: float = 30) -> object:
         """Wait through native polling and sanitize terminal failures.
 

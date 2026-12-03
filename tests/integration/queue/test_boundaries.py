@@ -67,18 +67,22 @@ async def test_queue_boundaries(
                 manager.dispatch_after_commit(session, QueueJob, {"after": 1})
                 events.dispatch_after_commit(session, "saved", {"after": 2})
             failed = await Queue.dispatch(QueueJob, {"fail": True})
+            lookup = await Queue.result(failed.id)
+            assert not await lookup.is_ready()
             stop = asyncio.Event()
             worker = asyncio.create_task(manager.work(stop))
             assert await receipt.wait(seconds=10) == {"ok": True}
             with pytest.raises(RuntimeError, match="already running"):
                 await manager.work(asyncio.Event())
             with pytest.raises(JobFailedError):
-                await failed.wait(seconds=10)
+                await lookup.wait(seconds=10)
+            assert await lookup.is_ready()
             await manager.close()
             await asyncio.wait_for(worker, 10)
             await manager.close()
             with pytest.raises(RuntimeError, match="closed"):
                 await manager.dispatch(QueueJob, {})
+
     finally:
         await database.dispose()
 

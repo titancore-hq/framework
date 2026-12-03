@@ -47,16 +47,25 @@ async def test_delivery_and_result(redis_url: str, queue_name: str) -> None:
     config = cast("Repository", application.make(Repository))
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
+    config.set("queue.result_ttl", 1)
     application.register(
         ConcurrencyServiceProvider(), QueueServiceProvider(EchoJob)
     )
     async with application:
         manager = await application.get(QueueManager)
+        with pytest.raises(ValueError, match="Invalid queue job ID"):
+            manager.result("foreign:results:job")
         receipt = await manager.dispatch(EchoJob, {"value": "hello"})
         stop = asyncio.Event()
         worker = asyncio.create_task(manager.work(stop))
         try:
             assert await receipt.wait(seconds=10) == {"value": "hello"}
+            reopened = manager.result(receipt.id)
+            await asyncio.sleep(1.05)
+            assert not await reopened.is_ready()
         finally:
             stop.set()
             await asyncio.wait_for(worker, 10)
+        await manager.close()
+        with pytest.raises(RuntimeError, match="closed"):
+            manager.result(receipt.id)

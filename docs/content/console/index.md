@@ -6,7 +6,7 @@ The Console kernel is separate from HTTP. It uses argparse for parsing and
 asyncio for process entry, while the application container owns injected
 services and cleanup. Only Console loads `routes/console.py`.
 
-A source application's `artisan` executable composes the application and kernel:
+A source application's `titan` executable composes the application and kernel:
 
 ```python
 from bootstrap.app import create_application
@@ -49,9 +49,9 @@ workers are not implemented by this module.
 For small callback commands, use `routes/console.py`:
 
 ```python
-from titancore.facades import Artisan
+from titancore.facades import Titan
 
-Artisan.command("hello {name=Guest}", lambda name: print(f"Hello, {name}"))
+Titan.command("hello {name=Guest}", lambda name: print(f"Hello, {name}"))
 ```
 
 Parsed arguments are supplied explicitly to the callback. Other synchronous
@@ -80,7 +80,7 @@ and hosted infrastructure provisioning remain operator responsibilities.
 Construct the kernel before application startup. Inside an active application,
 `await kernel.call(["command", "argument"])` borrows that lifecycle. Repeated
 calls and native help do not close the application. Nested callbacks can call
-`await Artisan.call('app:welcome "Ada Lovelace" --shout')`. Command input is
+`await Titan.call('app:welcome "Ada Lovelace" --shout')`. Command input is
 isolated with context variables. Quoted strings are split into arguments
 without shell expansion or execution. Pass a sequence when values come from
 user input or contain literal backslashes. Invalid quoting is a usage error

@@ -16,7 +16,7 @@ from titancore import Application
 from titancore.config import Repository
 from titancore.container import Provider, Scope
 from titancore.database import Database, DatabaseServiceProvider
-from titancore.facades import Artisan
+from titancore.facades import Titan
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.foundation.console import Kernel
 
@@ -163,7 +163,7 @@ async def test_programmatic_command_string(
         Returns:
             The nested command exit status.
         """
-        return await Artisan.call('record "Ada Lovelace; echo ignored"')
+        return await Titan.call('record "Ada Lovelace; echo ignored"')
 
     kernel.command("record {name}", record)
     kernel.command("outer", outer)

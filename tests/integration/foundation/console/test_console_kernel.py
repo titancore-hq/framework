@@ -27,8 +27,8 @@ async def test_console_loads_routes_and_closes_application(
     """
     (tmp_path / "routes").mkdir()
     (tmp_path / "routes/console.py").write_text(
-        "from titancore.facades import Artisan\n"
-        'Artisan.command("example", lambda: 7)\n'
+        "from titancore.facades import Titan\n"
+        'Titan.command("example", lambda: 7)\n'
     )
     application = Application(tmp_path)
     application.bootstrap_with(default_bootstrappers())

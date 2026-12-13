@@ -27,7 +27,7 @@ from titancore.container import Provider, Scope
 from titancore.contracts.console import Kernel as KernelContract
 from titancore.contracts.foundation import ExceptionHandler
 from titancore.database import Database
-from titancore.facades.artisan import Artisan
+from titancore.facades.titan import Titan
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.queue import QueueManager
 from titancore.support.callbacks import resolve_awaitable
@@ -48,7 +48,7 @@ class Kernel(KernelContract):
         if not application.has_been_bootstrapped():
             application.bootstrap_with(default_bootstrappers())
         self._application = application
-        self._parser = ArgumentParser(prog="artisan")
+        self._parser = ArgumentParser(prog="titan")
         self._commands = self._parser.add_subparsers(
             dest="_console_command", required=True
         )
@@ -64,7 +64,7 @@ class Kernel(KernelContract):
             self.commands(QueueWorkCommand)
         source = application.path("routes/console.py")
         if source.is_file():
-            with Artisan.using(self):
+            with Titan.using(self):
                 run_path(str(source))
 
     def commands(self, *commands: type[Command]) -> Self:
@@ -133,7 +133,7 @@ class Kernel(KernelContract):
             return int(error.code or 0)
         handler = cast("ExceptionHandler", application.make(ExceptionHandler))
         try:
-            with Artisan.using(self):
+            with Titan.using(self):
                 action: object = vars(parsed)["_console_action"]
                 if isinstance(action, type) and issubclass(action, Command):
                     command = await application.get(action)

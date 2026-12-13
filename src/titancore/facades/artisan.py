@@ -11,7 +11,7 @@ from typing import ClassVar
 from titancore.contracts.console import Kernel
 
 
-class Artisan:
+class Titan:
     """Proxy console declarations to the selected application kernel.
 
     Declarations outside console discovery fail explicitly.
@@ -69,4 +69,4 @@ class Artisan:
         kernel.command(name, callback)
 
 
-__all__ = ["Artisan"]
+__all__ = ["Titan"]

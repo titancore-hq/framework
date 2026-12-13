@@ -70,7 +70,7 @@ Definitions and seed data remain in the application.
 The Console kernel owns native argument parsing, command declarations and
 application lifecycle. Commands use signatures and framework input/output
 helpers. The application executable only composes the app and kernel.
-Schema and Artisan are implemented facades; keep them in `facades`.
+Schema and Titan are implemented facades; keep them in `facades`.
 
 Typed embeddings and rank fusion are reusable AI services. Keep product demo
 behavior, prompts, source schemas, filters and citations in applications.

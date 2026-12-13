@@ -9,7 +9,7 @@ import pytest
 
 from titancore import Application
 from titancore.console import Command
-from titancore.facades import App, Artisan
+from titancore.facades import App, Titan
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.foundation.console import Kernel
 
@@ -27,7 +27,7 @@ def test_console_sync_help_and_unscoped_declaration(tmp_path: Path) -> None:
     assert Kernel(application).handle(["--help"]) == 0
     assert App.current_application() is None
     with pytest.raises(RuntimeError, match="active kernel"):
-        Artisan.command("invalid", lambda: None)
+        Titan.command("invalid", lambda: None)
 
 
 def test_console_output_and_secret_input_boundary(

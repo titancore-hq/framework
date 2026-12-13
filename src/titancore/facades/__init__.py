@@ -5,7 +5,7 @@ Provide short access paths to services in the active application.
 
 from titancore.facades.ai import AI
 from titancore.facades.app import App
-from titancore.facades.artisan import Artisan
+from titancore.facades.titan import Titan
 from titancore.facades.auth import Auth
 from titancore.facades.cache import Cache
 from titancore.facades.concurrency import Concurrency
@@ -28,7 +28,7 @@ __all__ = [
     "AI",
     "DB",
     "App",
-    "Artisan",
+    "Titan",
     "Auth",
     "Cache",
     "Concurrency",

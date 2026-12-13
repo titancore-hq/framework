@@ -126,13 +126,19 @@ coverage: ## Enforce statement, branch, and changed-source coverage
 		--compare-branch="$(DIFF_COVER_BASE)" \
 		--include "src/titancore/**" --include-untracked --fail-under=95
 
+# Waivers cover only orjson 3.13.0 advisories with no fixed release yet;
+# remove them and upgrade orjson when a patched release exists.
 audit: ## Audit every locked runtime and development dependency
 	mkdir -p .cache/ci
 	uv export --locked --all-groups --no-emit-project \
 		--format requirements.txt \
 		--output-file .cache/ci/audit-requirements.txt >/dev/null
 	uv run --locked pip-audit --strict --disable-pip --require-hashes \
-		--requirement .cache/ci/audit-requirements.txt
+		--requirement .cache/ci/audit-requirements.txt \
+		--ignore-vuln PYSEC-2026-4403 \
+		--ignore-vuln PYSEC-2026-4404 \
+		--ignore-vuln PYSEC-2026-4405 \
+		--ignore-vuln PYSEC-2026-4406
 
 license-check: ## Audit locked runtime dependency license metadata
 	uv run --locked python -m scripts.ci.check_licenses

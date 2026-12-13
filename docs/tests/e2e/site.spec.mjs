@@ -47,11 +47,11 @@ test.afterEach(async ({ page }) => {
   expect(page.__browserErrors).toEqual([]);
 });
 
-test("all requested widths render key pages in both themes", async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  for (const theme of ["light", "dark"]) {
+for (const theme of ["light", "dark"]) {
+  test(`all requested widths render key pages in ${theme} theme`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("./", { waitUntil: "domcontentloaded" });
     await setTheme(page, theme);
@@ -94,8 +94,8 @@ test("all requested widths render key pages in both themes", async ({
         await expectAssetsUseBasePath(page);
       }
     }
-  }
-});
+  });
+}
 
 test("landing animation stays mounted after returning from documentation", async ({
   page,

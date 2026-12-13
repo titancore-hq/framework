@@ -66,8 +66,11 @@ if __name__ == "__main__":
         config.set("queue.redelivery_ms", 2500)
         config.set("queue.concurrency", 2)
         config.set("queue.retries", 1)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(QueueJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     if sys.argv[3:] == ["claim"]:
         asyncio.run(hold_claim(application))

@@ -27,12 +27,18 @@ async def test_cache_provider_binds_repository_and_facade(
     This boundary is documented in the owning module.
     """
     application = Application()
-    application.register(
-        CacheServiceProvider(
-            redis_url,
-            prefix=f"provider:{uuid4().hex}",
+    application.instance(
+        ConfigRepository,
+        ConfigRepository(
+            {
+                "cache": {
+                    "url": redis_url,
+                    "prefix": f"provider:{uuid4().hex}",
+                }
+            }
         ),
     )
+    application.register(CacheServiceProvider())
 
     await application.startup()
     try:
@@ -53,7 +59,7 @@ async def test_cache_provider_binds_repository_and_facade(
 async def test_cache_provider_reads_application_configuration(
     redis_url: str,
 ) -> None:
-    """Use configured connection and namespace without constructor options.
+    """Use configured connection and namespace without constructor settings.
 
     Real Redis operations verify the selected configuration boundary.
     """

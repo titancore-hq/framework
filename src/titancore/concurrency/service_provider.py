@@ -3,6 +3,8 @@
 The container owns native resource lifetime.
 """
 
+from __future__ import annotations
+
 from titancore.concurrency.manager import ConcurrencyManager
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.concurrency import (

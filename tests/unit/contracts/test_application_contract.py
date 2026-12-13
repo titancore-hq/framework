@@ -69,6 +69,60 @@ class StructuralApplication(Container):
         """
         del bootstrappers
 
+    @classmethod
+    def configure(cls, base_path: object) -> Self:
+        """Accept a trusted application root for structural inspection.
+
+        Args:
+            base_path: Trusted application root.
+        """
+        del base_path
+        return cls()
+
+    def with_providers(self, *providers: object) -> Self:
+        """Accept application provider declarations.
+
+        Args:
+            providers: Provider declarations unused by this structural fixture.
+        """
+        del providers
+        return self
+
+    def with_routing(self, **options: object) -> Self:
+        """Accept routing builder declarations.
+
+        Args:
+            options: Routing declarations unused by this structural fixture.
+        """
+        del options
+        return self
+
+    def with_middleware(self, *middleware: object) -> Self:
+        """Accept middleware builder declarations.
+
+        Args:
+            middleware: Declarations unused by this structural fixture.
+        """
+        del middleware
+        return self
+
+    def with_exceptions(self, handlers: object) -> Self:
+        """Accept exception handler declarations.
+
+        Args:
+            handlers: Declarations unused by this structural fixture.
+        """
+        del handlers
+        return self
+
+    def create(self) -> object:
+        """Return a placeholder ASGI application for structural inspection.
+
+        Returns:
+            Placeholder unused by this structural fixture.
+        """
+        return object()
+
     def booting(self, callback: object) -> Self:
         """Accept an application startup callback.
 
@@ -128,6 +182,12 @@ def test_application_protocol_exposes_expected_public_names() -> None:
         "load_environment_from",
         "has_been_bootstrapped",
         "bootstrap_with",
+        "configure",
+        "with_providers",
+        "with_routing",
+        "with_middleware",
+        "with_exceptions",
+        "create",
         "booting",
         "booted",
         "terminating",

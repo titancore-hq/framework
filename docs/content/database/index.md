@@ -102,9 +102,8 @@ from titancore.database import DatabaseServiceProvider, DatabaseSession
 from titancore.foundation.http import inject
 from titancore.foundation.http import Kernel
 
-database_url = "postgresql+psycopg://localhost/app"
 application = Application()
-application.register(DatabaseServiceProvider(database_url))
+application.register(DatabaseServiceProvider())
 kernel = Kernel(application)
 
 
@@ -147,9 +146,8 @@ migration config contains the connection credentials; never log it.
 
 For the implementation boundary, see [Architecture](../architecture/).
 
-Register `DatabaseServiceProvider()` to read the required `database.url`
-and optional `database.echo` from application configuration. Explicit
-constructor URLs remain supported.
+Register `DatabaseServiceProvider()` to read the required
+`database.url` and optional `database.echo` from application configuration.
 
 ## Fluent migration declarations
 

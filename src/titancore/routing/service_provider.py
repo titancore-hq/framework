@@ -5,7 +5,7 @@ The provider owns one router for the lifetime of an application.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from titancore.container import Provider, Scope, provide
 from titancore.routing.discovery import discover_api_routes
@@ -13,6 +13,8 @@ from titancore.routing.router import Router
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from titancore.contracts.routing import Router as RouterContract
 
 
 class RoutingServiceProvider(Provider):
@@ -22,14 +24,13 @@ class RoutingServiceProvider(Provider):
     compiles the route catalog into FastAPI.
     """
 
-    def __init__(self, base_path: Path) -> None:
-        """Create a route provider rooted at the application path.
+    def __init__(self) -> None:
+        """Create an empty route provider.
 
-        Args:
-            base_path: Trusted application root containing ``routes``.
+        The kernel supplies the application root when it loads the
+        conventional API route file.
         """
         super().__init__()
-        self._base_path = base_path
         self._router = Router()
         self._loaded = False
 
@@ -49,14 +50,27 @@ class RoutingServiceProvider(Provider):
         """
         return self._router
 
-    def load_api_routes(self) -> Router:
+    def use_router(self, router: RouterContract) -> None:
+        """Use a builder-supplied router instead of route discovery.
+
+        Args:
+            router: Router supplied through application routing builder
+                configuration.
+        """
+        self._router = cast("Router", router)
+        self._loaded = True
+
+    def load_api_routes(self, base_path: Path) -> Router:
         """Discover and register the conventional API route file.
+
+        Args:
+            base_path: Trusted application root containing ``routes``.
 
         Returns:
             The application router after route declarations are loaded.
         """
         if not self._loaded:
-            discover_api_routes(self._base_path, self._router)
+            discover_api_routes(base_path, self._router)
             self._loaded = True
 
         return self._router

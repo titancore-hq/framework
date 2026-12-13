@@ -3,6 +3,8 @@
 This test exercises the provider boundary without opening a PostgreSQL socket.
 """
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from tests.fixtures.database_models import Article, Author
@@ -21,16 +23,25 @@ HTTP_OK = 200
 
 
 @pytest.mark.integration
-def test_database_service_provider_resolves_request_session() -> None:
+def test_database_service_provider_resolves_request_session(
+    tmp_path: Path,
+) -> None:
     """Resolve a request session through the application's real service graph.
 
     The route needs no SQL call, so this lifecycle check works without a
     PostgreSQL server while still constructing the required async driver.
+
+    Args:
+        tmp_path: Isolated application root holding database configuration.
     """
-    application = Application()
-    application.register(
-        DatabaseServiceProvider("postgresql://testuser@localhost/test")
+    config_path = tmp_path / "config"
+    config_path.mkdir()
+    (config_path / "database.yaml").write_text(
+        "url: postgresql://testuser@localhost/test\n",
+        encoding="utf-8",
     )
+    application = Application(tmp_path)
+    application.register(DatabaseServiceProvider())
     kernel = Kernel(application)
 
     @kernel.asgi.get("/database")
@@ -62,12 +73,18 @@ def test_database_service_provider_resolves_request_session() -> None:
 @pytest.mark.integration
 @pytest.mark.anyio
 async def test_postgresql_query_runs_through_container_request_scope(
+    tmp_path: Path,
     postgres_database: Database,
     postgres_url: str,
 ) -> None:
     """Resolve and execute a real PostgreSQL query in a FastAPI request.
 
     The request-scoped session commits through the provider finalizer.
+
+    Args:
+        tmp_path: Isolated application root holding database configuration.
+        postgres_database: Seeded PostgreSQL resource for assertions.
+        postgres_url: Connection URL declared in application configuration.
     """
     async with postgres_database.session() as session:
         author = await session.create(Author, name="Container integration")
@@ -78,8 +95,14 @@ async def test_postgresql_query_runs_through_container_request_scope(
             embedding=[0.0, 1.0, 0.0],
         )
 
-    application = Application()
-    application.register(DatabaseServiceProvider(postgres_url))
+    config_path = tmp_path / "config"
+    config_path.mkdir()
+    (config_path / "database.yaml").write_text(
+        f"url: {postgres_url}\n",
+        encoding="utf-8",
+    )
+    application = Application(tmp_path)
+    application.register(DatabaseServiceProvider())
     kernel = Kernel(application)
 
     @kernel.asgi.get("/articles")

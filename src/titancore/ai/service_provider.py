@@ -3,23 +3,29 @@
 No framework services are registered again by this feature provider.
 """
 
+from __future__ import annotations
+
 from collections.abc import AsyncIterator, Mapping
 from typing import cast
 
 from titancore.ai.embeddings import Embeddings
 from titancore.ai.manager import AIManager
-from titancore.cache import Repository as CacheRepository
-from titancore.config import Repository
+
+# The delegated factory resolver evaluates these parameter annotations.
+from titancore.cache import Repository as CacheRepository  # noqa: TC001
+from titancore.config import Repository  # noqa: TC001
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.ai import AIManager as AIManagerContract
 from titancore.contracts.ai.embeddings import Embeddings as EmbeddingsContract
 from titancore.contracts.concurrency import (
-    ConcurrencyManager as ConcurrencyManagerContract,
+    ConcurrencyManager as ConcurrencyManagerContract,  # noqa: TC001
 )
-from titancore.contracts.container import Container as ContainerContract
+from titancore.contracts.container import (
+    Container as ContainerContract,  # noqa: TC001
+)
 from titancore.contracts.logging import Logger as LoggerContract
 from titancore.contracts.parallel import (
-    ParallelManager as ParallelManagerContract,
+    ParallelManager as ParallelManagerContract,  # noqa: TC001
 )
 from titancore.logging import Logger
 
@@ -33,7 +39,7 @@ class AIServiceProvider(Provider):
     def __init__(self) -> None:
         """Expose the manager through its contract and application key.
 
-        Feature providers remain explicitly registered by the application.
+        Application providers remain registered by the application.
         """
         super().__init__()
         self.alias_service(AIManager, AIManagerContract)

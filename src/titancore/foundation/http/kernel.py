@@ -8,27 +8,21 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from inspect import getattr_static
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from dishka.integrations.fastapi import (
     FastapiProvider as _FastapiProvider,
 )
 from dishka.integrations.fastapi import setup_dishka as _setup_dishka
 from fastapi import Depends, FastAPI
-from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from titancore.auth.exceptions import AuthenticationError
-from titancore.authorization.exceptions import AuthorizationError
 from titancore.container import Provider, Scope
 from titancore.facades import App
 from titancore.foundation.bootstrap import default_bootstrappers
-from titancore.foundation.exception_handler import ExceptionHandler
 from titancore.http.context import request_context
-from titancore.http.exceptions import RequestParsingError
 from titancore.http.service_provider import HttpServiceProvider
 from titancore.routing import RoutingServiceProvider, install_routes
-from titancore.validation.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -37,6 +31,7 @@ if TYPE_CHECKING:
     from starlette.middleware.base import RequestResponseEndpoint
     from starlette.requests import Request
     from starlette.responses import Response
+    from starlette.types import ExceptionHandler
 
     from titancore.foundation.application import Application
 
@@ -60,13 +55,12 @@ class Kernel:
         self._asgi = FastAPI(
             lifespan=self._lifespan, dependencies=[Depends(request_context)]
         )
-        self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
         self._configured = False
-        self._route_provider = RoutingServiceProvider(application.base_path)
+        self._route_provider = RoutingServiceProvider()
         # The kernel registers its framework provider before startup.
         application.register(self._route_provider)
         application.register(_FastapiProvider())
-        application.register(HttpServiceProvider(application))
+        application.register(HttpServiceProvider())
 
     @property
     def asgi(self) -> FastAPI:
@@ -88,7 +82,16 @@ class Kernel:
         if not self._application.has_been_bootstrapped():
             self._application.bootstrap_with(default_bootstrappers())
 
-        router = self._route_provider.load_api_routes()
+        self._apply_middleware()
+
+        app = self._application
+        routing = app._routing_configuration  # type: ignore  # noqa: SLF001
+        configured_router, health_paths = routing()
+        if configured_router is not None:
+            self._route_provider.use_router(configured_router)
+        router = self._route_provider.load_api_routes(
+            self._application.base_path
+        )
         controllers = Provider()
         selected: set[type] = set()
         for route in router.routes:
@@ -111,22 +114,56 @@ class Kernel:
             router,
             resolver=self._resolve_controller,
         )
+        for health_path in health_paths:
+            self._asgi.get(health_path, include_in_schema=False)(self._health)
 
-        self._asgi.add_exception_handler(
-            AuthenticationError, self._access_error
-        )
-        self._asgi.add_exception_handler(AuthorizationError, self._access_error)
-        self._asgi.add_exception_handler(RequestParsingError, self._input_error)
-        self._asgi.add_exception_handler(
-            ValidationError, self._validation_error
-        )
-        self._asgi.add_exception_handler(
-            Exception,
-            self._handle_exception,
-        )
+        self._apply_exceptions()
 
         _setup_dishka(self._native_container(), self._asgi)
         self._configured = True
+
+    def _apply_middleware(self) -> None:
+        """Apply builder middleware inside the kernel dispatch middleware.
+
+        Builder middleware runs inside the kernel dispatch middleware,
+        which is added last so it remains the outermost layer.
+        """
+        app = self._application
+        specs = app._middleware_configuration  # type: ignore  # noqa: SLF001
+        for spec in specs():
+            if isinstance(spec, tuple):
+                # Starlette types middleware options as Any at this boundary.
+                options = cast("dict[str, Any]", spec[1])
+                self._asgi.add_middleware(spec[0], **options)
+            else:
+                self._asgi.add_middleware(spec)
+        self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
+
+    def _apply_exceptions(self) -> None:
+        """Apply default and builder-supplied exception handlers.
+
+        Default handlers are registered by the exception-handler
+        bootstrapper; builder-supplied handlers merge over them, so a
+        handler for the same exception type replaces the default.
+        """
+        app = self._application
+        defaults: dict[type[Exception], ExceptionHandler] = {}
+        if app.bound("exception_handlers"):
+            defaults = cast(
+                "dict[type[Exception], ExceptionHandler]",
+                app.make("exception_handlers"),
+            )
+        lookup = app._exception_configuration  # type: ignore  # noqa: SLF001
+        for exc_type, handler in {**defaults, **lookup()}.items():
+            self._asgi.add_exception_handler(exc_type, handler)
+
+    async def _health(self) -> dict[str, str]:
+        """Return framework health status for probe requests.
+
+        Returns:
+            Minimal liveness payload served at configured health paths.
+        """
+        return {"status": "ok"}
 
     async def _dispatch(
         self,
@@ -151,61 +188,6 @@ class Kernel:
         Unregistered controller classes retain constructor injection.
         """
         return await self._request_scope.get().get(controller)
-
-    async def _input_error(
-        self, _request: object, exception: Exception
-    ) -> JSONResponse:
-        """Render structured input errors as API bad requests.
-
-        The response contains no echoed request contents.
-        """
-        return JSONResponse({"detail": str(exception)}, status_code=400)
-
-    async def _validation_error(
-        self, _request: object, exception: Exception
-    ) -> JSONResponse:
-        """Render expected schema failures with field messages.
-
-        Rejected input values and native error metadata are omitted.
-        """
-        validation = cast("ValidationError", exception)
-        return JSONResponse(
-            {"message": str(validation), "errors": validation.errors()},
-            status_code=422,
-        )
-
-    async def _access_error(
-        self, _request: object, exception: Exception
-    ) -> JSONResponse:
-        """Render expected API access failures.
-
-        Authentication failures include a bearer challenge.
-        """
-        unauthenticated = isinstance(exception, AuthenticationError)
-        return JSONResponse(
-            {"detail": str(exception)},
-            status_code=401 if unauthenticated else 403,
-            headers={"WWW-Authenticate": "Bearer"} if unauthenticated else None,
-        )
-
-    async def _handle_exception(
-        self,
-        _request: object,
-        exception: Exception,
-    ) -> JSONResponse:
-        """Report unexpected failures and return a safe HTTP response.
-
-        FastAPI retains its handling of expected HTTP and validation errors.
-        """
-        handler = cast(
-            "ExceptionHandler",
-            self._application.make(ExceptionHandler),
-        )
-        handler.report(exception)
-        return JSONResponse(
-            {"detail": "Internal Server Error"},
-            status_code=500,
-        )
 
     def _native_container(self) -> _AsyncContainer:
         """Get the current dependency graph for HTTP request scopes.

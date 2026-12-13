@@ -107,7 +107,7 @@ def test_upload_storage_and_response_lifetime(tmp_path: Path) -> None:
     The filesystem provider closes resources with the application.
     """
     app = Application(tmp_path)
-    app.register(FilesystemServiceProvider(tmp_path))
+    app.register(FilesystemServiceProvider())
     kernel = Kernel(app)
     router = cast("Router", app.make(Router))
     uploads: list[UploadedFile] = []

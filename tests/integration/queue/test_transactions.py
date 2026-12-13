@@ -50,8 +50,11 @@ async def test_dispatch_after_commit_snapshots_nested_payload(
     config = cast("Repository", application.make(Repository))
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
+    config.set("queue.jobs", [RecordedJob])
+    application.bind(RecordedJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(RecordedJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     database = Database(isolated_postgres_url)
     # Redis forwards unknown keyword options at its typed client boundary.

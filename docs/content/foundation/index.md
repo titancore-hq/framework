@@ -44,7 +44,7 @@ class AppServiceProvider(Provider):
 
 
 application = Application()
-application.register(AppServiceProvider())
+application.with_providers(AppServiceProvider)
 kernel = Kernel(application)
 ```
 
@@ -93,8 +93,43 @@ down. Facades use the active application during an HTTP request or an
 `async with application` block. A nested block restores its enclosing owner
 on exit.
 
-The HTTP kernel supplies the default environment and configuration sequence.
-Applications can replace it before the kernel is accessed:
+The HTTP kernel supplies the default environment, configuration, logging,
+and provider registration sequence. Provider registration constructs every
+framework provider without arguments and registers them in one
+atomic container call; providers already registered through
+`with_providers` or a kernel are skipped. The auth provider registers only
+when the application supplies a `UserProvider` service, because its guard
+depends on application-owned account retrieval. Applications register their
+own providers with `application.with_providers(AppServiceProvider)` or with
+provider instances.
+
+A skeleton can also compose the ASGI application with the fluent builder.
+The routing, middleware, and exception helpers are application-owned:
+
+```python
+from fastapi import FastAPI
+
+from titancore import Application
+
+
+def create_app() -> FastAPI:
+    return (
+        Application.configure(BASE_PATH)
+        .with_providers(PROVIDERS)
+        .with_routing(api=api_router(), health=("/health", "/up"))
+        .create()
+    )
+```
+
+`with_providers` accepts provider classes, instances, or a list of them.
+Supplying a router through `with_routing` replaces `routes/api.py`
+discovery; health paths serve a minimal `{"status": "ok"}` payload.
+Framework middleware and HTTP exception-handling defaults are registered
+by the kernel bootstrappers. `with_middleware` and `with_exceptions`
+only add application-custom entries on top of those defaults: middleware
+runs inside the kernel dispatch middleware, and an exception handler
+registered for a default-handled type replaces the default handler.
+Applications can replace the default sequence before the kernel is accessed:
 
 ```python
 from titancore import Application
@@ -112,7 +147,7 @@ Register framework-shaped lifecycle callbacks with `booting`, `booted`, and
 `terminating`:
 
 ```python
-application.booting(lambda app: app.register(AppServiceProvider()))
+application.booting(lambda app: app.with_providers(AppServiceProvider))
 application.booted(lambda app: app["config"].set("app.ready", True))
 application.terminating(lambda app: app["config"].set("app.closed", True))
 ```

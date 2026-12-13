@@ -22,44 +22,19 @@ class CacheServiceProvider(Provider):
     The container creates and closes the repository in application scope.
     """
 
-    def __init__(
-        self,
-        url: str | None = None,
-        *,
-        prefix: str | None = None,
-    ) -> None:
+    def __init__(self) -> None:
         """Create a Redis cache provider.
 
-        Args:
-            url: Redis, TLS Redis, or Unix-socket Redis connection URL.
-            prefix: Namespace used by this application's cache values.
+        Connection settings are read from ``cache.url`` and
+        ``cache.prefix`` application configuration at resolution time.
         """
         super().__init__()
-        self._url = url
-        self._prefix = prefix
         self.provide_service(
-            self.provide_configured_cache
-            if url is None
-            else self.provide_cache,
+            self.provide_configured_cache,
             scope=Scope.APP,
         )
         self.alias_service(Repository, CacheRepository)
         self.alias_service(Repository, "cache")
-
-    async def provide_cache(self) -> AsyncIterator[Repository]:
-        """Yield the application repository and close it at shutdown.
-
-        Yields:
-            The application-scoped Redis repository.
-        """
-        if self._url is None:
-            message = "An explicit Redis URL is required."
-            raise ValueError(message)
-        async with _cache_resource(
-            self._url,
-            self._prefix if self._prefix is not None else "titancore:cache",
-        ) as repository:
-            yield repository
 
     async def provide_configured_cache(
         self, config: ConfigRepository
@@ -74,9 +49,7 @@ class CacheServiceProvider(Provider):
         """
         async with _cache_resource(
             config.string("cache.url", "redis://localhost:6379/0"),
-            self._prefix
-            if self._prefix is not None
-            else config.string("cache.prefix", "titancore:cache"),
+            config.string("cache.prefix", "titancore:cache"),
         ) as repository:
             yield repository
 

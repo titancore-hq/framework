@@ -25,7 +25,7 @@ async def test_storage_provider_and_facade(tmp_path: Path) -> None:
     """
     app = Application(tmp_path)
     app.instance(Repository, Repository())
-    app.register(FilesystemServiceProvider(tmp_path))
+    app.register(FilesystemServiceProvider())
     async with app:
         manager = await app.get(FilesystemManager)
         assert await app.get(FilesystemManagerContract) is manager
@@ -56,7 +56,7 @@ async def test_invalid_filesystem_configuration(tmp_path: Path) -> None:
     """
     app = Application(tmp_path)
     app.instance(Repository, Repository({"filesystem": []}))
-    app.register(FilesystemServiceProvider(tmp_path))
+    app.register(FilesystemServiceProvider())
     async with app:
         with pytest.raises(TypeError, match="must be a mapping"):
             await app.get(FilesystemManager)

@@ -58,8 +58,11 @@ async def test_retry_waits_for_configured_backoff(
     config.set("queue.name", queue_name)
     config.set("queue.retries", attempts)
     config.set("queue.backoff", delay)
+    config.set("queue.jobs", [RetryJob])
+    application.bind(RetryJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(RetryJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     async with application:
         manager = await application.get(QueueManager)
@@ -92,8 +95,11 @@ async def test_timed_out_job_frees_its_worker_slot(
     config.set("queue.retries", 1)
     config.set("queue.concurrency", 1)
     config.set("queue.timeout", 1)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(QueueJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     async with application:
         manager = await application.get(QueueManager)

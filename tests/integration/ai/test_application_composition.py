@@ -56,9 +56,9 @@ async def test_application_services_expose_complete_ai_contracts(
     application.bootstrap_with(default_bootstrappers())
     config = cast("Repository", application.make(Repository))
     config.set("ai", configuration("openai"))
-    application.register(
-        CacheServiceProvider(checkpoint_redis_url, prefix=uuid4().hex)
-    )
+    config.set("cache.url", checkpoint_redis_url)
+    config.set("cache.prefix", uuid4().hex)
+    application.register(CacheServiceProvider())
     application.register(ConcurrencyServiceProvider())
     application.register(ParallelServiceProvider())
     application.register(AIServiceProvider())

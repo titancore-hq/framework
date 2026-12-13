@@ -30,7 +30,9 @@ class Provider:
     def __init__(self) -> None:
         """Initialize framework-owned service aliases.
 
-        Provider methods are adapted after subclass construction.
+        Provider methods are adapted after subclass construction. Provider
+        constructors take no dependencies; factories receive their services
+        as injected parameters from the container graph.
         """
         self._service_aliases: list[tuple[type, object]] = []
         self._service_factories: list[

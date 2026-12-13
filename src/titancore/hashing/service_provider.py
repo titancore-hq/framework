@@ -1,12 +1,15 @@
 """Compose configured hashing through the application container.
 
-Explicit provider registration activates the module.
+Framework provider registration activates the module during bootstrap.
 """
+
+from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import cast
 
-from titancore.config import Repository
+# The delegated factory resolver evaluates this parameter annotation.
+from titancore.config import Repository  # noqa: TC001
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.hashing import HashManager as HashManagerContract
 from titancore.hashing.manager import HashManager

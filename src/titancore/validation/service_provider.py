@@ -3,6 +3,8 @@
 Application schemas remain owned by the application.
 """
 
+from __future__ import annotations
+
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.validation import Factory as ValidationFactoryContract
 from titancore.validation.factory import Factory

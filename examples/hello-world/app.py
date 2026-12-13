@@ -11,7 +11,7 @@ from titancore import Application
 from titancore.foundation.http import Kernel
 
 application = Application(Path(__file__).resolve().parent)
-application.register(ExampleServiceProvider())
+application.with_providers(ExampleServiceProvider)
 kernel = Kernel(application)
 app = kernel.asgi
 

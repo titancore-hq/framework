@@ -36,8 +36,11 @@ async def test_worker_signal(
     config = cast("Repository", application.make(Repository))
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(QueueJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     async with application:
         manager = await application.get(QueueManager)

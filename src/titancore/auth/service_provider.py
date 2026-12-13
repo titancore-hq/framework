@@ -3,19 +3,23 @@
 Applications select a generic or custom account provider and hashing service.
 """
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
 from titancore.auth.guard import JWTGuard
 from titancore.auth.jwt import JWT
 from titancore.authorization.gate import Gate
-from titancore.config import Repository
+
+# The delegated factory resolver evaluates these parameter annotations.
+from titancore.config import Repository  # noqa: TC001
 from titancore.container import Provider, Scope, provide
-from titancore.contracts.auth import Guard
+from titancore.contracts.auth import Guard  # noqa: TC001
 from titancore.contracts.auth.guard import Guard as GuardContract
-from titancore.contracts.auth.user_provider import UserProvider
+from titancore.contracts.auth.user_provider import UserProvider  # noqa: TC001
 from titancore.contracts.authorization import Gate as GateContract
-from titancore.contracts.hashing import HashManager
+from titancore.contracts.hashing import HashManager  # noqa: TC001
 
 if TYPE_CHECKING:
     from titancore.contracts.authorization.types import Ability
@@ -27,16 +31,13 @@ class AuthServiceProvider(Provider):
     Application configuration selects account models and ability callbacks.
     """
 
-    def __init__(self, *, users: type[UserProvider] | None = None) -> None:
+    def __init__(self) -> None:
         """Expose the guard through its contract and container alias.
 
-        Args:
-            users: Optional provider class; custom instances may be bound.
+        Applications supply account retrieval by binding or providing the
+        ``UserProvider`` contract through their own providers.
         """
         super().__init__()
-        if users is not None:
-            self.provide_service(users, scope=Scope.APP)
-            self.alias_service(users, UserProvider)
         self.alias_service(JWTGuard, GuardContract)
         self.alias_service(JWTGuard, "auth")
         self.alias_service(Gate, GateContract)

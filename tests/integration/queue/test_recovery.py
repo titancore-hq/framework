@@ -87,8 +87,11 @@ async def test_recover_after_worker_death_during_native_claim(
     config = cast("Repository", application.make(Repository))
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(QueueJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     # Redis forwards unknown keyword options at its typed client boundary.
     client = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]

@@ -133,8 +133,10 @@ from app.models.user import User
 application["config"].set("auth.providers.users.model", User)
 ```
 
-Register `AuthServiceProvider(users=DatabaseUserProvider)` alongside the existing
-database and hashing providers. Import both auth classes from `titancore.auth`.
+Provide `DatabaseUserProvider` as the `UserProvider` service alongside the
+existing database and hashing providers, for example with
+`application.singleton(UserProvider, DatabaseUserProvider)`. Import both auth
+classes from `titancore.auth`.
 The provider applies trusted conditions to both identifier and credential
 queries, converts JWT subjects through the ORM identifier type, excludes
 password fields, and rejects unconfigured credential fields.

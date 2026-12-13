@@ -228,4 +228,6 @@ ignore_imports = [
     "titancore.contracts.database.session -> titancore.database.model",
     "titancore.contracts.database.session -> titancore.database.query",
     "titancore.contracts.database.factory -> titancore.database.model",
+    "titancore.contracts.foundation.application -> titancore.container",
+    "titancore.foundation.application -> titancore.foundation.http.kernel",
 ]

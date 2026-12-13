@@ -42,10 +42,12 @@ async def test_queue_boundaries(
     config.set("queue.name", queue_name)
     config.set("queue.retries", 1)
     config.set("queue.backoff", 0.01)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
         ConcurrencyServiceProvider(),
         EventsServiceProvider(),
-        QueueServiceProvider(QueueJob),
+        QueueServiceProvider(),
     )
     database = Database(isolated_postgres_url)
     try:
@@ -172,8 +174,11 @@ async def test_result_storage_failure_redelivers(
     config.set("queue.name", queue_name)
     config.set("queue.timeout", 1)
     config.set("queue.redelivery_ms", 1000)
+    config.set("queue.jobs", [QueueJob])
+    application.bind(QueueJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(QueueJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     async with application:
         manager = await application.get(QueueManager)

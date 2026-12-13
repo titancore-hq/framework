@@ -52,12 +52,11 @@ async def test_console_migrations_seeders_and_environment(
         application.bootstrap_with(default_bootstrappers())
         config = cast("Repository", application.make(Repository))
         config.set("database.seeder", RootSeeder)
+        config.set("database.url", isolated_postgres_url)
         provider = Provider()
         provider.provide_service(RootSeeder, scope=Scope.APP)
         provider.provide_service(RecordSeeder, scope=Scope.APP)
-        application.register(
-            DatabaseServiceProvider(isolated_postgres_url), provider
-        )
+        application.register(DatabaseServiceProvider(), provider)
         return await Kernel(application).run(arguments)
 
     assert await execute("env:setup") == 0
@@ -126,7 +125,9 @@ async def test_invalid_root_seeder_is_a_console_error(
     """
     application = Application(tmp_path)
     application.bootstrap_with(default_bootstrappers())
-    application.register(DatabaseServiceProvider(isolated_postgres_url))
+    config = cast("Repository", application.make(Repository))
+    config.set("database.url", isolated_postgres_url)
+    application.register(DatabaseServiceProvider())
     assert await Kernel(application).run(["db:seed"]) == 1
 
 

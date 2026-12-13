@@ -40,7 +40,7 @@ from titancore.foundation.bootstrap import default_bootstrappers
 
 app = Application()
 app.bootstrap_with(default_bootstrappers())
-app.register(FilesystemServiceProvider(app.base_path))
+app.register(FilesystemServiceProvider())
 
 async with app:
     await Storage.put("reports/latest.txt", "hello")

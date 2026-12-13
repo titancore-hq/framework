@@ -57,8 +57,11 @@ async def test_redis_pending_deliveries_respect_worker_capacity(
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
     config.set("queue.concurrency", slots)
+    config.set("queue.jobs", [BlockedJob])
+    application.bind(BlockedJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(BlockedJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     # Redis forwards unknown keyword options at its typed client boundary.
     client = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]

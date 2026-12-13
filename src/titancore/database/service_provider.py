@@ -30,42 +30,23 @@ if TYPE_CHECKING:
 class DatabaseServiceProvider(Provider):
     """Provide PostgreSQL sessions through the application container.
 
-    The provider is opt-in per application, while its SQL and driver
-    dependencies are part of Titancore's standard installation.
+    Its SQL and driver dependencies are part of Titancore's standard
+    installation, and the engine is created only when a session resolves it.
     """
 
-    def __init__(
-        self, url: str | URL | None = None, *, echo: bool = False
-    ) -> None:
+    def __init__(self) -> None:
         """Create the application database resource.
 
-        Args:
-            url: PostgreSQL connection URL using Psycopg 3 or no driver.
-            echo: Whether SQLAlchemy logs executed SQL statements.
+        Connection settings are read from ``database.url`` and
+        ``database.echo`` application configuration at resolution time.
         """
         super().__init__()
-        self._url = url
-        self._echo = echo
         self.provide_service(
-            self.provide_configured_database
-            if url is None
-            else self.provide_database,
+            self.provide_configured_database,
             scope=Scope.APP,
         )
         self.alias_service(Database, DatabaseContract)
         self.alias_service(DatabaseSession, DatabaseSessionContract)
-
-    async def provide_database(self) -> AsyncIterator[Database]:
-        """Yield the database engine and dispose it at app shutdown.
-
-        Yields:
-            Application-scoped database resource.
-        """
-        if self._url is None:
-            message = "An explicit PostgreSQL URL is required."
-            raise ValueError(message)
-        async with _database_resource(self._url, self._echo) as database:
-            yield database
 
     async def provide_configured_database(
         self, config: Repository

@@ -3,9 +3,12 @@
 The container owns native resource lifetime.
 """
 
-from collections.abc import AsyncIterator
+from __future__ import annotations
 
-from titancore.config import Repository
+# The delegated factory resolver evaluates these annotations.
+from collections.abc import AsyncIterator  # noqa: TC003
+
+from titancore.config import Repository  # noqa: TC001
 from titancore.container import Provider, Scope, provide
 from titancore.contracts.parallel import (
     ParallelManager as ParallelManagerContract,

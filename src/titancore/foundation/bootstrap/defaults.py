@@ -10,7 +10,13 @@ from titancore.foundation.bootstrap.load_configuration import LoadConfiguration
 from titancore.foundation.bootstrap.load_environment_variables import (
     LoadEnvironmentVariables,
 )
+from titancore.foundation.bootstrap.load_exception_handlers import (
+    LoadExceptionHandlers,
+)
 from titancore.foundation.bootstrap.load_logging import LoadLogging
+from titancore.foundation.bootstrap.register_providers import (
+    RegisterProviders,
+)
 
 type BootstrapperDefinition = (
     type[Bootstrapper[Application]] | Bootstrapper[Application]
@@ -20,6 +26,8 @@ DEFAULT_BOOTSTRAPPERS: tuple[type[Bootstrapper[Application]], ...] = (
     LoadEnvironmentVariables,
     LoadConfiguration,
     LoadLogging,
+    LoadExceptionHandlers,
+    RegisterProviders,
 )
 
 

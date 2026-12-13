@@ -48,8 +48,11 @@ async def test_delivery_and_result(redis_url: str, queue_name: str) -> None:
     config.set("queue.url", redis_url)
     config.set("queue.name", queue_name)
     config.set("queue.result_ttl", 1)
+    config.set("queue.jobs", [EchoJob])
+    application.bind(EchoJob)
     application.register(
-        ConcurrencyServiceProvider(), QueueServiceProvider(EchoJob)
+        ConcurrencyServiceProvider(),
+        QueueServiceProvider(),
     )
     async with application:
         manager = await application.get(QueueManager)

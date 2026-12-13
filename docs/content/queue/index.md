@@ -2,10 +2,11 @@
 title: Queues
 ---
 
-Titancore delegates durable jobs to Taskiq Redis Streams. Register
-`ConcurrencyServiceProvider()` and `QueueServiceProvider(MyJob)` in both
-producer and worker applications. Job dependencies resolve through the
-existing container in the worker's own process.
+Titancore delegates durable jobs to Taskiq Redis Streams. Declare job
+classes in the `queue.jobs` configuration value in both producer and worker
+applications, and register each job class as a service through application
+wiring (for example `application.bind(MyJob)`). Job dependencies resolve
+through the existing container in the worker's own process.
 
 ```python
 from titancore.facades import Queue

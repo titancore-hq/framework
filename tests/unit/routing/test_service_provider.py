@@ -22,10 +22,10 @@ def test_route_service_provider_reuses_one_router(tmp_path: Path) -> None:
 
     Repeated kernel setup should not duplicate route declarations.
     """
-    provider = RoutingServiceProvider(tmp_path)
+    provider = RoutingServiceProvider()
 
-    first = provider.load_api_routes()
-    second = provider.load_api_routes()
+    first = provider.load_api_routes(tmp_path)
+    second = provider.load_api_routes(tmp_path)
 
     assert provider.router is first
     assert first is second

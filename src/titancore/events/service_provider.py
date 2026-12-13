@@ -3,11 +3,16 @@
 The container owns listener resolution and dispatcher lifetime.
 """
 
-from collections.abc import AsyncIterator
+from __future__ import annotations
+
+# The delegated factory resolver evaluates these parameter annotations.
+from collections.abc import AsyncIterator  # noqa: TC003
 
 from titancore.container import Provider, Scope, provide
-from titancore.contracts.concurrency import ConcurrencyManager
-from titancore.contracts.container import Container
+from titancore.contracts.concurrency import (
+    ConcurrencyManager,  # noqa: TC001
+)
+from titancore.contracts.container import Container  # noqa: TC001
 from titancore.contracts.events import Dispatcher as DispatcherContract
 from titancore.events.dispatcher import Dispatcher
 

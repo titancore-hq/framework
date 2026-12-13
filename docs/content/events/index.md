@@ -2,7 +2,8 @@
 title: Events
 ---
 
-Register `ConcurrencyServiceProvider()` and `EventsServiceProvider()` to use
+Register `ConcurrencyServiceProvider()` and
+`EventsServiceProvider()` to use
 application-local events. Blinker owns receiver storage and routing. Each
 application has an independent signal namespace.
 

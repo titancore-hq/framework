@@ -1,15 +1,16 @@
 """Compose application paths, repositories, providers, and lifecycle.
 
-HTTP host construction belongs to the application skeleton's HTTP kernel.
+The HTTP kernel owns FastAPI host construction; ``create`` delegates to it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, cast
 
 from titancore.config import Repository as ConfigRepository
-from titancore.container import Container
+from titancore.container import Container, Provider
 from titancore.contracts import Application as ApplicationContract
 from titancore.facades import App
 from titancore.foundation.exceptions import ApplicationLifecycleError
@@ -17,11 +18,114 @@ from titancore.support import Env
 from titancore.support.helpers import collect_garbage
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable
     from contextlib import AbstractContextManager
     from types import TracebackType
+    from typing import TypeGuard
 
+    from fastapi import FastAPI
+    from starlette.types import ExceptionHandler
+
+    from titancore.contracts.foundation.application import MiddlewareSpec
     from titancore.contracts.foundation.bootstrapper import Bootstrapper
+    from titancore.contracts.routing import Router as RouterContract
+    from titancore.foundation.http.kernel import Kernel as HttpKernel
+
+
+def _is_provider_type(value: object) -> TypeGuard[type[Provider]]:
+    """Determine whether a value is a provider class.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is a provider subclass.
+    """
+    return isinstance(value, type) and issubclass(value, Provider)
+
+
+def _is_provider_declaration(
+    value: object,
+) -> TypeGuard[type[Provider] | Provider]:
+    """Determine whether a value is one provider declaration.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is a provider class or instance.
+    """
+    return isinstance(value, (Provider, type))
+
+
+def _is_provider_iterable(value: object) -> TypeGuard[Iterable[object]]:
+    """Determine whether a value iterates provider declarations.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is an iterable of declarations.
+    """
+    return isinstance(value, Iterable)
+
+
+def _is_absolute_path(value: object) -> TypeGuard[str]:
+    """Determine whether a value is an absolute health route path.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is a string starting with ``/``.
+    """
+    return isinstance(value, str) and value.startswith("/")
+
+
+def _is_middleware_spec(value: object) -> TypeGuard[MiddlewareSpec]:
+    """Determine whether a value is a middleware specification.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is a middleware class or a
+        ``(class, options)`` pair.
+    """
+    if isinstance(value, type):
+        return True
+    if not isinstance(value, tuple):
+        return False
+    try:
+        middleware_class = cast("object", value[0])
+        options = cast("object", value[1])
+    except IndexError:
+        return False
+    return isinstance(middleware_class, type) and isinstance(options, Mapping)
+
+
+def _is_exception_type(value: object) -> TypeGuard[type[Exception]]:
+    """Determine whether a value is an exception class.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is an ``Exception`` subclass.
+    """
+    return isinstance(value, type) and issubclass(value, Exception)
+
+
+def _is_exception_handler(value: object) -> TypeGuard[ExceptionHandler]:
+    """Determine whether a value is callable as an exception handler.
+
+    Args:
+        value: Untrusted builder declaration to inspect.
+
+    Returns:
+        Whether the value is callable.
+    """
+    return callable(value)
 
 
 class Application(Container, ApplicationContract):
@@ -52,6 +156,12 @@ class Application(Container, ApplicationContract):
         self._booting_callbacks: list[Callable[[Self], object]] = []
         self._booted_callbacks: list[Callable[[Self], object]] = []
         self._terminating_callbacks: list[Callable[[Self], object]] = []
+        self._registered_provider_types: set[object] = set()
+        self._routing_router: RouterContract | None = None
+        self._health_paths: tuple[str, ...] = ()
+        self._middleware: tuple[MiddlewareSpec, ...] = ()
+        self._exception_handlers: dict[type[Exception], ExceptionHandler] = {}
+        self._http_kernel: HttpKernel | None = None
 
         super().__init__(
             context={Env: None, ConfigRepository: None},
@@ -59,6 +169,18 @@ class Application(Container, ApplicationContract):
         self.alias(type(self), ApplicationContract)
         self.alias(type(self), "app")
         App.set_application(self)
+
+    @classmethod
+    def configure(cls, base_path: str | Path) -> Self:
+        """Create an application rooted at the given trusted path.
+
+        Args:
+            base_path: Trusted application root.
+
+        Returns:
+            The composed application ready for fluent builder calls.
+        """
+        return cls(base_path)
 
     @property
     def base_path(self) -> Path:
@@ -178,6 +300,227 @@ class Application(Container, ApplicationContract):
             self._bootstrapped = True
         finally:
             self._bootstrapping = False
+
+    def register(self, provider: object, *providers: object) -> Self:
+        """Register providers atomically and remember their types.
+
+        Remembering provider types lets provider bootstrap skip framework
+        providers the application or a kernel has already registered.
+
+        Args:
+            provider: First service provider.
+            providers: Additional providers validated in the same graph.
+
+        Returns:
+            This application for fluent composition.
+        """
+        result = super().register(provider, *providers)
+        for item in (provider, *providers):
+            self._registered_provider_types.add(type(item))
+        return result
+
+    def with_providers(
+        self,
+        *providers: (
+            type[Provider] | Provider | Iterable[type[Provider] | Provider]
+        ),
+    ) -> Self:
+        """Register application service providers with this application.
+
+        Provider classes are constructed without arguments; providers
+        needing constructor input are passed as instances, which are
+        registered unchanged. Registration is immediate and atomic, so
+        it must run before application startup.
+
+        Args:
+            providers: Provider classes, provider instances, or iterables
+                of provider classes and instances.
+
+        Returns:
+            This application for fluent composition.
+
+        Raises:
+            TypeError: If a declaration is not a provider class or instance.
+            ApplicationLifecycleError: If the container has already started.
+        """
+        flattened: list[object] = []
+        for declaration in providers:
+            if _is_provider_declaration(declaration):
+                flattened.append(declaration)
+            elif _is_provider_iterable(declaration):
+                flattened.extend(declaration)
+            else:
+                flattened.append(declaration)
+        resolved: list[Provider] = []
+        for declaration in flattened:
+            if isinstance(declaration, Provider):
+                resolved.append(declaration)
+            elif _is_provider_type(declaration):
+                resolved.append(declaration())
+            else:
+                message = (
+                    "Application providers must be provider classes "
+                    "or instances."
+                )
+                raise TypeError(message)
+        if resolved:
+            self.register(*resolved)
+        return self
+
+    def with_routing(
+        self,
+        *,
+        api: RouterContract | None = None,
+        health: Iterable[str] = (),
+    ) -> Self:
+        """Supply the HTTP route catalog and health route paths.
+
+        The HTTP kernel consumes this configuration when it compiles
+        routes. Supplying a router replaces ``routes/api.py`` discovery.
+
+        Args:
+            api: Router whose declarations the HTTP kernel compiles
+                instead of discovering ``routes/api.py``.
+            health: Absolute paths served as simple health endpoints.
+
+        Returns:
+            This application for fluent composition.
+
+        Raises:
+            ValueError: If a health path is not an absolute path.
+        """
+        for health_path in health:
+            if not _is_absolute_path(health_path):
+                message = "Health routes must be absolute paths."
+                raise ValueError(message)
+        if api is not None:
+            self._routing_router = api
+        self._health_paths = tuple(
+            dict.fromkeys([*self._health_paths, *health])
+        )
+        return self
+
+    def with_middleware(
+        self,
+        *middleware: MiddlewareSpec,
+    ) -> Self:
+        """Add middleware classes applied by the HTTP kernel.
+
+        Middleware is applied inside the kernel's own dispatch middleware,
+        so application facades remain bound while it runs.
+
+        Args:
+            middleware: Middleware classes or ``(class, options)`` pairs.
+
+        Returns:
+            This application for fluent composition.
+
+        Raises:
+            TypeError: If a declaration is not a middleware class or pair.
+        """
+        message = (
+            "Middleware must be middleware classes or (class, options) pairs."
+        )
+        for spec in middleware:
+            if not _is_middleware_spec(spec):
+                raise TypeError(message)
+        self._middleware = (*self._middleware, *middleware)
+        return self
+
+    def with_exceptions[E: Exception](
+        self,
+        handlers: Mapping[type[E], ExceptionHandler],
+    ) -> Self:
+        """Add exception handlers applied by the HTTP kernel.
+
+        Handlers registered for the same exception type as a kernel
+        handler replace it; more specific handlers take precedence over
+        the kernel's catch-all handler.
+
+        Args:
+            handlers: Exception types mapped to their handlers.
+
+        Returns:
+            This application for fluent composition.
+
+        Raises:
+            TypeError: If a key is not an exception type or a value is
+                not callable.
+        """
+        for exc_type, handler in handlers.items():
+            valid = _is_exception_type(exc_type) and _is_exception_handler(
+                handler
+            )
+            if not valid:
+                message = (
+                    "Exception handlers must map exception types to callables."
+                )
+                raise TypeError(message)
+            self._exception_handlers[exc_type] = handler
+        return self
+
+    def create(self) -> FastAPI:
+        """Create the ASGI application for this application.
+
+        The separate HTTP kernel owns the FastAPI host; this convenience
+        composition creates it once for this application and returns its
+        configured ASGI application. Application code that prefers
+        explicit kernel ownership may instantiate the kernel directly.
+
+        Returns:
+            The configured FastAPI host owned by the HTTP kernel.
+        """
+        if self._http_kernel is None:
+            # Imported lazily: Application stays HTTP-agnostic at import time.
+            from titancore.foundation.http.kernel import Kernel  # noqa: PLC0415
+
+            self._http_kernel = Kernel(self)
+        return self._http_kernel.asgi
+
+    def _routing_configuration(
+        self,
+    ) -> tuple[RouterContract | None, tuple[str, ...]]:
+        """Return the builder-supplied routing configuration.
+
+        Returns:
+            The supplied router, if any, and the health route paths.
+        """
+        return self._routing_router, self._health_paths
+
+    def _middleware_configuration(
+        self,
+    ) -> tuple[MiddlewareSpec, ...]:
+        """Return the builder-supplied middleware specifications.
+
+        Returns:
+            Middleware classes and ``(class, options)`` pairs in the
+            order they were supplied.
+        """
+        return self._middleware
+
+    def _exception_configuration(
+        self,
+    ) -> dict[type[Exception], ExceptionHandler]:
+        """Return the builder-supplied exception handlers.
+
+        Returns:
+            A copy of the exception type to handler mapping.
+        """
+        return dict(self._exception_handlers)
+
+    def _provider_registered(
+        self,
+        provider_type: type[Provider],
+    ) -> bool:
+        """Determine whether a provider type was already registered.
+
+        Args:
+            provider_type: Framework provider class to look up.
+
+        Returns:
+            Whether a provider of this type passed ``register``.
+        """
+        return provider_type in self._registered_provider_types
 
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.

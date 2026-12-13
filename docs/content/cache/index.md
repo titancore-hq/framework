@@ -13,9 +13,11 @@ Register the cache service provider with an application before startup:
 from titancore import Application
 from titancore.cache import CacheServiceProvider
 from titancore.facades import Cache
+from titancore.foundation.bootstrap import default_bootstrappers
 
 application = Application()
-application.register(CacheServiceProvider("redis://localhost:6379/0"))
+application.bootstrap_with(default_bootstrappers())
+application.register(CacheServiceProvider())
 
 async with application:
     await Cache.put("answer", 42, ttl=60)
@@ -37,6 +39,6 @@ prefixes containing those characters become cold misses. The previous keys
 keep their existing expirations.
 Entries stored without an expiration remain under their old keys.
 
-Register `CacheServiceProvider()` to read `cache.url` and `cache.prefix` from
-the application configuration. The defaults are `redis://localhost:6379/0`
-and `titancore:cache`. Explicit constructor arguments remain supported.
+Register `CacheServiceProvider()` to read `cache.url` and
+`cache.prefix` from the application configuration. The defaults are
+`redis://localhost:6379/0` and `titancore:cache`.

@@ -10,10 +10,21 @@ from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
 from titancore.contracts.container import Container
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
     from pathlib import Path
 
+    from fastapi import FastAPI
+    from starlette.middleware.base import BaseHTTPMiddleware
+    from starlette.types import ExceptionHandler
+
+    from titancore.container import Provider
     from titancore.contracts.foundation.bootstrapper import Bootstrapper
+    from titancore.contracts.routing import Router
+
+type MiddlewareSpec = (
+    type[BaseHTTPMiddleware]
+    | tuple[type[BaseHTTPMiddleware], Mapping[str, object]]
+)
 
 
 @runtime_checkable
@@ -78,6 +89,74 @@ class Application(Container, Protocol):
         """
         ...
 
+    @classmethod
+    def configure(cls, base_path: str | Path) -> Self:
+        """Create an application rooted at the given trusted path.
+
+        Args:
+            base_path: Trusted application root.
+        """
+        ...
+
+    def with_providers(
+        self,
+        *providers: (
+            type[Provider] | Provider | Iterable[type[Provider] | Provider]
+        ),
+    ) -> Self:
+        """Register application service providers with the application.
+
+        Args:
+            providers: Provider classes, provider instances, or iterables
+                of provider classes and instances.
+        """
+        ...
+
+    def with_routing(
+        self,
+        *,
+        api: Router | None = None,
+        health: Iterable[str] = (),
+    ) -> Self:
+        """Supply the HTTP route catalog and health route paths.
+
+        Args:
+            api: Router whose declarations the HTTP kernel compiles
+                instead of discovering ``routes/api.py``.
+            health: Absolute paths served as simple health endpoints.
+        """
+        ...
+
+    def with_middleware(
+        self,
+        *middleware: MiddlewareSpec,
+    ) -> Self:
+        """Add middleware classes applied by the HTTP kernel.
+
+        Args:
+            middleware: Middleware classes or ``(class, options)`` pairs.
+        """
+        ...
+
+    def with_exceptions[E: Exception](
+        self,
+        handlers: Mapping[type[E], ExceptionHandler],
+    ) -> Self:
+        """Add exception handlers applied by the HTTP kernel.
+
+        Args:
+            handlers: Exception types mapped to their handlers.
+        """
+        ...
+
+    def create(self) -> FastAPI:
+        """Create the ASGI application for this application.
+
+        Returns:
+            The configured FastAPI host owned by the HTTP kernel.
+        """
+        ...
+
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.
 
@@ -111,4 +190,4 @@ class Application(Container, Protocol):
         ...
 
 
-__all__ = ["Application"]
+__all__ = ["Application", "MiddlewareSpec"]

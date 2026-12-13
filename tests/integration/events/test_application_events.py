@@ -40,7 +40,9 @@ async def test_listener_facade_and_lifecycle() -> None:
     provider = Provider()
     provider.provide_service(EchoListener, scope=Scope.APP)
     application.register(
-        ConcurrencyServiceProvider(), EventsServiceProvider(), provider
+        ConcurrencyServiceProvider(),
+        EventsServiceProvider(),
+        provider,
     )
     async with application:
         token = await Event.listen("echo", EchoListener)

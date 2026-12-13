@@ -1,14 +1,17 @@
 """Compose configured filesystem through the application container.
 
-Explicit provider registration activates the module.
+Framework provider registration activates the module during bootstrap.
 """
 
+from __future__ import annotations
+
 from collections.abc import AsyncIterator, Mapping
-from pathlib import Path
 from typing import cast
 
-from titancore.config import Repository
+# The delegated factory resolver evaluates these parameter annotations.
+from titancore.config import Repository  # noqa: TC001
 from titancore.container import Provider, Scope, provide
+from titancore.contracts import Application  # noqa: TC001
 from titancore.contracts.filesystem import (
     FilesystemManager as FilesystemManagerContract,
 )
@@ -21,25 +24,26 @@ class FilesystemServiceProvider(Provider):
     Settings are read after configuration bootstrap.
     """
 
-    def __init__(self, base_path: str | Path = ".") -> None:
+    def __init__(self) -> None:
         """Register the manager alias.
 
-        Args:
-            base_path: Application root for relative local disk paths.
+        The container owns manager resolution and cleanup.
         """
         super().__init__()
-        self._base_path = Path(base_path)
         self.alias_service(FilesystemManager, "filesystem")
         self.alias_service(FilesystemManager, FilesystemManagerContract)
 
     @provide(scope=Scope.APP)
     async def provide_manager(
-        self, config: Repository
+        self, config: Repository, application: Application
     ) -> AsyncIterator[FilesystemManager]:
         """Build the configured manager.
 
+        Relative local disk paths resolve beneath the application root.
+
         Args:
             config: Application-owned configuration repository.
+            application: Application whose root owns relative disk paths.
 
         Yields:
             Application-scoped manager.
@@ -49,7 +53,7 @@ class FilesystemServiceProvider(Provider):
             message = "Filesystem configuration must be a mapping."
             raise TypeError(message)
         settings = cast("Mapping[str, object]", values)
-        manager = FilesystemManager(self._base_path, settings)
+        manager = FilesystemManager(application.base_path, settings)
         try:
             yield manager
         finally:

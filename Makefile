@@ -5,6 +5,7 @@
 	architecture-check public-api-check agents-check lock-check \
 	workflows-check yaml-check vale-install vale-sync prose-check terminology-check prose-test \
 	unit-test integration-test architecture-integration-test test coverage \
+	test-services \
 	audit license-check secrets-check security benchmark stress-test build \
 	docs-build docs-test docker-check check ci fix clean hooks hooks-check \
 	serve docs
@@ -108,6 +109,9 @@ architecture-integration-test: ## Verify FastAPI, configuration, and container c
 	mkdir -p test-results
 	$(PYTEST) tests/integration -m architecture \
 		--junitxml=test-results/architecture-integration.xml -q
+
+test-services: ## Start declared services used by local integration tests
+	docker compose --profile testing up -d --wait redis-checkpoint
 
 test: ## Run every collected test once
 	$(PYTEST) -q

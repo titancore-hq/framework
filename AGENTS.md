@@ -120,6 +120,11 @@ second resource registry.
 - Local Redis fixtures discover `localhost:6379` or start a disposable
   `redis-server`. `TITANCORE_TEST_REDIS_URL` remains an explicit override for
   CI and non-standard environments.
+- AI checkpoint tests reuse a capable configured or discovered Redis;
+  otherwise they use the declared `redis-checkpoint` Compose service
+  (`docker compose --profile testing up -d redis-checkpoint`, loopback
+  port `6390`). Test fixtures do not spawn containers or load server
+  modules.
 
 ## Development
 

@@ -26,6 +26,9 @@ async def test_failed_workflow_resumes_after_manager_restart(
     from disposable application cache keys.
     """
     prefix = f"durable:{uuid4().hex}" if prefix_kind == "namespaced" else "ai"
+    # The fixed "ai" prefix is the case under test; a unique thread keeps
+    # reruns against a persistent test service isolated from prior runs.
+    thread_id = f"one:{uuid4().hex}"
     cache = Repository(checkpoint_redis_url, prefix=prefix)
     first_calls = 0
     should_fail = True
@@ -65,8 +68,8 @@ async def test_failed_workflow_resumes_after_manager_restart(
     )
     try:
         with pytest.raises(ValueError, match="application step"):
-            await workflow.run({"value": 4}, thread_id="one")
-        state = await workflow.state(thread_id="one")
+            await workflow.run({"value": 4}, thread_id=thread_id)
+        state = await workflow.state(thread_id=thread_id)
         assert state.values == {"value": 5}
         assert state.pending == ("finish",)
         await manager.close()
@@ -85,12 +88,12 @@ async def test_failed_workflow_resumes_after_manager_restart(
         .step("finish", finish)
     )
     try:
-        assert await resumed.resume(thread_id="one") == {
+        assert await resumed.resume(thread_id=thread_id) == {
             "value": 5,
             "result": 10,
         }
         assert first_calls == 1
-        state = await resumed.state(thread_id="one")
+        state = await resumed.state(thread_id=thread_id)
         assert state.pending == ()
         assert state.completed
     finally:

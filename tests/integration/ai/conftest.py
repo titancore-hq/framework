@@ -1,102 +1,60 @@
 """Provide Redis search capabilities for real checkpoint integrations.
 
+Checkpoint Redis is provisioned declaratively: CI supplies its service,
+and local runs use the Compose checkpoint service. Fixtures only probe
+candidates and fail with setup instructions when none is capable.
 Ordinary cache tests retain their lightweight standalone Redis fixture.
 """
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import time
-from typing import TYPE_CHECKING, cast
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from uuid import uuid4
+import os
+from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
-from redis import Redis
-from redis.exceptions import ConnectionError as RedisConnectionError
+from tests.fixtures.redis import (
+    REDIS_URL_ENV,
+    checkpoint_redis_candidates,
+    has_checkpoint_modules,
+)
 
 from titancore.ai.providers import factory as model_module
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-CHECKPOINT_REDIS_IMAGE = "redis:8.2.2-alpine"
-
 
 @pytest.fixture(scope="session")
-def checkpoint_redis_url(redis_url: str) -> Iterator[str]:
-    """Reuse capable Redis or start a disposable checkpoint test server.
+def checkpoint_redis_url() -> Iterator[str]:
+    """Yield the first candidate Redis offering JSON and search modules.
 
-    Args:
-        redis_url: Existing cache fixture's Redis connection URL.
+    Selection is independent of the plain cache fixture: the
+    configured URL is probed as-is and the declared service follows.
 
     Yields:
         A Redis URL with JSON and search modules available.
+
+    Raises:
+        RuntimeError: If no candidate offers both modules.
     """
-    # redis-py combines sync and async return annotations at this boundary.
-    from_url = cast(
-        "Callable[..., Redis]",
-        Redis.from_url,  # pyright: ignore[reportUnknownMemberType]
-    )
-    # Redis Search indexes only database zero; query DB overrides URL paths.
-    parts = urlsplit(redis_url)
-    query = dict(parse_qsl(parts.query))
-    query["db"] = "0"
-    checkpoint_url = urlunsplit(parts._replace(query=urlencode(query)))
-    with from_url(checkpoint_url) as client:
-        records = cast(
-            "list[dict[bytes, object]]",
-            client.module_list(),  # pyright: ignore[reportUnknownMemberType]
-        )
-        modules = {item[b"name"] for item in records}
-        if {b"ReJSON", b"search"} <= modules:
-            yield checkpoint_url
+    configured = os.environ.get(REDIS_URL_ENV)
+    for url in checkpoint_redis_candidates(configured):
+        try:
+            capable = has_checkpoint_modules(url)
+        except ValueError as exc:
+            message = f"Invalid Redis URL in {REDIS_URL_ENV}: {exc}"
+            raise RuntimeError(message) from exc
+        if capable:
+            yield url
             return
-    executable = shutil.which("docker")
-    if executable is None:
-        message = "AI checkpoint tests require Redis JSON/search or Docker."
-        raise RuntimeError(message)
-    name = f"titancore-ai-tests-{uuid4().hex}"
-    # The test owns this disposable container and publishes only to loopback.
-    subprocess.run(  # noqa: S603
-        [
-            executable,
-            "run",
-            "--detach",
-            "--rm",
-            "--name",
-            name,
-            "--publish",
-            "127.0.0.1::6379",
-            CHECKPOINT_REDIS_IMAGE,
-        ],
-        check=True,
-        capture_output=True,
+    message = (
+        "AI checkpoint tests require Redis JSON and search modules "
+        "on database zero. Start the declared test service with "
+        "`docker compose --profile testing up -d redis-checkpoint`, "
+        "or set TITANCORE_TEST_REDIS_URL to a capable Redis server."
     )
-    try:
-        published = subprocess.check_output(  # noqa: S603
-            [executable, "port", name, "6379/tcp"], text=True
-        ).strip()
-        port = published.rsplit(":", 1)[1]
-        url = f"redis://127.0.0.1:{port}/0"
-        deadline = time.monotonic() + 20
-        with from_url(url) as client:
-            while True:
-                try:
-                    client.ping()  # pyright: ignore[reportUnknownMemberType]
-                    break
-                except RedisConnectionError:
-                    if time.monotonic() >= deadline:
-                        raise
-                    time.sleep(0.05)
-        yield url
-    finally:
-        # Stop only the container created by this fixture, including failures.
-        subprocess.run(  # noqa: S603
-            [executable, "stop", name], check=True, capture_output=True
-        )
+    raise RuntimeError(message)
 
 
 @pytest.fixture

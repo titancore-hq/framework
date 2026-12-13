@@ -6,3 +6,16 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+  redis-checkpoint:
+    image: redis:8.2.2-alpine
+    profiles:
+      - testing
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:6390:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10

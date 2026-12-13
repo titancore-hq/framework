@@ -1,7 +1,9 @@
 """Discover or start an isolated Redis server for integration tests.
 
 An explicit URL takes precedence, while local development needs no exported
-environment variable when the Redis executable is available.
+environment variable when the Redis executable is available. Checkpoint
+tests instead use a declared service carrying the JSON and search
+modules; fixtures never spawn containers or load server modules.
 """
 
 from __future__ import annotations
@@ -12,15 +14,19 @@ import socket
 import subprocess
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from redis import Redis
+from redis.exceptions import RedisError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from types import TracebackType
 
 REDIS_URL_ENV = "TITANCORE_TEST_REDIS_URL"
 DEFAULT_REDIS_URL = "redis://localhost:6379/15"
+CHECKPOINT_REDIS_URL = "redis://127.0.0.1:6390/0"
 _STARTUP_TIMEOUT = 5.0
 
 
@@ -83,6 +89,86 @@ def resolve_redis_url() -> str | None:
     return None
 
 
+def checkpoint_redis_candidates(redis_url: str | None) -> list[str]:
+    """Return checkpoint Redis URLs in preference order.
+
+    Args:
+        redis_url: Configured Redis URL, or ``None`` to fall back to
+            the conventional local cache Redis URL as first candidate.
+
+    Returns:
+        The configured server on database zero first, followed by the
+        declared Compose checkpoint service when it differs.
+    """
+    candidates = [_database_zero_url(redis_url or DEFAULT_REDIS_URL)]
+    candidates.append(_database_zero_url(CHECKPOINT_REDIS_URL))
+    return list(dict.fromkeys(candidates))
+
+
+def _database_zero_url(url: str) -> str:
+    """Return one Redis URL selecting database zero through its query.
+
+    Args:
+        url: Redis URL whose database selection should be overridden.
+
+    Returns:
+        The URL with database zero selected.
+    """
+    # Redis Search indexes only database zero; query DB overrides URLs.
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    query["db"] = "0"
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def has_checkpoint_modules(url: str) -> bool:
+    """Return whether one Redis server offers JSON and search modules.
+
+    Args:
+        url: Redis URL to probe without changing its data.
+
+    Returns:
+        Whether ReJSON and search are both loaded on the server.
+
+    Raises:
+        ValueError: If the URL does not identify a Redis server. An
+            explicit configuration typo must fail fast instead of
+            silently falling through to another candidate.
+    """
+    # redis-py combines sync and async return annotations at this boundary.
+    from_url = cast(
+        "Callable[..., Redis]",
+        Redis.from_url,  # pyright: ignore[reportUnknownMemberType]
+    )
+    # URL query options win over client arguments in redis-py, so the
+    # probe removes conflicting options and fixes its own: bounded
+    # reads keep silent listeners from hanging candidate selection.
+    parts = urlsplit(url)
+    options = {
+        key: value
+        for key, value in parse_qsl(parts.query)
+        if key
+        not in {"decode_responses", "socket_timeout", "socket_connect_timeout"}
+    }
+    probe_url = urlunsplit(parts._replace(query=urlencode(options)))
+    try:
+        with from_url(
+            probe_url,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+            decode_responses=False,
+        ) as client:
+            module_list = cast(
+                "Callable[[], list[dict[bytes, object]]]",
+                client.module_list,
+            )
+            records = module_list()
+    except RedisError:
+        return False
+    modules = {item[b"name"] for item in records}
+    return {b"ReJSON", b"search"} <= modules
+
+
 def start_local_redis() -> RedisTestServer | None:
     """Start a disposable local Redis instance when the executable exists.
 
@@ -132,6 +218,7 @@ def _can_connect(url: str) -> bool:
     client = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]
         url,
         socket_connect_timeout=1,
+        socket_timeout=1,
     )
     try:
         client.ping()  # pyright: ignore[reportUnknownMemberType]
@@ -153,9 +240,12 @@ def _free_port() -> int:
 
 
 __all__ = [
+    "CHECKPOINT_REDIS_URL",
     "DEFAULT_REDIS_URL",
     "REDIS_URL_ENV",
     "RedisTestServer",
+    "checkpoint_redis_candidates",
+    "has_checkpoint_modules",
     "resolve_redis_url",
     "start_local_redis",
 ]

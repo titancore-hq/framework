@@ -50,9 +50,9 @@ def checkpoint_redis_url() -> Iterator[str]:
             return
     message = (
         "AI checkpoint tests require Redis JSON and search modules "
-        "on database zero. Start the declared test service with "
-        "`docker compose --profile testing up -d redis-checkpoint`, "
-        "or set TITANCORE_TEST_REDIS_URL to a capable Redis server."
+        "on database zero. Start the declared test services with "
+        "`make test-services`, or set TITANCORE_TEST_REDIS_URL to a "
+        "capable Redis server."
     )
     raise RuntimeError(message)
 

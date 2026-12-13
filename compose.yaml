@@ -6,16 +6,69 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
-  redis-checkpoint:
+
+  # Keep images, credentials, and container ports aligned with the CI service
+  # block in .github/workflows/ci.yml so local and CI tests share a target.
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-trixie
+    profiles:
+      - testing
+    environment:
+      POSTGRES_DB: d
+      POSTGRES_USER: a
+      POSTGRES_PASSWORD: b # pragma: allowlist secret
+    ports:
+      # Keep host ports clear of a developer's existing PostgreSQL server.
+      - "127.0.0.1:55432:5432"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "a", "-d", "d"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  redis:
     image: redis:8.2.2-alpine
     profiles:
       - testing
+    ports:
+      # Keep host ports clear of a developer's existing Redis server.
+      - "127.0.0.1:56379:6379"
     security_opt:
       - no-new-privileges:true
-    ports:
-      - "127.0.0.1:6390:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 2s
-      retries: 10
+      retries: 15
+
+  checks:
+    build:
+      context: .
+      target: checks
+      args:
+        # Match the host owner so the bind-mounted work tree stays writable.
+        DEV_UID: ${DEV_UID:-1000}
+    profiles:
+      - testing
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TITANCORE_TEST_DATABASE_URL: postgresql+psycopg://a:b@postgres:5432/d
+      TITANCORE_TEST_REDIS_URL: redis://redis:6379/15
+    working_dir: /app
+    volumes:
+      - .:/app
+      - checks-cache:/app/.cache
+      - checks-vale:/app/.vale
+    init: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  checks-cache:
+  checks-vale:

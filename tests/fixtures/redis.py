@@ -26,7 +26,9 @@ if TYPE_CHECKING:
 
 REDIS_URL_ENV = "TITANCORE_TEST_REDIS_URL"
 DEFAULT_REDIS_URL = "redis://localhost:6379/15"
-CHECKPOINT_REDIS_URL = "redis://127.0.0.1:6390/0"
+# The declared Redis service carries the checkpoint modules. Keep this host
+# port aligned with the published port in compose.yaml.
+CHECKPOINT_REDIS_URL = "redis://127.0.0.1:56379/0"
 _STARTUP_TIMEOUT = 5.0
 
 
@@ -98,7 +100,7 @@ def checkpoint_redis_candidates(redis_url: str | None) -> list[str]:
 
     Returns:
         The configured server on database zero first, followed by the
-        declared Compose checkpoint service when it differs.
+        declared Compose Redis service when it differs.
     """
     candidates = [_database_zero_url(redis_url or DEFAULT_REDIS_URL)]
     candidates.append(_database_zero_url(CHECKPOINT_REDIS_URL))

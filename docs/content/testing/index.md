@@ -44,6 +44,17 @@ an environment variable when a local server is available. Set
 `TITANCORE_TEST_DATABASE_URL` to override discovery; CI provides the explicit
 URL for its PostgreSQL service with pgvector enabled.
 
+`make test-services` starts the declared pgvector PostgreSQL and Redis
+services with the same images, credentials, and container ports as CI. The
+host mappings use 55432 and 56379 so they do not collide with a developer's
+existing servers. The Redis image carries the JSON and search modules that
+workflow checkpoint tests require, so one service covers cache and checkpoint
+tests. Export
+`TITANCORE_TEST_DATABASE_URL=postgresql+psycopg://a:b@localhost:55432/d` and
+`TITANCORE_TEST_REDIS_URL=redis://localhost:56379/15` to use them from host
+processes, or run `make docker-test` to execute the standard gate inside the
+Linux checks image with both URLs set.
+
 The skeleton repository tests the complete application use case, including
 its welcome and health endpoints, configuration, dependency injection, and
 installation against a pinned framework revision.

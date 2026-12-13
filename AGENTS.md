@@ -120,11 +120,13 @@ second resource registry.
 - Local Redis fixtures discover `localhost:6379` or start a disposable
   `redis-server`. `TITANCORE_TEST_REDIS_URL` remains an explicit override for
   CI and non-standard environments.
+- `make test-services` starts the declared pgvector PostgreSQL and Redis
+  services. `make docker-test` runs `make check` in the Linux checks image.
+  Keep Compose images, credentials, and container ports aligned with CI.
 - AI checkpoint tests reuse a capable configured or discovered Redis;
-  otherwise they use the declared `redis-checkpoint` Compose service
-  (`docker compose --profile testing up -d redis-checkpoint`, loopback
-  port `6390`). Test fixtures do not spawn containers or load server
-  modules.
+  otherwise they probe the declared `redis` Compose service on loopback
+  port `56379`. That image carries the JSON and search modules. Test
+  fixtures do not spawn containers or load server modules.
 
 ## Development
 

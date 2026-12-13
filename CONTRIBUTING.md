@@ -16,6 +16,12 @@ make help
 make check
 ```
 
+If PostgreSQL and Redis are not already available, start the same services as
+CI with `make test-services` and export the URLs shown in the
+[testing guide](docs/content/testing/index.md). Or run the gate inside the
+Linux checks image with `make docker-test`. Stop the services with
+`make docker-down`.
+
 Run `make ci` for security audits, the Zensical build and browser checks,
 package build and installation checks, Docker verification, and pre-commit.
 `make docs` serves the site locally. `make docs-build` and `make docs-test`

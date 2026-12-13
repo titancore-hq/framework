@@ -76,7 +76,9 @@ make ci
 
 `make check` runs the standard lint, format, type, test, and coverage gate.
 `make ci` also verifies security, package build, installed-package smoke,
-Docker, documentation browser tests, and pre-commit checks. See
+Docker, documentation browser tests, and pre-commit checks. Use
+`make test-services` and the documented URLs for host-based runs, or run the
+gate in the Linux checks image with `make docker-test`. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for setup and workflow details.
 
 ## Architecture

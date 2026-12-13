@@ -55,7 +55,7 @@ def test_checkpoint_redis_candidates_default_without_configured_url() -> None:
 
 
 def test_checkpoint_redis_candidates_include_declared_service() -> None:
-    """Offer the Compose test service after any configured server.
+    """Offer the Compose Redis service after any configured server.
 
     The declared service is the local fallback when the configured
     server does not carry the checkpoint modules.
@@ -64,7 +64,7 @@ def test_checkpoint_redis_candidates_include_declared_service() -> None:
         "redis://localhost:6379/15"
     )
 
-    assert candidates[-1].startswith("redis://127.0.0.1:6390/")
+    assert candidates[-1].startswith("redis://127.0.0.1:56379/")
     query = dict(parse_qsl(urlsplit(candidates[-1]).query))
     assert query["db"] == "0"
 

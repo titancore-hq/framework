@@ -384,6 +384,7 @@ jobs:
     name: "Tests: Integration (Python ${{ matrix.python-version }})"
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    # Keep these images, ports, and credentials aligned with compose.yaml.
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg17-trixie

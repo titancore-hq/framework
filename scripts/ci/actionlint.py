@@ -19,6 +19,10 @@ from urllib.request import Request, urlopen
 ACTIONLINT_VERSION = "1.7.12"
 # Archive hashes match the official actionlint release checksum manifest.
 ACTIONLINT_DIGESTS = {
+    ("Linux", "aarch64"): (
+        "linux_arm64",
+        "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6",
+    ),
     ("Linux", "x86_64"): (
         "linux_amd64",
         "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",

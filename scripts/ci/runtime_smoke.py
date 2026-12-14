@@ -22,14 +22,13 @@ else:
     # The injection decorator resolves this annotation at runtime.
     from runtime_smoke_service import SmokeService  # noqa: TC002
 from titancore import Application
+from titancore.config import Repository
 from titancore.foundation import ApplicationLifecycleError
 from titancore.foundation.bootstrap import default_bootstrappers
 from titancore.foundation.http import FromContainer, Kernel, inject
 
 if TYPE_CHECKING:
     from httpx2 import Client
-
-    from titancore.config import Repository
 
 HTTP_OK = 200
 
@@ -47,7 +46,7 @@ def main() -> int:
     application.register(SmokeProvider())
     kernel = Kernel(application)
     application.bootstrap_with(default_bootstrappers())
-    config = cast("Repository", application["config"])
+    config = cast("Repository", application.make(Repository))
     config.set("app.name", "Installed Titancore")
 
     @kernel.asgi.get("/health")

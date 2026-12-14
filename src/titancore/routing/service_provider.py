@@ -60,17 +60,21 @@ class RoutingServiceProvider(Provider):
         self._router = cast("Router", router)
         self._loaded = True
 
-    def load_api_routes(self, base_path: Path) -> Router:
+    def load_api_routes(
+        self, base_path: Path, source: Path | None = None
+    ) -> Router:
         """Discover and register the conventional API route file.
 
         Args:
             base_path: Trusted application root containing ``routes``.
+            source: Custom routes file path, or ``None`` for the
+                conventional ``routes/api.py`` location.
 
         Returns:
             The application router after route declarations are loaded.
         """
         if not self._loaded:
-            discover_api_routes(base_path, self._router)
+            discover_api_routes(base_path, self._router, source)
             self._loaded = True
 
         return self._router

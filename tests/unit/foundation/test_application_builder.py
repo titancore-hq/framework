@@ -296,3 +296,41 @@ def test_with_routing_rejects_invalid_commands_path(tmp_path: Path) -> None:
 
     with pytest.raises(TypeError, match="Commands must be"):
         application.with_routing(commands=123)  # type: ignore[arg-type]
+
+
+def test_create_serves_routes_from_builder_api_path(tmp_path: Path) -> None:
+    """Load API declarations from the builder-supplied routes file.
+
+    Args:
+        tmp_path: Isolated application root with a custom routes file.
+    """
+    routes_path = tmp_path / "custom_api.py"
+    routes_path.write_text(
+        "from titancore.facades import Route\n\n\n"
+        "async def custom() -> dict[str, str]:\n"
+        '    """Return the custom-route payload."""\n'
+        '    return {"route": "custom"}\n\n\n'
+        'Route.get("/custom", custom)\n',
+        encoding="utf-8",
+    )
+    application = Application.configure(tmp_path).with_routing(api=routes_path)
+
+    with TestClient(application.create()) as client:
+        response = client.get("/custom")
+
+    assert response.status_code == HTTP_OK
+    assert response.json() == {"route": "custom"}
+
+
+def test_with_routing_rejects_invalid_api_declaration(
+    tmp_path: Path,
+) -> None:
+    """Reject API declarations that are neither routers nor paths.
+
+    Args:
+        tmp_path: Isolated application root for the composed application.
+    """
+    application = Application.configure(tmp_path)
+
+    with pytest.raises(TypeError, match="API routes must be"):
+        application.with_routing(api=123)  # type: ignore[arg-type]

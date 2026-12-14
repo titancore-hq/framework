@@ -30,6 +30,15 @@ class StructuralApplication(Container):
         return Path("titancore")
 
     @property
+    def api_path(self) -> None:
+        """Return no API routes path for structural inspection.
+
+        Returns:
+            ``None`` because the conventional location applies here.
+        """
+        return None
+
+    @property
     def commands_path(self) -> None:
         """Return no commands path for structural inspection.
 
@@ -224,6 +233,7 @@ def test_application_protocol_exposes_expected_public_names() -> None:
         "base_path",
         "environment_file_path",
         "routing_router",
+        "api_path",
         "commands_path",
         "health_paths",
         "middleware",

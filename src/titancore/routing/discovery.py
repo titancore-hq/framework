@@ -30,14 +30,20 @@ if TYPE_CHECKING:
 _REGISTER_HOOK = "register_routes"
 
 
-def discover_api_routes(base_path: Path, router: Router) -> None:
-    """Load ``routes/api.py`` when the application provides it.
+def discover_api_routes(
+    base_path: Path, router: Router, source: Path | None = None
+) -> None:
+    """Load the conventional API routes file when the application provides it.
 
     Args:
         base_path: Trusted application root containing ``routes``.
         router: Router receiving declarations from the file.
+        source: Custom routes file path, or ``None`` for the
+            conventional ``routes/api.py`` location.
     """
-    candidate = base_path / "routes" / "api.py"
+    candidate = (
+        source if source is not None else base_path / "routes" / "api.py"
+    )
     if candidate.is_file():
         _load_route_module(candidate, base_path, router)
 

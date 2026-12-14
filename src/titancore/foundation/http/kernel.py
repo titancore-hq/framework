@@ -86,7 +86,7 @@ class Kernel:
         if configured_router is not None:
             self._route_provider.use_router(configured_router)
         router = self._route_provider.load_api_routes(
-            self._application.base_path
+            self._application.base_path, app.api_path
         )
         controllers = Provider()
         selected: set[type] = set()

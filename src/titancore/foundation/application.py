@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Self, cast
 from titancore.config import Repository as ConfigRepository
 from titancore.container import Container, Provider
 from titancore.contracts import Application as ApplicationContract
-from titancore.contracts.routing import Router as RouterContract
 from titancore.facades import App
 from titancore.foundation.exceptions import ApplicationLifecycleError
 from titancore.foundation.http.kernel import Kernel as HttpKernel
@@ -30,6 +29,7 @@ if TYPE_CHECKING:
 
     from titancore.contracts.foundation.application import MiddlewareSpec
     from titancore.contracts.foundation.bootstrapper import Bootstrapper
+    from titancore.contracts.routing import Router as RouterContract
 
 
 def _is_provider_type(value: object) -> TypeGuard[type[Provider]]:
@@ -157,7 +157,6 @@ class Application(Container, ApplicationContract):
         self._booted_callbacks: list[Callable[[Self], object]] = []
         self._terminating_callbacks: list[Callable[[Self], object]] = []
         self._routing_router: RouterContract | None = None
-        self._api_path: Path | None = None
         self._commands_path: Path | None = None
         self._health_paths: tuple[str, ...] = ()
         self._middleware: tuple[MiddlewareSpec, ...] = ()
@@ -358,22 +357,21 @@ class Application(Container, ApplicationContract):
     def with_routing(
         self,
         *,
-        api: RouterContract | str | Path | None = None,
+        api: RouterContract | None = None,
         commands: str | Path | None = None,
         health: Iterable[str] = (),
     ) -> Self:
         """Supply HTTP route catalogs, console routes, and health paths.
 
         The HTTP kernel consumes this configuration when it compiles
-        routes. Supplying an API router or routes file replaces
-        ``routes/api.py`` discovery. The console kernel loads the
-        commands file instead of the conventional
+        routes. Supplying an API router replaces ``routes/api.py``
+        discovery. The console
+        kernel loads the commands file instead of the conventional
         ``routes/console.py`` when one is supplied.
 
         Args:
-            api: Router whose declarations the HTTP kernel compiles,
-                or a routes file path loaded instead of discovering
-                ``routes/api.py``.
+            api: Router whose declarations the HTTP kernel compiles
+                instead of discovering ``routes/api.py``.
             commands: Console routes file path, resolved against the
                 application root when relative.
             health: Absolute paths served as simple health endpoints.
@@ -382,8 +380,7 @@ class Application(Container, ApplicationContract):
             This application for fluent composition.
 
         Raises:
-            TypeError: If ``api`` is neither a router nor a path, or
-                ``commands`` is not a string or path.
+            TypeError: If ``commands`` is not a string or path.
             ValueError: If a health path is not an absolute path.
         """
         for health_path in health:
@@ -391,21 +388,7 @@ class Application(Container, ApplicationContract):
                 message = "Health routes must be absolute paths."
                 raise ValueError(message)
         if api is not None:
-            api_candidate = cast("object", api)
-            if isinstance(api_candidate, (str, Path)):
-                candidate_path = Path(api_candidate)
-                self._api_path = (
-                    candidate_path
-                    if candidate_path.is_absolute()
-                    else self._base_path / candidate_path
-                )
-                self._routing_router = None
-            elif isinstance(api_candidate, RouterContract):
-                self._routing_router = api_candidate
-                self._api_path = None
-            else:
-                message = "API routes must be a router or a path."
-                raise TypeError(message)
+            self._routing_router = api
         if commands is not None:
             commands_candidate = cast("object", commands)
             if not isinstance(commands_candidate, (str, Path)):
@@ -504,16 +487,6 @@ class Application(Container, ApplicationContract):
             Supplied router, or ``None`` for file-based discovery.
         """
         return self._routing_router
-
-    @property
-    def api_path(self) -> Path | None:
-        """Return the builder-supplied API routes file path, if any.
-
-        Returns:
-            Resolved API routes file, or ``None`` for the conventional
-            ``routes/api.py`` location.
-        """
-        return self._api_path
 
     @property
     def commands_path(self) -> Path | None:

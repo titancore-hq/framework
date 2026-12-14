@@ -158,29 +158,18 @@ class Application(Container, Protocol):
         """
         ...
 
-    @property
-    def api_path(self) -> Path | None:
-        """Get the builder-supplied API routes file path, if any.
-
-        Returns:
-            Resolved API routes file, or ``None`` for the conventional
-            ``routes/api.py`` location.
-        """
-        ...
-
     def with_routing(
         self,
         *,
-        api: Router | str | Path | None = None,
+        api: Router | None = None,
         commands: str | Path | None = None,
         health: Iterable[str] = (),
     ) -> Self:
         """Supply the HTTP route catalogs, console routes, and health paths.
 
         Args:
-            api: Router whose declarations the HTTP kernel compiles, or
-                a routes file path loaded instead of discovering
-                ``routes/api.py``.
+            api: Router whose declarations the HTTP kernel compiles
+                instead of discovering ``routes/api.py``.
             commands: Console routes file loaded by the console kernel
                 instead of the conventional ``routes/console.py``.
             health: Absolute paths served as simple health endpoints.

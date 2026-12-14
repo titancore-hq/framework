@@ -81,6 +81,7 @@ def test_application_public_methods_use_snake_case() -> None:
         "instance",
         "load_environment_from",
         "make",
+        "native_container",
         "path",
         "rebind",
         "resolved",

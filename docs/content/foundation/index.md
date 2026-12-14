@@ -140,16 +140,16 @@ application.bootstrap_with((LoadConfiguration,))
 ```
 
 Each bootstrapper creates and binds the repositories it owns through the
-application's public container API. Access them with `application["env"]` and
-`application["config"]`.
+application's public container API. Access them with `application[Env]` and
+`application[Repository]`.
 
 Register framework-shaped lifecycle callbacks with `booting`, `booted`, and
 `terminating`:
 
 ```python
 application.booting(lambda app: app.with_providers(AppServiceProvider))
-application.booted(lambda app: app["config"].set("app.ready", True))
-application.terminating(lambda app: app["config"].set("app.closed", True))
+application.booted(lambda app: app[Repository].set("app.ready", True))
+application.terminating(lambda app: app[Repository].set("app.closed", True))
 ```
 
 ## Logging and exceptions
@@ -178,7 +178,7 @@ access:
 from titancore.facades import Log
 
 Log.info("job started", {"job": "example"})
-application["log"].channel("single").info("written to disk")
+application[LogManager].channel("single").info("written to disk")
 ```
 
 The other retained facades follow the same small proxy pattern: `App` exposes
@@ -189,7 +189,7 @@ not create a second registry or hide transaction ownership.
 The HTTP kernel reports unexpected errors through the shared exception
 handler and sends a generic error response. FastAPI handles expected HTTP
 errors and validation errors. Exception reporting follows the manager's
-current default channel. The logger resolved from `application["logger"]`
+current default channel. The logger resolved from `application[Logger]`
 identifies the channel selected during bootstrap. Context added through the
 manager or a logger stays local to the current execution context.
 

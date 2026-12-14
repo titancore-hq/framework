@@ -16,6 +16,7 @@ from titancore.auth import Authenticate, AuthServiceProvider, JWTGuard
 from titancore.auth.exceptions import AuthenticationError
 from titancore.authorization import Authorize
 from titancore.authorization import Gate as ApplicationGate
+from titancore.config import Repository
 from titancore.contracts.auth import Guard, UserProvider
 from titancore.contracts.authorization import Gate as GateContract
 from titancore.facades import Auth, Gate
@@ -27,8 +28,6 @@ from titancore.routing import Router
 
 if TYPE_CHECKING:
     from httpx2 import Client
-
-    from titancore.config import Repository
 
 pytestmark = [pytest.mark.integration, pytest.mark.architecture]
 HTTP_OK = 200
@@ -48,7 +47,7 @@ def auth_api(
     """
     app = Application(tmp_path)
     app.bootstrap_with(default_bootstrappers())
-    config = cast("Repository", app["config"])
+    config = cast("Repository", app.make(Repository))
     config.set("auth.jwt.secret", "a" * 32)
     config.set("hashing", {"driver": "bcrypt", "rounds": 4})
     user = AuthUser(
@@ -97,9 +96,9 @@ def test_authentication_and_authorization_on_api_routes(
         guard = cast("JWTGuard", app.make(JWTGuard))
         gate = cast("ApplicationGate", app.make(ApplicationGate))
         assert app.make(Guard) is guard
-        assert app.make("auth") is guard
+        assert app.make(Guard) is guard
         assert app.make(GateContract) is gate
-        assert app.make("gate") is gate
+        assert app.make(GateContract) is gate
         gate.define("read", read)
         missing = client.get("/profile")
         assert missing.status_code == HTTP_UNAUTHENTICATED

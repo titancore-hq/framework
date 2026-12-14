@@ -31,6 +31,7 @@ def test_container_contract_declares_framework_registration_operations() -> (
         "get",
         "forget_instance",
         "flush",
+        "native_container",
     }
 
     assert expected <= set(Container.__dict__)

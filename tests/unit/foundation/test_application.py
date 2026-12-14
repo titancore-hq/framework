@@ -130,14 +130,14 @@ def test_application_repositories_are_bound_during_bootstrap(
     application = Application(base_path=tmp_path)
 
     with pytest.raises(ApplicationLifecycleError):
-        _ = application["env"]
+        _ = application[Env]
     with pytest.raises(ApplicationLifecycleError):
-        _ = application["config"]
+        _ = application[Repository]
 
     application.bootstrap_with(default_bootstrappers())
 
-    assert isinstance(application["env"], Env)
-    assert isinstance(application["config"], Repository)
+    assert isinstance(application[Env], Env)
+    assert isinstance(application[Repository], Repository)
 
 
 def test_application_exposes_environment_file_configuration(
@@ -286,6 +286,7 @@ async def test_startup_failure_clears_the_application_facade(
     """
     application = Application()
     monkeypatch.setattr(application, "_native", FailingNative())
+    monkeypatch.setattr(application, "_dirty", False)
 
     with pytest.raises(
         RuntimeError,

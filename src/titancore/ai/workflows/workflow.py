@@ -17,7 +17,7 @@ from collections.abc import (
 )
 from contextlib import aclosing
 from functools import partial
-from typing import Any, Self, cast
+from typing import Any, Protocol, Self, cast
 
 from langchain_core.runnables import RunnableConfig
 
@@ -44,6 +44,52 @@ from titancore.contracts.ai.workflow import Workflow as WorkflowContract
 # Native state schemas use runtime TypedDict introspection. Keep that dynamic
 # typing at this boundary while preserving StateT on the public adapter.
 type _CompiledGraph = CompiledStateGraph[Any, None, Any, Any]
+
+
+class _InvocableGraph(Protocol):
+    """Invocation subset of the native compiled graph used here.
+
+    The native overloads stay behind this narrow protocol boundary.
+    """
+
+    def ainvoke(
+        self, data: object, config: object = None, **kwargs: object
+    ) -> Awaitable[object]:
+        """Run the graph once with durable execution.
+
+        Args:
+            data: Graph input state or resume command.
+            config: Runnable configuration for this invocation.
+            kwargs: Native execution options such as durability.
+
+        Returns:
+            The resulting graph state output.
+        """
+        ...
+
+
+class _Builder(Protocol):
+    """Compile-step subset of the native graph builder used here.
+
+    The native compile overload stays behind this narrow boundary.
+    """
+
+    def compile(
+        self,
+        *,
+        checkpointer: object = None,
+        interrupt_before: Sequence[str] | None = None,
+    ) -> _CompiledGraph:
+        """Compile the assembled graph into an executable graph.
+
+        Args:
+            checkpointer: Durable checkpoint saver for thread state.
+            interrupt_before: Nodes to pause before executing.
+
+        Returns:
+            The compiled executable graph.
+        """
+        ...
 
 
 class Workflow[StateT](WorkflowContract[StateT]):
@@ -156,7 +202,7 @@ class Workflow[StateT](WorkflowContract[StateT]):
             key: value if value is not None else END
             for key, value in paths.items()
         }
-        self._builder.add_conditional_edges(  # type: ignore
+        self._builder.add_conditional_edges(
             source, cast("Any", condition), destinations
         )
         return self
@@ -279,7 +325,8 @@ class Workflow[StateT](WorkflowContract[StateT]):
         graph = await self._graph()
         # Synchronous durability commits each checkpoint before later work.
         # The native overload leaves its optional Command generic unspecified.
-        result = await graph.ainvoke(  # type: ignore
+        invoke = cast("_InvocableGraph", graph).ainvoke
+        result = await invoke(
             cast("dict[str, object]", data),
             self._config(thread_id),
             durability="sync",
@@ -303,9 +350,8 @@ class Workflow[StateT](WorkflowContract[StateT]):
             raise AIError(MISSING_THREAD_MESSAGE)
         graph = await self._graph()
         # The native overload leaves its optional Command generic unspecified.
-        result = await graph.ainvoke(  # type: ignore
-            None, self._config(thread_id), durability="sync"
-        )
+        invoke = cast("_InvocableGraph", graph).ainvoke
+        result = await invoke(None, self._config(thread_id), durability="sync")
         self._resources.logger.info(
             "AI workflow advanced.", context={"workflow": self._name}
         )
@@ -405,7 +451,8 @@ class Workflow[StateT](WorkflowContract[StateT]):
         if self._compiled is None:
             if self._last is not None:
                 self._builder.set_finish_point(self._last)
-            self._compiled = self._builder.compile(  # type: ignore
+            builder = cast("_Builder", self._builder)
+            self._compiled = builder.compile(
                 checkpointer=saver, interrupt_before=self._pause
             )
         return self._compiled

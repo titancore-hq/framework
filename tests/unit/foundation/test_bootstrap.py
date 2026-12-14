@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from titancore.config import Repository
 from titancore.foundation.bootstrap import (
     LoadConfiguration,
     LoadEnvironmentVariables,
@@ -15,7 +16,6 @@ from titancore.foundation.bootstrap import (
 from titancore.support import Env
 
 if TYPE_CHECKING:
-    from titancore.config import Repository
     from titancore.contracts import Application
 
 pytestmark = pytest.mark.unit
@@ -115,7 +115,7 @@ def test_loader_reads_dotenv_values_and_process_overrides(
     application = FakeApplication(environment_file)
     LoadEnvironmentVariables().bootstrap(cast("Application", application))
 
-    environment = cast("Env", application["env"])
+    environment = cast("Env", application[Env])
     assert environment.string("TITANCORE_NAME") == "from-process"
     assert environment.boolean("TITANCORE_ENABLED") is True
     assert environment.get("TITANCORE_NULL") is None
@@ -132,7 +132,7 @@ def test_loader_ignores_unset_dotenv_entries(tmp_path: Path) -> None:
 
     LoadEnvironmentVariables().bootstrap(cast("Application", application))
 
-    environment = cast("Env", application["env"])
+    environment = cast("Env", application[Env])
     assert not environment.has("TITANCORE_UNSET")
 
 
@@ -151,7 +151,7 @@ def test_configuration_loader_reads_yaml_groups(tmp_path: Path) -> None:
 
     LoadConfiguration().bootstrap(cast("Application", application))
 
-    configuration = cast("Repository", application["config"])
+    configuration = cast("Repository", application[Repository])
     assert configuration("app.name") == "Titancore"
     assert configuration.boolean("app.debug") is False
 
@@ -170,7 +170,7 @@ def test_configuration_loader_treats_empty_yaml_as_an_empty_group(
 
     LoadConfiguration().bootstrap(cast("Application", application))
 
-    configuration = cast("Repository", application["config"])
+    configuration = cast("Repository", application[Repository])
     assert configuration.dict("app") == {}
 
 

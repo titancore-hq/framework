@@ -30,7 +30,6 @@ class EventsServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(Dispatcher, DispatcherContract)
-        self.alias_service(Dispatcher, "events")
 
     @provide(scope=Scope.APP)
     async def provide_dispatcher(

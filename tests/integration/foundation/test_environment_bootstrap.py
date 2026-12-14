@@ -4,15 +4,13 @@ This declaration defines a documented Titancore boundary.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import pytest
 
 from titancore import Application
 from titancore.foundation.bootstrap import default_bootstrappers
-
-if TYPE_CHECKING:
-    from titancore.support import Env
+from titancore.support import Env
 
 pytestmark = [pytest.mark.integration, pytest.mark.architecture]
 
@@ -40,7 +38,7 @@ async def test_application_bootstrap_loads_environment_before_services(
 
     async with application:
         assert application.has_been_bootstrapped()
-        environment = cast("Env", application["env"])
+        environment = cast("Env", application[Env])
         assert environment.boolean("TITANCORE_FEATURE") is True
         assert environment.string("TITANCORE_LABEL") == "from-process"
         assert application.services is not None

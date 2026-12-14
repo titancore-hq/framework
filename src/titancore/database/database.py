@@ -95,7 +95,7 @@ class Database(DatabaseContract):
             else:
                 await raw_session.commit()
         # Publish only after commit succeeds and the connection is released.
-        await session._committed()  # type: ignore  # noqa: SLF001
+        await session.committed()
 
     async def dispose(self) -> None:
         """Dispose the SQLAlchemy pool and make this database terminal.

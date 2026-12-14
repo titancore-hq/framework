@@ -6,7 +6,7 @@ Checkpoints use independent persistent keys rather than cache TTLs or flushes.
 from asyncio import Lock
 from collections.abc import Mapping
 from math import isfinite
-from typing import cast
+from typing import Protocol, cast
 from urllib.parse import quote
 
 from langgraph.checkpoint.redis.aio import AsyncRedisSaver
@@ -19,6 +19,15 @@ from titancore.ai.exceptions import (
 )
 from titancore.cache.repository import Repository
 from titancore.config import Repository as ConfigRepository
+
+
+class _ConnectionPool(Protocol):
+    """Connection settings subset of the native Redis pool used here.
+
+    The native pool attributes stay behind this narrow boundary.
+    """
+
+    connection_kwargs: dict[str, object]
 
 
 class RedisCheckpointer:
@@ -77,13 +86,11 @@ class RedisCheckpointer:
             if self._saver is None:
                 cache = self._cache
                 namespace = quote(cache.prefix, safe="")
-                # This private handoff borrows the cache-owned native pool.
-                client = cache._native_client()  # type: ignore  # noqa: SLF001
+                # This handoff borrows the cache-owned native pool.
+                client = cache.native_client()
                 pool = client.connection_pool
-                settings = cast(
-                    "dict[str, object]",
-                    pool.connection_kwargs,  # type: ignore
-                )
+                pooled = cast("_ConnectionPool", pool)
+                settings = pooled.connection_kwargs
                 if settings.get("db", 0) != 0:
                     raise AIError(DATABASE_MESSAGE)
                 # Cache escaping cannot produce the reserved %40ai namespace.

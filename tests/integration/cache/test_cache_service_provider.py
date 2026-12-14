@@ -46,7 +46,7 @@ async def test_cache_provider_binds_repository_and_facade(
         repository = await application.get(Repository)
         assert await Cache.repository() is repository
         assert await application.get(CacheRepository) is repository
-        assert await application.get("cache") is repository
+        assert await application.get(CacheRepository) is repository
         assert await repository.get("answer") == ANSWER
         await repository.flush()
     finally:

@@ -1,6 +1,7 @@
 """Expose framework input access over Starlette's request parser.
 
-Nested input lookup reuses the shared array support utilities.
+Nested input lookup uses small local helpers over plain mappings
+and sequences.
 """
 
 from collections.abc import Mapping
@@ -15,7 +16,7 @@ from titancore.contracts.http.request import Request as RequestContract
 from titancore.contracts.http.types import FilesystemResolver
 from titancore.http.exceptions import RequestParsingError
 from titancore.http.uploaded_file import UploadedFile
-from titancore.support import Arr
+from titancore.support.paths import nested_forget, nested_get, nested_has
 from titancore.validation.factory import Factory as ValidationFactory
 
 if TYPE_CHECKING:
@@ -126,7 +127,7 @@ class Request(RequestContract):
             Query input or the fallback.
         """
         values = dict(self._request.query_params)
-        return values if key is None else Arr.get(values, key, default)
+        return values if key is None else nested_get(values, key, default)
 
     async def json(
         self, key: str | None = None, default: object = None
@@ -147,7 +148,7 @@ class Request(RequestContract):
             value: object = await self._request.json()
         except (JSONDecodeError, UnicodeDecodeError) as error:
             raise RequestParsingError from error
-        return value if key is None else Arr.get(value, key, default)
+        return value if key is None else nested_get(value, key, default)
 
     async def all(self) -> dict[str, object]:
         """Combine query input with structured body fields.
@@ -189,7 +190,7 @@ class Request(RequestContract):
             Input value or the fallback.
         """
         values = await self.all()
-        return values if key is None else Arr.get(values, key, default)
+        return values if key is None else nested_get(values, key, default)
 
     async def validate(
         self, schema: "type[BaseModel]", *, strict: bool | None = None
@@ -216,10 +217,10 @@ class Request(RequestContract):
         Returns:
             Whether the field exists.
         """
-        return Arr.has(await self.all(), key)
+        return nested_has(await self.all(), key)
 
     async def only(self, keys: list[str]) -> dict[str, object]:
-        """Select fields using the shared array helper.
+        """Select only the requested top-level fields.
 
         Args:
             keys: Field paths to select.
@@ -227,10 +228,12 @@ class Request(RequestContract):
         Returns:
             Selected input fields.
         """
-        return Arr.only(await self.all(), keys)
+        values = await self.all()
+        wanted = set(keys)
+        return {key: value for key, value in values.items() if key in wanted}
 
     async def except_(self, keys: list[str]) -> dict[str, object]:
-        """Remove fields using the shared array helper.
+        """Remove the requested direct or nested fields.
 
         Args:
             keys: Field paths to omit.
@@ -238,7 +241,10 @@ class Request(RequestContract):
         Returns:
             Remaining input fields.
         """
-        return Arr.except_(await self.all(), keys)
+        values = dict(await self.all())
+        for key in keys:
+            nested_forget(values, key)
+        return values
 
     async def file(self, key: str) -> UploadedFile | None:
         """Read one parsed multipart upload.

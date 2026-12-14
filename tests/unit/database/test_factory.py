@@ -87,3 +87,17 @@ def test_factory_relationships() -> None:
     assert isinstance(family, Author)
     assert len(family.articles) == count
     assert all(item.author is family for item in family.articles)
+
+
+def test_model_fill_assigns_mapped_attributes() -> None:
+    """Assign mapped attributes fluently and reject unknown keys.
+
+    Filling returns the same instance without persisting anything.
+    """
+    author = Author(name="before")
+
+    assert author.fill({"name": "after"}) is author
+    assert author.name == "after"
+
+    with pytest.raises(AttributeError, match="no mapped attribute"):
+        author.fill({"missing": "value"})

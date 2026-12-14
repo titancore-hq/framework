@@ -41,7 +41,6 @@ class LoadEnvironmentVariables:
             {key: Env.normalize(value) for key, value in values.items()}
         )
         app.instance(Env, environment)
-        app.alias(Env, "env")
         EnvFacade.set_repository(environment)
         if hasattr(app, "terminating"):
             app.terminating(

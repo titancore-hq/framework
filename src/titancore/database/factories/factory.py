@@ -62,9 +62,7 @@ class Factory[ModelT: Model](FactoryContract[ModelT], ABC):
         if count < 0:
             message = "Factory counts must be nonnegative."
             raise ValueError(message)
-        result = copy(self)
-        result._count = count  # noqa: SLF001
-        return result
+        return self._clone(_count=count)
 
     def state(
         self,
@@ -76,12 +74,11 @@ class Factory[ModelT: Model](FactoryContract[ModelT], ABC):
         Args:
             attributes: State applied after the definition.
         """
-        result = copy(self)
-        result._states = (  # noqa: SLF001
+        states = (
             *self._states,
             attributes if callable(attributes) else dict(attributes),
         )
-        return result
+        return self._clone(_states=states)
 
     def after_making(self, callback: Callable[[ModelT], None]) -> Self:
         """Append a synchronous callback after native model construction.
@@ -89,9 +86,7 @@ class Factory[ModelT: Model](FactoryContract[ModelT], ABC):
         Args:
             callback: Application model customization callback.
         """
-        result = copy(self)
-        result._after_making = (*self._after_making, callback)  # noqa: SLF001
-        return result
+        return self._clone(_after_making=(*self._after_making, callback))
 
     def after_creating(self, callback: Callable[[ModelT], object]) -> Self:
         """Append a sync or async callback after persistence commits.
@@ -99,11 +94,20 @@ class Factory[ModelT: Model](FactoryContract[ModelT], ABC):
         Args:
             callback: Application callback over the committed model.
         """
+        callbacks = (*self._after_creating, callback)
+        return self._clone(_after_creating=callbacks)
+
+    def _clone(self, **changes: object) -> Self:
+        """Copy this factory with the given state fields replaced.
+
+        Args:
+            changes: Private state fields to replace on the copy.
+
+        Returns:
+            The modified copy; this factory remains unchanged.
+        """
         result = copy(self)
-        result._after_creating = (  # noqa: SLF001
-            *self._after_creating,
-            callback,
-        )
+        vars(result).update(changes)
         return result
 
     def for_(self, parent: Model, relationship: str) -> Self:

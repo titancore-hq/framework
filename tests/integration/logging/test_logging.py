@@ -46,7 +46,7 @@ def test_http_kernel_reports_unhandled_errors_to_configured_channel(
         raise ValueError(REQUEST_ERROR)
 
     asgi = kernel.asgi
-    manager = application["log"]
+    manager = application[LogManager]
     with TestClient(asgi, raise_server_exceptions=False) as client:
         response = client.get("/failure")
 

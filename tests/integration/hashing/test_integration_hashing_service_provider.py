@@ -29,7 +29,7 @@ async def test_hashing_provider_and_facade(tmp_path: Path) -> None:
     async with app:
         manager = await app.get(HashManager)
         assert await app.get(HashManagerContract) is manager
-        assert await app.get("hash") is manager
+        assert await app.get(HashManagerContract) is manager
         assert await Hash.manager() is manager
         assert await Hash.driver() is manager.driver()
         encoded = await Hash.make("secret")

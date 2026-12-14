@@ -34,7 +34,6 @@ class CacheServiceProvider(Provider):
             scope=Scope.APP,
         )
         self.alias_service(Repository, CacheRepository)
-        self.alias_service(Repository, "cache")
 
     async def provide_configured_cache(
         self, config: ConfigRepository

@@ -10,6 +10,7 @@ from functools import wraps
 from typing import TYPE_CHECKING, cast
 
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
 
 from titancore.routing.exceptions import (
     INVALID_ACTION_ERROR,
@@ -22,12 +23,14 @@ from titancore.routing.exceptions import (
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
+    from dishka import AsyncContainer
+
 _CONTROLLER_ACTION_PARTS = 2
 
 
 def resolve_action(
     action: object,
-    resolver: Callable[..., object] | None,
+    resolver: Callable[[AsyncContainer | None, object], object] | None,
 ) -> Callable[..., object]:
     """Return a FastAPI endpoint for one route declaration.
 
@@ -58,13 +61,24 @@ def resolve_action(
     if target is None or not callable(target):
         raise RouteCompilationError(INVALID_CONTROLLER_ACTION_ERROR)
 
+    signature, parameters, declared_request = _endpoint_signature(
+        controller, method_name, target
+    )
+
     @wraps(target)
     async def invoke(*args: object, **kwargs: object) -> object:
         """Resolve one controller and invoke its selected action.
 
         The wrapper preserves the selected method's FastAPI signature.
+        The request container travels with the injected request instead
+        of a kernel context variable.
         """
-        instance = await _await_result(resolver(controller))
+        request = kwargs.get("request")
+        if not declared_request:
+            kwargs.pop("request", None)
+        state = getattr(request, "state", None)
+        container = getattr(state, "dishka_container", None)
+        instance = await _await_result(resolver(container, controller))
         bound = cast("Callable[..., object]", getattr(instance, method_name))
         if inspect.iscoroutinefunction(bound):
             result: object = bound(*args, **kwargs)
@@ -73,15 +87,46 @@ def resolve_action(
 
         return await _await_result(result)
 
-    signature = inspect.signature(target)
-    parameters = tuple(signature.parameters.values())
-    descriptor = inspect.getattr_static(controller, method_name)
-    if isinstance(controller, type) and inspect.isfunction(descriptor):
-        parameters = parameters[1:]
     invoke.__dict__["__signature__"] = signature.replace(
         parameters=parameters,
     )
     return invoke
+
+
+def _endpoint_signature(
+    controller: object, method_name: str, target: object
+) -> tuple[inspect.Signature, tuple[inspect.Parameter, ...], bool]:
+    """Build the endpoint signature for one controller action.
+
+    A leading ``Request`` parameter is synthesized unless the action
+    declares one itself, so the wrapper can reach the request container
+    without a kernel context variable.
+
+    Args:
+        controller: Controller class or instance declaring the action.
+        method_name: Name of the action method on the controller.
+        target: Callable action resolved from the controller.
+
+    Returns:
+        The target signature, wrapper parameters, and whether the
+        action itself declares a ``request`` parameter.
+    """
+    signature = inspect.signature(cast("Callable[..., object]", target))
+    parameters = tuple(signature.parameters.values())
+    descriptor = inspect.getattr_static(controller, method_name)
+    if isinstance(controller, type) and inspect.isfunction(descriptor):
+        parameters = parameters[1:]
+    declared_request = "request" in {p.name for p in parameters}
+    if not declared_request:
+        parameters = (
+            inspect.Parameter(
+                "request",
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                annotation=Request,
+            ),
+            *parameters,
+        )
+    return signature, parameters, declared_request
 
 
 async def _await_result(result: object) -> object:

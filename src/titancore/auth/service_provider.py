@@ -39,9 +39,7 @@ class AuthServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(JWTGuard, GuardContract)
-        self.alias_service(JWTGuard, "auth")
         self.alias_service(Gate, GateContract)
-        self.alias_service(Gate, "gate")
 
     @provide(scope=Scope.APP)
     def provide_gate(self, guard: Guard, config: Repository) -> Gate:

@@ -46,7 +46,7 @@ async def test_factory_contract_aliases_and_facade(tmp_path: Path) -> None:
     async with application:
         factory = await application.get(Factory)
         assert application.make(ValidationFactoryContract) is factory
-        assert application["validator"] is factory
+        assert application[Factory] is factory
         assert Validator.factory() is factory
         outcome = Validator.make({"name": "Ada", "age": "21"}, CreateProfile)
         assert outcome.passes()

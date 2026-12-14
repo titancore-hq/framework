@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
+from titancore.config import Repository
 from titancore.contracts.foundation import (
     ExceptionHandler as ExceptionHandlerContract,
 )
@@ -18,7 +19,6 @@ from titancore.foundation.exception_handler import ExceptionHandler
 from titancore.logging import Logger, LogManager
 
 if TYPE_CHECKING:
-    from titancore.config import Repository
     from titancore.contracts import Application
 
 
@@ -34,7 +34,7 @@ class LoadLogging:
         Args:
             app: Application whose configuration and root are available.
         """
-        config = cast("Repository", app["config"])
+        config = cast("Repository", app.make(Repository))
         values = config.get("logging", {})
         logging_config: Mapping[str, object] = {}
         if isinstance(values, Mapping):
@@ -44,13 +44,10 @@ class LoadLogging:
         handler = ExceptionHandler(manager.channel)
 
         app.instance(LogManager, manager)
-        app.alias(LogManager, "log")
         app.alias(LogManager, LogManagerContract)
         app.instance(Logger, logger)
-        app.alias(Logger, "logger")
         app.alias(Logger, LoggerContract)
         app.instance(ExceptionHandler, handler)
-        app.alias(ExceptionHandler, "exception_handler")
         app.alias(ExceptionHandler, ExceptionHandlerContract)
         app.terminating(lambda _application: Log.clear_manager(manager))
         Log.set_manager(manager)

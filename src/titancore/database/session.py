@@ -49,10 +49,12 @@ class DatabaseSession(DatabaseSessionContract):
         """
         self._commit_callbacks.append(callback)
 
-    async def _committed(self) -> None:
+    async def committed(self) -> None:
         """Run callbacks after the native transaction and connection close.
 
-        Callbacks are discarded after their single delivery attempt.
+        The owning database context calls this once the surrounding
+        transaction has committed successfully. Callbacks are discarded
+        after their single delivery attempt.
         """
         callbacks, self._commit_callbacks = self._commit_callbacks, []
         for callback in callbacks:

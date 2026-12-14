@@ -9,6 +9,7 @@ import gc
 import numbers
 from collections.abc import Callable, Sized
 from threading import Lock
+from typing import cast, overload
 
 from titancore.support.callbacks import reject_awaitable, resolve_awaitable
 from titancore.support.higher_order_tap_proxy import HigherOrderTapProxy
@@ -81,10 +82,61 @@ async def tap_async[T](candidate: T, callback: Callable[[T], object]) -> T:
     return candidate
 
 
+@overload
+def value[T](candidate: Callable[[], T]) -> T:
+    """Resolve a lazy value from its zero-argument callable.
+
+    The callable is invoked exactly once to produce the value.
+    """
+
+
+@overload
+def value[T](candidate: T) -> T:
+    """Return a plain value unchanged.
+
+    Non-callable candidates pass through without invocation.
+    """
+
+
+def value(candidate: object) -> object:
+    """Return a value, invoking it first when it is callable.
+
+    Args:
+        candidate: Value or zero-argument callable producing it.
+
+    Returns:
+        The resolved value.
+    """
+    return candidate() if callable(candidate) else candidate
+
+
+def transform[T, R](
+    candidate: T | None,
+    callback: Callable[[T], R],
+    default: R | Callable[[], R] | None = None,
+) -> R | None:
+    """Transform a present value or fall back when it is ``None``.
+
+    Args:
+        candidate: Value to transform.
+        callback: Callable applied to present values.
+        default: Fallback value or callable used for ``None`` inputs.
+
+    Returns:
+        The transformed value, or the resolved fallback.
+    """
+    if candidate is None:
+        resolved_default = default() if callable(default) else default
+        return cast("R | None", resolved_default)
+    return callback(candidate)
+
+
 __all__ = [
     "HigherOrderTapProxy",
     "blank",
     "collect_garbage",
     "tap",
     "tap_async",
+    "transform",
+    "value",
 ]

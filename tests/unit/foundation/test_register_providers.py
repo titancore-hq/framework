@@ -14,12 +14,21 @@ from tests.fixtures.auth_user_provider import AuthUserProvider
 from titancore import Application
 from titancore.config import Repository
 from titancore.container import Provider, Scope, provide
+from titancore.contracts.ai import AIManager as AIManagerContract
 from titancore.contracts.auth import Guard as GuardContract
 from titancore.contracts.auth.user_provider import UserProvider
+from titancore.contracts.cache import CacheRepository
 from titancore.contracts.concurrency import (
     ConcurrencyManager as ConcurrencyManagerContract,
 )
 from titancore.contracts.database import Database as DatabaseContract
+from titancore.contracts.events import Dispatcher as DispatcherContract
+from titancore.contracts.hashing import HashManager as HashManagerContract
+from titancore.contracts.parallel import (
+    ParallelManager as ParallelManagerContract,
+)
+from titancore.contracts.queue import QueueManager as QueueManagerContract
+from titancore.contracts.validation import Factory as ValidationFactoryContract
 from titancore.foundation import ApplicationLifecycleError
 from titancore.foundation.bootstrap import (
     RegisterProviders,
@@ -102,13 +111,13 @@ def test_default_bootstrap_registers_framework_providers(
     application.bootstrap_with(default_bootstrappers())
 
     assert application.bound(ConcurrencyManagerContract)
-    assert application.bound("validator")
-    assert application.bound("hash")
-    assert application.bound("queue")
-    assert application.bound("cache")
-    assert application.bound("parallel")
-    assert application.bound("events")
-    assert application.bound("ai")
+    assert application.bound(ValidationFactoryContract)
+    assert application.bound(HashManagerContract)
+    assert application.bound(QueueManagerContract)
+    assert application.bound(CacheRepository)
+    assert application.bound(ParallelManagerContract)
+    assert application.bound(DispatcherContract)
+    assert application.bound(AIManagerContract)
     assert application.bound(DatabaseContract)
 
 
@@ -232,10 +241,13 @@ async def test_with_providers_rejects_registration_after_startup(
             application.with_providers(GreetingServiceProvider)
 
 
-def test_provider_registration_skips_already_registered_providers(
+def test_provider_registration_is_repeatable(
     tmp_path: Path,
 ) -> None:
-    """Skip default providers the application has already registered.
+    """Tolerate registering the default providers more than once.
+
+    Duplicate provider factories resolve through the last registration,
+    so repeating provider bootstrap keeps every service bound.
 
     Args:
         tmp_path: Isolated application root for the composed application.

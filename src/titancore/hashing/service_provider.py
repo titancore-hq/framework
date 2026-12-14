@@ -27,7 +27,6 @@ class HashingServiceProvider(Provider):
         The container owns manager resolution.
         """
         super().__init__()
-        self.alias_service(HashManager, "hash")
         self.alias_service(HashManager, HashManagerContract)
 
     @provide(scope=Scope.APP)

@@ -38,10 +38,10 @@ async def test_work_services_and_pipeline_facades() -> None:
         manager = await Concurrency.manager()
         assert await app.get(ConcurrencyManager) is manager
         assert await app.get(ConcurrencyManagerContract) is manager
-        assert await app.get("concurrency") is manager
+        assert await app.get(ConcurrencyManagerContract) is manager
         parallel = await Parallel.manager()
         assert await app.get(ParallelManagerContract) is parallel
-        assert await app.get("parallel") is parallel
+        assert await app.get(ParallelManagerContract) is parallel
         assert await Parallel.driver() is parallel.driver()
         assert await Concurrency.run({"value": partial(pow, 2, 4)}) == {
             "value": 16

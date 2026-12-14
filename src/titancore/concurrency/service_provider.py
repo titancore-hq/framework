@@ -25,7 +25,6 @@ class ConcurrencyServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(ConcurrencyManager, ConcurrencyManagerContract)
-        self.alias_service(ConcurrencyManager, "concurrency")
 
     @provide(scope=Scope.APP)
     def provide_manager(self) -> ConcurrencyManager:

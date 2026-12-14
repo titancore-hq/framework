@@ -29,7 +29,6 @@ class ParallelServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(ParallelManager, ParallelManagerContract)
-        self.alias_service(ParallelManager, "parallel")
 
     @provide(scope=Scope.APP)
     async def provide_manager(

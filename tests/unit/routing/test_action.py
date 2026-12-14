@@ -59,10 +59,10 @@ def _handler() -> dict[str, str]:
     return {"status": "ok"}
 
 
-def _resolve_controller(_controller: object) -> object:
+def _resolve_controller(_container: object, _controller: object) -> object:
     """Construct the controller used by the resolver tests.
 
-    The parameter models the application container's class lookup.
+    The parameters model the request container and its class lookup.
     """
     return _Controller()
 
@@ -104,7 +104,7 @@ def test_resolve_action_returns_direct_callable_unchanged() -> None:
 )
 def test_resolve_action_rejects_invalid_values(
     action: object,
-    resolver: Callable[[object], object] | None,
+    resolver: Callable[[object, object], object] | None,
     message: str,
 ) -> None:
     """Reject unsupported endpoint and controller-action declarations.
@@ -128,7 +128,7 @@ def test_resolve_action_invokes_sync_controller_method() -> None:
     result = asyncio.run(_invoke(endpoint, "Ada"))
 
     assert result == {"message": "Hello, Ada!"}
-    assert tuple(signature(endpoint).parameters) == ("name",)
+    assert tuple(signature(endpoint).parameters) == ("request", "name")
 
 
 def test_resolve_action_awaits_async_controller_method() -> None:
@@ -155,5 +155,5 @@ def test_static_controller_action_preserves_its_first_parameter() -> None:
         (_Controller, "greet_static"),
         _resolve_controller,
     )
-    assert tuple(signature(endpoint).parameters) == ("name",)
+    assert tuple(signature(endpoint).parameters) == ("request", "name")
     assert asyncio.run(_invoke(endpoint, "Ada")) == {"message": "Hello, Ada!"}

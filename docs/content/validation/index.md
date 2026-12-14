@@ -36,9 +36,8 @@ else:
     errors = validator.errors()
 ```
 
-The factory is available as `app["validator"]`, as
-`titancore.validation.Factory`, or through the factory contract in
-`titancore.contracts.validation`. Standalone code can instantiate `Factory()`
+The factory is available as `titancore.validation.Factory` or through
+the factory contract in `titancore.contracts.validation`. Standalone code can instantiate `Factory()`
 without an application.
 
 `make` evaluates the schema once. `passes()` and `fails()` inspect that

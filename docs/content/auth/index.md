@@ -34,7 +34,7 @@ from titancore.auth import AuthServiceProvider
 from titancore.facades import Env
 from titancore.hashing import HashingServiceProvider
 
-config = cast(Repository, app["config"])
+config = cast(Repository, app.make(Repository))
 config.set("auth.jwt.secret", Env.get("JWT_SECRET"))
 app.instance(UserProvider, users)
 app.register(HashingServiceProvider())
@@ -130,7 +130,7 @@ After configuration bootstrap, register the model in application wiring:
 ```python
 from app.models.user import User
 
-application["config"].set("auth.providers.users.model", User)
+application[Repository].set("auth.providers.users.model", User)
 ```
 
 Provide `DatabaseUserProvider` as the `UserProvider` service alongside the

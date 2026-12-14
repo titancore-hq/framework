@@ -6,7 +6,6 @@ The application remains focused on composition and lifecycle state.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
 from inspect import getattr_static
 from typing import TYPE_CHECKING, Any, cast
 
@@ -33,6 +32,7 @@ if TYPE_CHECKING:
     from starlette.responses import Response
     from starlette.types import ExceptionHandler
 
+    from titancore.contracts.foundation.application import MiddlewareSpec
     from titancore.foundation.application import Application
 
 
@@ -49,9 +49,6 @@ class Kernel:
             application: Application whose lifecycle owns this host.
         """
         self._application = application
-        self._request_scope: ContextVar[_AsyncContainer] = ContextVar(
-            "titancore_http_request_scope",
-        )
         self._asgi = FastAPI(
             lifespan=self._lifespan, dependencies=[Depends(request_context)]
         )
@@ -82,11 +79,10 @@ class Kernel:
         if not self._application.has_been_bootstrapped():
             self._application.bootstrap_with(default_bootstrappers())
 
-        self._apply_middleware()
-
         app = self._application
-        routing = app._routing_configuration  # type: ignore  # noqa: SLF001
-        configured_router, health_paths = routing()
+        self._apply_middleware(app.middleware)
+        configured_router = app.routing_router
+        health_paths = app.health_paths
         if configured_router is not None:
             self._route_provider.use_router(configured_router)
         router = self._route_provider.load_api_routes(
@@ -117,20 +113,21 @@ class Kernel:
         for health_path in health_paths:
             self._asgi.get(health_path, include_in_schema=False)(self._health)
 
-        self._apply_exceptions()
+        self._apply_exceptions(app.exception_handlers)
 
         _setup_dishka(self._native_container(), self._asgi)
         self._configured = True
 
-    def _apply_middleware(self) -> None:
+    def _apply_middleware(self, specs: tuple[MiddlewareSpec, ...]) -> None:
         """Apply builder middleware inside the kernel dispatch middleware.
 
         Builder middleware runs inside the kernel dispatch middleware,
         which is added last so it remains the outermost layer.
+
+        Args:
+            specs: Builder-supplied middleware specifications.
         """
-        app = self._application
-        specs = app._middleware_configuration  # type: ignore  # noqa: SLF001
-        for spec in specs():
+        for spec in specs:
             if isinstance(spec, tuple):
                 # Starlette types middleware options as Any at this boundary.
                 options = cast("dict[str, Any]", spec[1])
@@ -139,12 +136,17 @@ class Kernel:
                 self._asgi.add_middleware(spec)
         self._asgi.add_middleware(BaseHTTPMiddleware, dispatch=self._dispatch)
 
-    def _apply_exceptions(self) -> None:
+    def _apply_exceptions(
+        self, custom: dict[type[Exception], ExceptionHandler]
+    ) -> None:
         """Apply default and builder-supplied exception handlers.
 
         Default handlers are registered by the exception-handler
         bootstrapper; builder-supplied handlers merge over them, so a
         handler for the same exception type replaces the default.
+
+        Args:
+            custom: Builder-supplied exception handlers.
         """
         app = self._application
         defaults: dict[type[Exception], ExceptionHandler] = {}
@@ -153,8 +155,7 @@ class Kernel:
                 "dict[type[Exception], ExceptionHandler]",
                 app.make("exception_handlers"),
             )
-        lookup = app._exception_configuration  # type: ignore  # noqa: SLF001
-        for exc_type, handler in {**defaults, **lookup()}.items():
+        for exc_type, handler in {**defaults, **custom}.items():
             self._asgi.add_exception_handler(exc_type, handler)
 
     async def _health(self) -> dict[str, str]:
@@ -172,22 +173,31 @@ class Kernel:
     ) -> Response:
         """Run the request with facade resolution bound to this kernel.
 
-        Concurrent hosts keep independent application owners.
+        Concurrent hosts keep independent application owners. The
+        request-scoped dependency graph itself travels on the request
+        via the resolver integration.
         """
-        scope = cast("_AsyncContainer", request.state.dishka_container)
-        token = self._request_scope.set(scope)
-        try:
-            with App.using(self._application):
-                return await call_next(request)
-        finally:
-            self._request_scope.reset(token)
+        with App.using(self._application):
+            return await call_next(request)
 
-    async def _resolve_controller(self, controller: object) -> object:
+    async def _resolve_controller(
+        self, container: _AsyncContainer | None, controller: object
+    ) -> object:
         """Resolve a route controller from the active request graph.
 
         Unregistered controller classes retain constructor injection.
+
+        Args:
+            container: Request-scoped dependency graph for this request.
+            controller: Controller class to construct.
+
+        Returns:
+            The request-scoped controller instance.
         """
-        return await self._request_scope.get().get(controller)
+        # The compiler always supplies the request container it found
+        # on the injected request; direct calls may pass None instead.
+        resolved_container = cast("_AsyncContainer", container)
+        return await resolved_container.get(controller)
 
     def _native_container(self) -> _AsyncContainer:
         """Get the current dependency graph for HTTP request scopes.
@@ -195,7 +205,7 @@ class Kernel:
         Pre-startup registration can replace the graph after configuration.
         """
         app = self._application
-        return app._native_container()  # type: ignore  # noqa: SLF001
+        return app.native_container()
 
     @asynccontextmanager
     async def _lifespan(

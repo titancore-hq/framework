@@ -135,7 +135,7 @@ def test_registers_contract_alias_and_facade(tmp_path: Path) -> None:
 
     repository = cast("Repository", application.make(Repository))
     assert application.make(ConfigRepository) is repository
-    assert application["config"] is repository
+    assert application[Repository] is repository
     with App.using(application):
         assert Config.get("app.name") == "Titancore"
 

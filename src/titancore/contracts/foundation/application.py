@@ -52,6 +52,42 @@ class Application(Container, Protocol):
         """
         ...
 
+    @property
+    def routing_router(self) -> Router | None:
+        """Get the builder-supplied router, if any.
+
+        Returns:
+            Supplied router, or ``None`` for file-based discovery.
+        """
+        ...
+
+    @property
+    def health_paths(self) -> tuple[str, ...]:
+        """Get the builder-supplied health route paths.
+
+        Returns:
+            Absolute health paths in supply order.
+        """
+        ...
+
+    @property
+    def middleware(self) -> tuple[MiddlewareSpec, ...]:
+        """Get the builder-supplied middleware specifications.
+
+        Returns:
+            Middleware classes and ``(class, options)`` pairs.
+        """
+        ...
+
+    @property
+    def exception_handlers(self) -> dict[type[Exception], ExceptionHandler]:
+        """Get the builder-supplied exception handlers.
+
+        Returns:
+            A copy of the exception type to handler mapping.
+        """
+        ...
+
     def path(self, *parts: str) -> Path:
         """Get a path relative to the application base path.
 

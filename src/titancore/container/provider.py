@@ -57,7 +57,7 @@ class Provider:
         """
         self._service_factories.append((service, scope))
 
-    def _build_native(self) -> _ResolverProvider:
+    def native_provider(self) -> _ResolverProvider:
         """Adapt this declaration to a native resolver provider.
 
         The resolver owns factory inference, scopes, and resource cleanup.
@@ -102,17 +102,6 @@ def provide(*, scope: Scope) -> ProviderDecorator:
         return source
 
     return declare
-
-
-def adapt_provider(provider: object) -> _ResolverProvider:
-    """Adapt a framework declaration or an internal native integration.
-
-    Native providers enter through framework integration modules only.
-    """
-    if isinstance(provider, Provider):
-        # This join point is the only caller of the private native factory.
-        return provider._build_native()  # type: ignore  # noqa: SLF001
-    return cast("_ResolverProvider", provider)
 
 
 __all__ = ["Provider", "Scope", "provide"]

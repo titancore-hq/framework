@@ -17,6 +17,7 @@ class User(Model):
 
     __abstract__ = True
     auth_identifier_name: ClassVar[str] = "id"
+    # Names the credential column; it is not a credential itself.
     auth_password_name: ClassVar[str] = "password"  # noqa: S105
 
     def get_auth_identifier(self) -> str:

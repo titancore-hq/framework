@@ -3,7 +3,9 @@
 The host libraries retain parsing and ASGI mechanics.
 """
 
+from titancore.http.abort import abort, abort_if, abort_unless
 from titancore.http.event_stream_response import EventStreamResponse
+from titancore.http.exceptions import HttpException, RequestParsingError
 from titancore.http.file_response import FileResponse
 from titancore.http.json_response import JsonResponse
 from titancore.http.request import Request
@@ -16,11 +18,16 @@ from titancore.http.uploaded_file import UploadedFile
 __all__ = [
     "EventStreamResponse",
     "FileResponse",
+    "HttpException",
     "HttpServiceProvider",
     "JsonResponse",
     "Request",
+    "RequestParsingError",
     "Response",
     "ServerSentEvent",
     "StreamingResponse",
     "UploadedFile",
+    "abort",
+    "abort_if",
+    "abort_unless",
 ]

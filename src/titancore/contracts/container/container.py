@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
     from types import TracebackType
 
+    from dishka import AsyncContainer
+
 
 @runtime_checkable
 class Container(Protocol):
@@ -203,6 +205,16 @@ class Container(Protocol):
         """Forget all public bindings and aliases.
 
         Constructor context remains available after the flush.
+        """
+        ...
+
+    def native_container(self) -> AsyncContainer:
+        """Return the native resolver for framework integration code.
+
+        Only framework integration boundaries call this handoff.
+
+        Returns:
+            The delegated resolver instance.
         """
         ...
 

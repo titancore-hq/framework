@@ -224,7 +224,6 @@ type = "acyclic_siblings"
 ancestors = ["titancore"]
 # These imports are guarded by TYPE_CHECKING and add no runtime edges.
 ignore_imports = [
-    "titancore.support.stringable -> titancore.support.str",
     "titancore.contracts.database.session -> titancore.database.model",
     "titancore.contracts.database.session -> titancore.database.query",
     "titancore.contracts.database.factory -> titancore.database.model",

@@ -110,7 +110,6 @@ class LoadConfiguration:
             config: Loaded configuration repository.
         """
         app.instance(Repository, config)
-        app.alias(Repository, "config")
         app.alias(Repository, ConfigRepository)
         Config.set_repository(config)
         if hasattr(app, "terminating"):

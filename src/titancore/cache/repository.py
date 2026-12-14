@@ -346,7 +346,7 @@ class Repository(RepositoryContract):
         await self._redis.aclose()
         self._closed = True
 
-    def _native_client(self) -> Redis:
+    def native_client(self) -> Redis:
         """Borrow the existing Redis client for framework integrations.
 
         The repository retains ownership of its connection pool.

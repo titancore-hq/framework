@@ -14,6 +14,7 @@ from titancore.container import Container, Provider
 from titancore.contracts import Application as ApplicationContract
 from titancore.facades import App
 from titancore.foundation.exceptions import ApplicationLifecycleError
+from titancore.foundation.http.kernel import Kernel as HttpKernel
 from titancore.support import Env
 from titancore.support.helpers import collect_garbage
 
@@ -29,7 +30,6 @@ if TYPE_CHECKING:
     from titancore.contracts.foundation.application import MiddlewareSpec
     from titancore.contracts.foundation.bootstrapper import Bootstrapper
     from titancore.contracts.routing import Router as RouterContract
-    from titancore.foundation.http.kernel import Kernel as HttpKernel
 
 
 def _is_provider_type(value: object) -> TypeGuard[type[Provider]]:
@@ -156,7 +156,6 @@ class Application(Container, ApplicationContract):
         self._booting_callbacks: list[Callable[[Self], object]] = []
         self._booted_callbacks: list[Callable[[Self], object]] = []
         self._terminating_callbacks: list[Callable[[Self], object]] = []
-        self._registered_provider_types: set[object] = set()
         self._routing_router: RouterContract | None = None
         self._health_paths: tuple[str, ...] = ()
         self._middleware: tuple[MiddlewareSpec, ...] = ()
@@ -167,7 +166,6 @@ class Application(Container, ApplicationContract):
             context={Env: None, ConfigRepository: None},
         )
         self.alias(type(self), ApplicationContract)
-        self.alias(type(self), "app")
         App.set_application(self)
 
     @classmethod
@@ -194,8 +192,9 @@ class Application(Container, ApplicationContract):
     def __getitem__(self, key: object) -> object:
         """Resolve an application registration through array access.
 
-        Environment and configuration keys are unavailable until their
-        bootstrapters register them through the public container API.
+        The environment and configuration repositories are unavailable
+        until their bootstrappers register them through the public
+        container API.
 
         Args:
             key: Registration key to resolve.
@@ -207,9 +206,14 @@ class Application(Container, ApplicationContract):
             ApplicationLifecycleError: If a built-in repository is requested
                 before bootstrap has registered it.
         """
-        if key in ("env", "config") and not self.bound(key):
-            message = f"The application registration [{key}] is not ready."
-            raise ApplicationLifecycleError(message)
+        if key is Env or key is ConfigRepository:
+            binding = self._bindings.get(self._canonical(key))
+            if binding is None or not binding.has_instance():
+                label = "env" if key is Env else "config"
+                message = (
+                    f"The application registration [{label}] is not ready."
+                )
+                raise ApplicationLifecycleError(message)
         return super().__getitem__(key)
 
     @property
@@ -300,24 +304,6 @@ class Application(Container, ApplicationContract):
             self._bootstrapped = True
         finally:
             self._bootstrapping = False
-
-    def register(self, provider: object, *providers: object) -> Self:
-        """Register providers atomically and remember their types.
-
-        Remembering provider types lets provider bootstrap skip framework
-        providers the application or a kernel has already registered.
-
-        Args:
-            provider: First service provider.
-            providers: Additional providers validated in the same graph.
-
-        Returns:
-            This application for fluent composition.
-        """
-        result = super().register(provider, *providers)
-        for item in (provider, *providers):
-            self._registered_provider_types.add(type(item))
-        return result
 
     def with_providers(
         self,
@@ -471,56 +457,44 @@ class Application(Container, ApplicationContract):
             The configured FastAPI host owned by the HTTP kernel.
         """
         if self._http_kernel is None:
-            # Imported lazily: Application stays HTTP-agnostic at import time.
-            from titancore.foundation.http.kernel import Kernel  # noqa: PLC0415
-
-            self._http_kernel = Kernel(self)
+            self._http_kernel = HttpKernel(self)
         return self._http_kernel.asgi
 
-    def _routing_configuration(
-        self,
-    ) -> tuple[RouterContract | None, tuple[str, ...]]:
-        """Return the builder-supplied routing configuration.
+    @property
+    def routing_router(self) -> RouterContract | None:
+        """Return the builder-supplied router, if any.
 
         Returns:
-            The supplied router, if any, and the health route paths.
+            Supplied router, or ``None`` for file-based discovery.
         """
-        return self._routing_router, self._health_paths
+        return self._routing_router
 
-    def _middleware_configuration(
-        self,
-    ) -> tuple[MiddlewareSpec, ...]:
+    @property
+    def health_paths(self) -> tuple[str, ...]:
+        """Return the builder-supplied health route paths.
+
+        Returns:
+            Absolute health paths in supply order.
+        """
+        return self._health_paths
+
+    @property
+    def middleware(self) -> tuple[MiddlewareSpec, ...]:
         """Return the builder-supplied middleware specifications.
 
         Returns:
-            Middleware classes and ``(class, options)`` pairs in the
-            order they were supplied.
+            Middleware classes and ``(class, options)`` pairs.
         """
         return self._middleware
 
-    def _exception_configuration(
-        self,
-    ) -> dict[type[Exception], ExceptionHandler]:
+    @property
+    def exception_handlers(self) -> dict[type[Exception], ExceptionHandler]:
         """Return the builder-supplied exception handlers.
 
         Returns:
             A copy of the exception type to handler mapping.
         """
         return dict(self._exception_handlers)
-
-    def _provider_registered(
-        self,
-        provider_type: type[Provider],
-    ) -> bool:
-        """Determine whether a provider type was already registered.
-
-        Args:
-            provider_type: Framework provider class to look up.
-
-        Returns:
-            Whether a provider of this type passed ``register``.
-        """
-        return provider_type in self._registered_provider_types
 
     def booting(self, callback: Callable[[Self], object]) -> Self:
         """Register a callback before application startup.

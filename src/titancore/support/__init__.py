@@ -1,50 +1,27 @@
-"""Expose Titancore's shared support utilities.
+"""Expose the framework-internal support utilities.
 
-Expose helpers and contracts through explicit package exports.
+Collection, string, and callback conveniences are delegated to the
+Python standard library at call sites instead of ported utilities.
 """
 
-from titancore.support.arr import Arr
-from titancore.support.conditionable import Conditionable
 from titancore.support.env import Env
-from titancore.support.exceptions import (
-    ArrayConversionError,
-    ArrayMutationError,
-    ArrayValueError,
-    AsyncCallbackUsageError,
-    InvalidMacroCallbackError,
-    InvalidMacroNameError,
-    InvalidSortCriterionError,
-    MacroNotFoundError,
-    MultipleMatchingArrayItemsError,
-    NoMatchingArrayItemError,
-    RandomSelectionError,
+from titancore.support.exceptions import AsyncCallbackUsageError
+from titancore.support.helpers import (
+    blank,
+    collect_garbage,
+    tap,
+    tap_async,
+    transform,
+    value,
 )
-from titancore.support.helpers import collect_garbage
-from titancore.support.html_string import HtmlString
-from titancore.support.macroable import Macroable
-from titancore.support.str import Str
-from titancore.support.stringable import Stringable
-from titancore.support.tappable import Tappable
 
 __all__ = [
-    "Arr",
-    "ArrayConversionError",
-    "ArrayMutationError",
-    "ArrayValueError",
     "AsyncCallbackUsageError",
-    "Conditionable",
     "Env",
-    "HtmlString",
-    "InvalidMacroCallbackError",
-    "InvalidMacroNameError",
-    "InvalidSortCriterionError",
-    "MacroNotFoundError",
-    "Macroable",
-    "MultipleMatchingArrayItemsError",
-    "NoMatchingArrayItemError",
-    "RandomSelectionError",
-    "Str",
-    "Stringable",
-    "Tappable",
+    "blank",
     "collect_garbage",
+    "tap",
+    "tap_async",
+    "transform",
+    "value",
 ]

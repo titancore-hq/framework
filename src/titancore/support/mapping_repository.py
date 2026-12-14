@@ -1,6 +1,7 @@
 """Provide a typed in-memory configuration repository.
 
-The repository stores grouped values and delegates nested operations to Arr.
+The repository stores grouped values and resolves nested operations
+through the shared paths helpers.
 """
 
 from __future__ import annotations
@@ -11,7 +12,12 @@ from typing import TypeVar, cast, overload
 from titancore.contracts.config import (
     ConfigRepository as ConfigRepositoryContract,
 )
-from titancore.support.arr import Arr
+from titancore.support.paths import (
+    nested_forget,
+    nested_get,
+    nested_has,
+    nested_set,
+)
 
 T = TypeVar("T")
 
@@ -20,7 +26,8 @@ class MappingRepository(ConfigRepositoryContract):
     """Manage application configuration with dotted array access.
 
     Configuration sources stay outside this repository. Callers provide a
-    mapping, while ``Arr`` owns nested reads, writes, and deletion semantics.
+    mapping, while the shared paths helpers own nested reads, writes, and
+    deletion semantics.
     """
 
     _value_label = "Configuration value"
@@ -42,7 +49,7 @@ class MappingRepository(ConfigRepositoryContract):
         Returns:
             Whether the path exists, including when its value is ``None``.
         """
-        return Arr.has(self._items, key)
+        return nested_has(self._items, key)
 
     def __call__(self, key: str, default: object = None) -> object:
         """Read a configuration value through callable syntax.
@@ -103,15 +110,15 @@ class MappingRepository(ConfigRepositoryContract):
             The selected value or values with their fallbacks.
         """
         if isinstance(key, str):
-            return Arr.get(self._items, key, default)
+            return nested_get(self._items, key, default)
 
         if isinstance(key, Mapping):
             return {
-                name: Arr.get(self._items, name, fallback)
+                name: nested_get(self._items, name, fallback)
                 for name, fallback in key.items()
             }
 
-        return {name: Arr.get(self._items, name, default) for name in key}
+        return {name: nested_get(self._items, name, default) for name in key}
 
     def all(self) -> dict[str, object]:
         """Return a shallow copy of the root configuration mapping.
@@ -155,10 +162,10 @@ class MappingRepository(ConfigRepositoryContract):
         """
         if isinstance(key, Mapping):
             for name, item in key.items():
-                Arr.set(self._items, name, item)
+                nested_set(self._items, name, item)
             return
 
-        Arr.set(self._items, key, value)
+        nested_set(self._items, key, value)
 
     def prepend(self, key: str, value: object) -> None:
         """Insert a value at the start of a configuration list.
@@ -173,7 +180,7 @@ class MappingRepository(ConfigRepositoryContract):
         if not self.has(key):
             self.set(key, [])
 
-        target = Arr.get(self._items, key)
+        target = nested_get(self._items, key)
         if not isinstance(target, list):
             message = f"{self._value_label} '{key}' must be a list."
             raise TypeError(message)
@@ -193,7 +200,7 @@ class MappingRepository(ConfigRepositoryContract):
         if not self.has(key):
             self.set(key, [])
 
-        target = Arr.get(self._items, key)
+        target = nested_get(self._items, key)
         if not isinstance(target, list):
             message = f"{self._value_label} '{key}' must be a list."
             raise TypeError(message)
@@ -320,7 +327,7 @@ class MappingRepository(ConfigRepositoryContract):
             KeyError: If the path does not exist.
         """
         missing = object()
-        value = Arr.get(self._items, key, missing)
+        value = nested_get(self._items, key, missing)
         if value is missing:
             raise KeyError(key)
         return value
@@ -345,7 +352,7 @@ class MappingRepository(ConfigRepositoryContract):
         """
         if not self.has(key):
             raise KeyError(key)
-        Arr.forget(self._items, key)
+        nested_forget(self._items, key)
 
     def __iter__(self) -> Iterator[str]:
         """Iterate over root configuration keys.

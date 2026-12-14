@@ -7,10 +7,9 @@ import asyncio
 
 import pytest
 
-from titancore.support import Stringable
 from titancore.support.exceptions import AsyncCallbackUsageError
 from titancore.support.helpers import HigherOrderTapProxy as ExportedProxy
-from titancore.support.helpers import blank, tap, tap_async
+from titancore.support.helpers import blank, tap, tap_async, transform, value
 from titancore.support.higher_order_tap_proxy import HigherOrderTapProxy
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
@@ -60,21 +59,17 @@ def test_higher_order_proxy_preserves_target() -> None:
         HigherOrderTapProxy(asyncio).sleep(0)
 
 
-def test_tap_callbacks_and_mixin_preserve_identity() -> None:
+def test_tap_callbacks_preserve_identity() -> None:
     """Run callback side effects without replacing the fluent value.
 
-    The concrete mixin uses the same helper as direct calls.
+    The proxy form preserves the original object as well.
     """
     values: list[str] = []
     assert tap(values, lambda target: target.append("observed")) is values
     proxy = tap(values)
     assert isinstance(proxy, HigherOrderTapProxy)
     assert proxy.append("proxy") is values
-    text = Stringable("hello")
-    seen: list[str] = []
-    assert text.tap(lambda target: seen.append(str(target))) is text
-    assert text.tap().upper() is text
-    assert seen == ["hello"]
+    assert values == ["observed", "proxy"]
 
 
 async def test_async_tap_awaits_callbacks_and_rejects_sync_misuse() -> None:
@@ -100,3 +95,17 @@ async def test_async_tap_awaits_callbacks_and_rejects_sync_misuse() -> None:
         await tap_async(values, lambda target: target.append("sync")) is values
     )
     assert values == ["async", "sync"]
+
+
+def test_value_invokes_callables_and_transform_falls_back() -> None:
+    """Resolve lazy values and transform only present values.
+
+    Callables are invoked, plain values pass through, and ``None``
+    inputs resolve through the transform fallback.
+    """
+    assert value(lambda: "lazy") == "lazy"
+    assert value("plain") == "plain"
+    assert transform("text", str.upper) == "TEXT"
+    assert transform(None, str.upper, "fallback") == "fallback"
+    assert transform(None, str.upper, lambda: "lazy") == "lazy"
+    assert transform(None, str.upper) is None

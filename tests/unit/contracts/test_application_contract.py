@@ -30,6 +30,42 @@ class StructuralApplication(Container):
         return Path("titancore")
 
     @property
+    def routing_router(self) -> None:
+        """Return no supplied router for structural inspection.
+
+        Returns:
+            ``None`` because no file discovery is configured here.
+        """
+        return None
+
+    @property
+    def health_paths(self) -> tuple[str, ...]:
+        """Return no health paths for structural inspection.
+
+        Returns:
+            Empty health path collection.
+        """
+        return ()
+
+    @property
+    def middleware(self) -> tuple[object, ...]:
+        """Return no middleware for structural inspection.
+
+        Returns:
+            Empty middleware collection.
+        """
+        return ()
+
+    @property
+    def exception_handlers(self) -> dict[object, object]:
+        """Return no exception handlers for structural inspection.
+
+        Returns:
+            Empty handler mapping.
+        """
+        return {}
+
+    @property
     def environment_file_path(self) -> Path:
         """Return the configured environment location.
 
@@ -178,6 +214,10 @@ def test_application_protocol_exposes_expected_public_names() -> None:
     assert own == {
         "base_path",
         "environment_file_path",
+        "routing_router",
+        "health_paths",
+        "middleware",
+        "exception_handlers",
         "path",
         "load_environment_from",
         "has_been_bootstrapped",

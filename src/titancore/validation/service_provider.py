@@ -23,7 +23,6 @@ class ValidationServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(Factory, ValidationFactoryContract)
-        self.alias_service(Factory, "validator")
 
     @provide(scope=Scope.APP)
     def provide_factory(self) -> Factory:

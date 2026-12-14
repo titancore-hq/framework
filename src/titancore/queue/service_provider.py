@@ -37,7 +37,6 @@ class QueueServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(QueueManager, QueueManagerContract)
-        self.alias_service(QueueManager, "queue")
 
     @provide(scope=Scope.APP)
     async def provide_queue(

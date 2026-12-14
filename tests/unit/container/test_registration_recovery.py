@@ -17,9 +17,10 @@ VALUE = 2
 
 
 def test_failed_registration_preserves_instances_and_aliases() -> None:
-    """Recover from a missing dependency and a rejected alias.
+    """Recover from a deferred graph failure and a rejected alias.
 
-    Previously registered values remain available after both failures.
+    Bindings validate when the graph next rebuilds, and repairing the
+    missing dependency makes previously registered values usable again.
     """
     container = Container()
     marker = object()
@@ -37,21 +38,22 @@ def test_failed_registration_preserves_instances_and_aliases() -> None:
         """
         return bytes(value)
 
+    container.bind(bytes, missing)
     with pytest.raises(ServiceRegistrationError):
-        container.bind(bytes, missing)
-    with pytest.raises(ServiceRegistrationError):
+        container.make(bytes)
+    with pytest.raises(ValueError, match="alias must differ"):
         container.alias(str, str)
-    assert not container.bound(bytes)
+    container.instance(int, VALUE)
+    assert container.make(bytes) == b"\x00\x00"
     assert container.make("marker") is marker
     assert container.resolved("marker")
     assert container.make(ContainerContract) is container
-    container.instance(int, VALUE)
-    container.bind(bytes, missing)
-    assert container.make(bytes) == b"\x00\x00"
+    container.forget_instance(int)
     with pytest.raises(ServiceRegistrationError):
-        container.forget_instance(int)
-    assert container.make(int) == VALUE
+        container.make(bytes)
+    container.instance(int, VALUE)
     assert container.make(bytes) == b"\x00\x00"
+    assert container.make(int) == VALUE
 
 
 def test_provider_aliases_share_resolution_state() -> None:

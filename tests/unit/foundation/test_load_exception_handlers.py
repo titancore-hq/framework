@@ -22,7 +22,7 @@ from titancore.foundation.bootstrap import (
     RegisterProviders,
     default_bootstrappers,
 )
-from titancore.http.exceptions import RequestParsingError
+from titancore.http.exceptions import HttpException, RequestParsingError
 from titancore.routing import Router
 from titancore.validation.exceptions import ValidationError
 
@@ -85,6 +85,7 @@ def test_default_bootstrap_registers_exception_handlers(
     assert set(handlers) == {
         AuthenticationError,
         AuthorizationError,
+        HttpException,
         RequestParsingError,
         ValidationError,
         Exception,

@@ -16,7 +16,6 @@ from dishka import DependencyKey as _DependencyKey
 from dishka import Provider as _ResolverProvider
 from dishka import Scope as _ResolverScope
 from dishka import make_async_container as _make_async_container
-from dishka.entities.factory_type import FactoryType as _FactoryType
 from dishka.exception_base import DishkaError as _ResolverError
 
 from titancore.container.binding import Binding
@@ -26,7 +25,7 @@ from titancore.container.exceptions import (
     ServiceRegistrationError,
     ServiceResolutionError,
 )
-from titancore.container.provider import adapt_provider
+from titancore.container.provider import Provider
 from titancore.contracts.container import Container as ContainerContract
 
 if TYPE_CHECKING:
@@ -34,6 +33,24 @@ if TYPE_CHECKING:
     from types import TracebackType
 
 T = TypeVar("T")
+
+
+def _adapt_provider(provider: object) -> _ResolverProvider:
+    """Adapt a provider declaration to a native resolver provider.
+
+    Framework declarations build their native provider through their
+    public integration method; native integration providers enter through
+    framework integration modules only and pass through unchanged.
+
+    Args:
+        provider: Provider declaration or native integration object.
+
+    Returns:
+        The native resolver provider.
+    """
+    if isinstance(provider, Provider):
+        return provider.native_provider()
+    return cast("_ResolverProvider", provider)
 
 
 class Container(ContainerContract):
@@ -55,7 +72,7 @@ class Container(ContainerContract):
             providers: Native providers used to build the dependency graph.
             context: Application-scoped values available to providers.
         """
-        self._providers = [adapt_provider(item) for item in providers]
+        self._providers = [_adapt_provider(item) for item in providers]
         self._base_context = {type(self): self, **dict(context or {})}
         self._context: dict[object, object] = {}
         self._bindings: dict[object, Binding] = {}
@@ -64,6 +81,7 @@ class Container(ContainerContract):
             self._aliases[Container] = type(self)
         self._resolved: set[object] = {type(self)}
         self._native = self._build_native()
+        self._dirty: bool = False
         self._started = False
         self._closed = False
 
@@ -99,7 +117,7 @@ class Container(ContainerContract):
         """
         with self._registration():
             self._providers.extend(
-                adapt_provider(item) for item in (provider, *providers)
+                _adapt_provider(item) for item in (provider, *providers)
             )
         return self
 
@@ -134,11 +152,12 @@ class Container(ContainerContract):
         Returns:
             This container for fluent registration.
         """
-        with self._registration():
-            key = self._canonical(abstract)
-            implementation = abstract if concrete is None else concrete
-            self._bindings[key] = Binding(implementation, shared)
-            self._resolved.discard(key)
+        self._ensure_mutable()
+        key = self._canonical(abstract)
+        implementation = abstract if concrete is None else concrete
+        self._bindings[key] = Binding(implementation, shared)
+        self._resolved.discard(key)
+        self._dirty = True
         return self
 
     def singleton(
@@ -167,10 +186,11 @@ class Container(ContainerContract):
         Returns:
             This container for fluent registration.
         """
-        with self._registration():
-            key = self._canonical(abstract)
-            self._bindings[key] = Binding(abstract, True, value)
-            self._resolved.add(key)
+        self._ensure_mutable()
+        key = self._canonical(abstract)
+        self._bindings[key] = Binding(abstract, True, value)
+        self._resolved.add(key)
+        self._dirty = True
         return self
 
     def rebind(
@@ -241,12 +261,13 @@ class Container(ContainerContract):
         Returns:
             This container for fluent registration.
         """
-        with self._registration():
-            canonical = self._canonical(abstract)
-            if alias == canonical:
-                message = "An alias must differ from its service key."
-                raise ValueError(message)
-            self._aliases[alias] = canonical
+        self._ensure_mutable()
+        canonical = self._canonical(abstract)
+        if alias == canonical:
+            message = "An alias must differ from its service key."
+            raise ValueError(message)
+        self._aliases[alias] = canonical
+        self._dirty = True
         return self
 
     def bound(self, abstract: object) -> bool:
@@ -258,6 +279,7 @@ class Container(ContainerContract):
         Returns:
             Whether the resolver has a factory or context value for the key.
         """
+        self._ensure_native()
         canonical = self._canonical(abstract)
         if canonical in self._bindings or canonical in self._base_context:
             return True
@@ -302,6 +324,7 @@ class Container(ContainerContract):
             TypeError: If parameters target a non-callable registration.
         """
         self._ensure_open()
+        self._ensure_native()
         key = self._canonical(abstract)
         if parameters is not None:
             binding = self._bindings.get(key)
@@ -355,6 +378,7 @@ class Container(ContainerContract):
         """
         key = self._canonical(abstract)
         self._ensure_open()
+        self._ensure_native()
         try:
             value = await self._native.get(key)
         except _ResolverError as error:
@@ -428,12 +452,13 @@ class Container(ContainerContract):
         Returns:
             This container for fluent calls.
         """
-        with self._registration():
-            key = self._canonical(abstract)
-            binding = self._bindings.get(key)
-            if binding is not None and binding.has_instance():
-                del self._bindings[key]
-            self._resolved.discard(key)
+        self._ensure_mutable()
+        key = self._canonical(abstract)
+        binding = self._bindings.get(key)
+        if binding is not None and binding.has_instance():
+            del self._bindings[key]
+        self._resolved.discard(key)
+        self._dirty = True
         return self
 
     def flush(self) -> Self:
@@ -442,10 +467,11 @@ class Container(ContainerContract):
         Returns:
             This container after restoring its constructor context.
         """
-        with self._registration():
-            self._bindings.clear()
-            self._aliases.clear()
-            self._resolved.clear()
+        self._ensure_mutable()
+        self._bindings.clear()
+        self._aliases.clear()
+        self._resolved.clear()
+        self._dirty = True
         return self
 
     async def startup(self) -> None:
@@ -459,6 +485,7 @@ class Container(ContainerContract):
             message = "Application startup is only available once."
             raise ApplicationLifecycleError(message)
 
+        self._ensure_native()
         try:
             await self._native.__aenter__()
         except BaseException as exception:
@@ -504,37 +531,31 @@ class Container(ContainerContract):
         del exc_type, traceback
         await self._close(exc)
 
-    def _native_container(self) -> _AsyncContainer:
+    def native_container(self) -> _AsyncContainer:
         """Return the native resolver for framework integration code.
 
-        Only framework integration boundaries call this private handoff.
+        Only framework integration boundaries call this handoff; it is
+        not part of the application-facing resolution API.
         """
+        self._ensure_native()
         return self._native
 
     def _canonical(self, abstract: object) -> object:
-        """Resolve aliases until the registered abstract key is reached.
+        """Resolve application aliases until the registered key is reached.
 
-        Alias cycles are rejected before they can recurse indefinitely.
+        Provider alias factories are left to the delegated resolver, which
+        resolves them natively during graph construction. Alias cycles in
+        application aliases are rejected before they can recurse.
         """
         seen: set[object] = set()
         key = abstract
-        while True:
+        while key in self._aliases:
             if key in seen:
                 message = "Container aliases cannot form a cycle."
                 raise ValueError(message)
             seen.add(key)
-            if key in self._aliases:
-                key = self._aliases[key]
-                continue
-            registry = self._native.registry
-            while registry is not None:
-                factory = registry.get_factory(_DependencyKey(key, ""))
-                if factory is not None and factory.type is _FactoryType.ALIAS:
-                    key = factory.dependencies[0].type_hint
-                    break
-                registry = registry.child_registry
-            else:
-                return key
+            key = self._aliases[key]
+        return key
 
     def _build_native(self) -> _AsyncContainer:
         """Build one native resolver from providers and public bindings.
@@ -582,12 +603,23 @@ class Container(ContainerContract):
             message = "Application service registration failed."
             raise ServiceRegistrationError(message) from error
 
+    def _ensure_native(self) -> None:
+        """Rebuild the native graph when public mutations are pending.
+
+        Bind-family mutations record their changes and mark the graph
+        dirty instead of rebuilding on every call; provider registration
+        stays eager so atomic graphs still validate immediately.
+        """
+        if self._dirty:
+            self._rebuild_native()
+
     def _rebuild_native(self) -> None:
         """Replace the unstarted native graph after a public mutation.
 
         Mutations are intentionally limited to the pre-start lifecycle.
         """
         self._native = self._build_native()
+        self._dirty = False
 
     @contextmanager
     def _registration(self) -> Generator[None]:
@@ -607,6 +639,7 @@ class Container(ContainerContract):
             self._resolved.copy(),
             self._context,
             self._native,
+            self._dirty,
         )
         try:
             yield
@@ -619,6 +652,7 @@ class Container(ContainerContract):
                 self._resolved,
                 self._context,
                 self._native,
+                self._dirty,
             ) = snapshot
             if isinstance(error, Exception) and not isinstance(
                 error, ServiceRegistrationError

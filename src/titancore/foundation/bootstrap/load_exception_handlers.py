@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from titancore.auth.exceptions import AuthenticationError
 from titancore.authorization.exceptions import AuthorizationError
 from titancore.foundation.exception_handler import ExceptionHandler
-from titancore.http.exceptions import RequestParsingError
+from titancore.http.exceptions import HttpException, RequestParsingError
 from titancore.validation.exceptions import ValidationError
 
 if TYPE_CHECKING:
@@ -42,11 +42,30 @@ class LoadExceptionHandlers:
         handlers: dict[type[Exception], HttpExceptionHandler] = {
             AuthenticationError: _access_error,
             AuthorizationError: _access_error,
+            HttpException: _http_error,
             RequestParsingError: _input_error,
             ValidationError: _validation_error,
             Exception: partial(_handle_exception, app),
         }
         app.instance("exception_handlers", handlers)
+
+
+async def _http_error(_request: Request, exception: Exception) -> JSONResponse:
+    """Render expected HTTP failures with their status and detail.
+
+    Args:
+        _request: Request that raised the HTTP failure.
+        exception: HTTP exception being rendered.
+
+    Returns:
+        The structured HTTP failure response.
+    """
+    http_exception = cast("HttpException", exception)
+    return JSONResponse(
+        {"detail": http_exception.detail},
+        status_code=http_exception.status_code,
+        headers=http_exception.headers,
+    )
 
 
 async def _access_error(

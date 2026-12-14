@@ -18,13 +18,14 @@ The application exposes that file as the `app` configuration group:
 
 ```python
 from titancore import Application
+from titancore.config import Repository
 from titancore.foundation.bootstrap import default_bootstrappers
 
 application = Application()
 application.bootstrap_with(default_bootstrappers())
 
-assert application["config"]("app.name") == "Titancore application"
-assert application["config"].boolean("app.debug") is False
+assert application[Repository]("app.name") == "Titancore application"
+assert application[Repository].boolean("app.debug") is False
 ```
 
 After bootstrap, the same repository is available through the thin
@@ -39,7 +40,7 @@ assert Env.get("APP_ENV", "local") == "local"
 ```
 
 Environment values are loaded separately by `LoadEnvironmentVariables`, which
-creates and binds `application["env"]`. Configuration loading does not own
+creates and binds `application[Env]`. Configuration loading does not own
 environment parsing or dependency resolution. The configured resolver receives
 both repositories through the same application context as other providers.
 

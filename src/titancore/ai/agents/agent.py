@@ -8,7 +8,7 @@ from __future__ import annotations
 from asyncio import Lock
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from langchain.agents import (
     create_agent,  # pyright: ignore[reportUnknownVariableType]
@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         AsyncGenerator,
         AsyncIterable,
         AsyncIterator,
+        Awaitable,
         Iterable,
         Mapping,
         Sequence,
@@ -52,6 +53,28 @@ from titancore.ai.processing.batch import map_batches
 
 # Dynamic state and model output stay inside the native graph boundary.
 type _AgentGraph = CompiledStateGraph[Any, None, Any, Any]
+
+
+class _InvocableGraph(Protocol):
+    """Invocation subset of the native agent graph used here.
+
+    The native overloads stay behind this narrow protocol boundary.
+    """
+
+    def ainvoke(
+        self, data: object, config: object = None, **kwargs: object
+    ) -> Awaitable[object]:
+        """Run the agent graph once with durable execution.
+
+        Args:
+            data: Graph input messages.
+            config: Runnable configuration for this invocation.
+            kwargs: Native execution options such as durability.
+
+        Returns:
+            The resulting graph state output.
+        """
+        ...
 
 
 @dataclass(frozen=True)
@@ -178,7 +201,8 @@ class Agent[OutputT](AgentContract[OutputT]):
         try:
             graph = await self._graph()
             # The native overload leaves its optional Command generic open.
-            raw = await graph.ainvoke(  # type: ignore
+            invoke = cast("_InvocableGraph", graph).ainvoke
+            raw = await invoke(
                 {"messages": [HumanMessage(content=text)]},
                 config,
                 durability="sync" if self._thread_id is not None else None,

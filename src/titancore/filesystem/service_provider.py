@@ -30,7 +30,6 @@ class FilesystemServiceProvider(Provider):
         The container owns manager resolution and cleanup.
         """
         super().__init__()
-        self.alias_service(FilesystemManager, "filesystem")
         self.alias_service(FilesystemManager, FilesystemManagerContract)
 
     @provide(scope=Scope.APP)

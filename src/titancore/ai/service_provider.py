@@ -43,7 +43,6 @@ class AIServiceProvider(Provider):
         """
         super().__init__()
         self.alias_service(AIManager, AIManagerContract)
-        self.alias_service(AIManager, "ai")
         self.alias_service(Embeddings, EmbeddingsContract)
 
     @provide(scope=Scope.APP)

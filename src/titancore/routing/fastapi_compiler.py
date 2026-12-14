@@ -22,6 +22,8 @@ from titancore.routing.middleware_route import middleware_route
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from dishka import AsyncContainer
+
     from titancore.routing.router import Router
 
 
@@ -29,7 +31,7 @@ def install_routes(
     application: FastAPI,
     router: Router,
     *,
-    resolver: Callable[..., object] | None = None,
+    resolver: Callable[[AsyncContainer | None, object], object] | None = None,
 ) -> None:
     """Compile the router catalog into one FastAPI sub-router.
 

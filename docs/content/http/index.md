@@ -29,7 +29,8 @@ The request is also available through the `Request` contract in
 adapter. Controllers and handlers use the framework container's normal
 injection declarations.
 
-Request input helpers reuse `Arr` for nested dot paths.
+Request input helpers resolve nested dot paths over plain mappings and
+sequences.
 
 - `input(key, default)` reads combined query and body fields.
 - `all()` returns the combined mapping, with body values taking precedence.

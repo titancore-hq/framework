@@ -29,7 +29,7 @@ async def test_storage_provider_and_facade(tmp_path: Path) -> None:
     async with app:
         manager = await app.get(FilesystemManager)
         assert await app.get(FilesystemManagerContract) is manager
-        assert await app.get("filesystem") is manager
+        assert await app.get(FilesystemManagerContract) is manager
         assert await Storage.manager() is manager
         disk = await Storage.disk()
         assert await Storage.put("file", "hello")

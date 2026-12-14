@@ -16,6 +16,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from titancore import Application
 from titancore.container import Provider, Scope, provide
+from titancore.foundation.console import Kernel as ConsoleKernel
 from titancore.routing import Router
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.unit
 HTTP_OK = 200
 HTTP_PROBE = 418
+PING_STATUS = 7
 
 
 class GreetingService:
@@ -255,3 +257,42 @@ def test_builder_rejects_invalid_declarations(tmp_path: Path) -> None:
         )
     with pytest.raises(TypeError, match="provider"):
         application.with_providers([object()])  # type: ignore[list-item]
+
+
+@pytest.mark.anyio
+async def test_console_kernel_loads_builder_commands_path(
+    tmp_path: Path,
+) -> None:
+    """Load console declarations from the builder-supplied commands file.
+
+    Args:
+        tmp_path: Isolated application root with a custom commands file.
+    """
+    commands_file = tmp_path / "custom_console.py"
+    commands_file.write_text(
+        "from titancore.facades import Titan\n\n\n"
+        "def ping() -> int:\n"
+        '    """Return the probe exit status."""\n'
+        "    return 7\n\n\n"
+        'Titan.command("probe:ping", ping)\n',
+        encoding="utf-8",
+    )
+    application = Application.configure(tmp_path).with_routing(
+        commands=commands_file
+    )
+
+    kernel = ConsoleKernel(application)
+
+    assert await kernel.run(["probe:ping"]) == PING_STATUS
+
+
+def test_with_routing_rejects_invalid_commands_path(tmp_path: Path) -> None:
+    """Reject commands declarations that are not string or path values.
+
+    Args:
+        tmp_path: Isolated application root for the composed application.
+    """
+    application = Application.configure(tmp_path)
+
+    with pytest.raises(TypeError, match="Commands must be"):
+        application.with_routing(commands=123)  # type: ignore[arg-type]

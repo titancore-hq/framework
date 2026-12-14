@@ -62,7 +62,12 @@ class Kernel(KernelContract):
             )
         if application.bound(QueueManager):
             self.commands(QueueWorkCommand)
-        source = application.path("routes/console.py")
+        configured = application.commands_path
+        source = (
+            configured
+            if configured is not None
+            else application.path("routes/console.py")
+        )
         if source.is_file():
             with Titan.using(self):
                 run_path(str(source))

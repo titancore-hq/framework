@@ -103,23 +103,27 @@ depends on application-owned account retrieval. Applications register their
 own providers with `application.with_providers(AppServiceProvider)` or with
 provider instances.
 
-A skeleton can also compose the ASGI application with the fluent builder.
-The routing, middleware, and exception helpers are application-owned:
+A skeleton can also compose the application with the fluent builder,
+in one composition function returning the configured application.
+The routing helpers are application-owned:
 
 ```python
-from fastapi import FastAPI
-
 from titancore import Application
 
 
-def create_app() -> FastAPI:
+def create_application() -> Application:
     return (
         Application.configure(BASE_PATH)
         .with_providers(PROVIDERS)
-        .with_routing(api=api_router(), health=("/health", "/up"))
-        .create()
+        .with_routing(
+            api=api_router(),
+            commands=BASE_PATH / "routes" / "console.py",
+            health=("/health", "/up"),
+        )
     )
 ```
+
+The ASGI entrypoint serves `create_application().create()`.
 
 `with_providers` accepts provider classes, instances, or a list of them.
 Supplying a router through `with_routing` replaces `routes/api.py`

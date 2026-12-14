@@ -148,17 +148,30 @@ class Application(Container, Protocol):
         """
         ...
 
+    @property
+    def commands_path(self) -> Path | None:
+        """Get the builder-supplied console routes path, if any.
+
+        Returns:
+            Resolved console routes file, or ``None`` for the
+            conventional ``routes/console.py`` location.
+        """
+        ...
+
     def with_routing(
         self,
         *,
         api: Router | None = None,
+        commands: str | Path | None = None,
         health: Iterable[str] = (),
     ) -> Self:
-        """Supply the HTTP route catalog and health route paths.
+        """Supply the HTTP route catalogs, console routes, and health paths.
 
         Args:
             api: Router whose declarations the HTTP kernel compiles
                 instead of discovering ``routes/api.py``.
+            commands: Console routes file loaded by the console kernel
+                instead of the conventional ``routes/console.py``.
             health: Absolute paths served as simple health endpoints.
         """
         ...

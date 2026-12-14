@@ -157,6 +157,7 @@ class Application(Container, ApplicationContract):
         self._booted_callbacks: list[Callable[[Self], object]] = []
         self._terminating_callbacks: list[Callable[[Self], object]] = []
         self._routing_router: RouterContract | None = None
+        self._commands_path: Path | None = None
         self._health_paths: tuple[str, ...] = ()
         self._middleware: tuple[MiddlewareSpec, ...] = ()
         self._exception_handlers: dict[type[Exception], ExceptionHandler] = {}
@@ -357,22 +358,29 @@ class Application(Container, ApplicationContract):
         self,
         *,
         api: RouterContract | None = None,
+        commands: str | Path | None = None,
         health: Iterable[str] = (),
     ) -> Self:
-        """Supply the HTTP route catalog and health route paths.
+        """Supply HTTP route catalogs, console routes, and health paths.
 
         The HTTP kernel consumes this configuration when it compiles
-        routes. Supplying a router replaces ``routes/api.py`` discovery.
+        routes. Supplying an API router replaces ``routes/api.py``
+        discovery. The console
+        kernel loads the commands file instead of the conventional
+        ``routes/console.py`` when one is supplied.
 
         Args:
             api: Router whose declarations the HTTP kernel compiles
                 instead of discovering ``routes/api.py``.
+            commands: Console routes file path, resolved against the
+                application root when relative.
             health: Absolute paths served as simple health endpoints.
 
         Returns:
             This application for fluent composition.
 
         Raises:
+            TypeError: If ``commands`` is not a string or path.
             ValueError: If a health path is not an absolute path.
         """
         for health_path in health:
@@ -381,6 +389,17 @@ class Application(Container, ApplicationContract):
                 raise ValueError(message)
         if api is not None:
             self._routing_router = api
+        if commands is not None:
+            commands_candidate = cast("object", commands)
+            if not isinstance(commands_candidate, (str, Path)):
+                message = "Commands must be a string or path."
+                raise TypeError(message)
+            candidate = Path(commands_candidate)
+            self._commands_path = (
+                candidate
+                if candidate.is_absolute()
+                else self._base_path / candidate
+            )
         self._health_paths = tuple(
             dict.fromkeys([*self._health_paths, *health])
         )
@@ -468,6 +487,16 @@ class Application(Container, ApplicationContract):
             Supplied router, or ``None`` for file-based discovery.
         """
         return self._routing_router
+
+    @property
+    def commands_path(self) -> Path | None:
+        """Return the builder-supplied console routes path, if any.
+
+        Returns:
+            Resolved console routes file, or ``None`` for the
+            conventional ``routes/console.py`` location.
+        """
+        return self._commands_path
 
     @property
     def health_paths(self) -> tuple[str, ...]:
